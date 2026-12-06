@@ -3495,6 +3495,161 @@ ART4.forEach(a=>{
   if(p) p.dataset.built="";
   if(typeof buildAddonsPane==="function") buildAddonsPane();
 })();
+/* ===================== إضافات : FLAT VECTOR SET 5 (objects) =====================
+   Objects redrawn in PAL2 so the last of the old look is gone.
+   Same rules: flat shapes, soft ground shadow, restrained motion, one part per object.
+   ==================================================================================== */
+const ART5=[
+
+ {id:"book",ar:"كتاب",en:"Book",cat:"things",an:"pop",parts:[
+   shadowPart(56),
+   {n:"الغلاف",en:"Cover",c:"blue",b:[16,26,68,52],s:[["r",16,26,68,52,5]]},
+   {n:"الصفحات",en:"Pages",c:"cream",b:[22,30,56,44],s:[["r",22,30,56,44,3]]},
+   {n:"الكعب",en:"Spine",c:"blueD",b:[16,26,10,52],s:[["r",16,26,10,52,4]]},
+   {n:"سطر ١",en:"Line",c:"slateL",b:[38,42,34,4],s:[["r",38,42,34,4,2]]},
+   {n:"سطر ٢",en:"Line",c:"slateL",b:[38,52,34,4],s:[["r",38,52,28,4,2]]},
+   {n:"علامة",en:"Bookmark",c:"pink",b:[60,24,8,20],s:[["p","M60 24 h8 v20 l-4 -6 l-4 6 z"]]}]},
+
+ {id:"cup",ar:"كوب",en:"Cup",cat:"things",an:"pop",parts:[
+   shadowPart(48),
+   {n:"الصينية",en:"Saucer",c:"slateL",b:[20,72,60,8],s:[["r",20,72,60,8,4]]},
+   {n:"الكوب",en:"Cup",c:"blueL",b:[28,34,44,40],s:[["p","M28 34 h44 l-6 38 h-32 z"]]},
+   {n:"القاعدة",en:"Base",c:"cream",b:[32,66,36,8],s:[["r",34,66,32,7,3]]},
+   {n:"البخار ١",en:"Steam",c:"cream",b:[40,16,8,18],s:[["p","M44 34 c-4 -6 2 -8 0 -14 l4 1 c-2 6 2 8 -1 13 z"]]},
+   {n:"البخار ٢",en:"Steam",c:"cream",b:[54,12,8,20],s:[["p","M58 32 c-4 -7 2 -9 0 -16 l4 1 c-2 7 2 9 -1 15 z"]]}]},
+
+ {id:"phone",ar:"تليفون",en:"Phone",cat:"things",an:"pop",parts:[
+   shadowPart(38),
+   {n:"الجسم",en:"Body",c:"slateD",b:[30,12,40,74],s:[["r",30,12,40,74,8]]},
+   {n:"الشاشة",en:"Screen",c:"blueL",b:[35,20,30,56],s:[["r",35,20,30,56,4]]},
+   {n:"السماعة",en:"Speaker",c:"slate",b:[44,15,12,3],s:[["r",44,15,12,3,1.5]]},
+   {n:"الزرار",en:"Button",c:"slate",b:[46,80,8,4],s:[["c",50,81,3]]},
+   {n:"أيقونة",en:"Icon",c:"white",b:[42,40,16,16],s:[["c",50,48,8]]}]},
+
+ {id:"lamp",ar:"لمبة",en:"Lamp",cat:"things",an:"pop",parts:[
+   shadowPart(44),
+   {n:"القاعدة",en:"Base",c:"slateD",b:[34,82,32,8],s:[["r",34,82,32,8,4]]},
+   {n:"الذراع",en:"Arm",c:"slate",b:[46,54,8,30],s:[["r",46,54,8,30,3]]},
+   {n:"الغطاء",en:"Shade",c:"yellow",b:[22,22,56,32],s:[["p","M22 50 l14 -28 h28 l14 28 z"]]},
+   {n:"النور",en:"Glow",c:"cream",b:[30,48,40,8],s:[["r",30,48,40,7,3.5]]}]},
+
+ {id:"balloon",ar:"بالون",en:"Balloon",cat:"things",an:"rise",parts:[
+   shadowPart(34),
+   {n:"البالون",en:"Balloon",c:"pink",b:[30,10,40,48],s:[["e",50,32,20,24]]},
+   {n:"لمعة",en:"Gloss",c:"cream",b:[38,18,12,16],s:[["e",43,25,5,8]]},
+   {n:"العقدة",en:"Knot",c:"pink",b:[46,56,8,8],s:[["p","M50 56 l5 8 h-10 z"]]},
+   {n:"الخيط",en:"String",c:"slateL",b:[46,62,8,28],s:[["p","M50 64 c4 8 -4 14 0 24 h2 c4 -10 -4 -16 0 -24 z"]]}]},
+
+ {id:"flag",ar:"علم",en:"Flag",cat:"things",an:"sway",parts:[
+   shadowPart(40),
+   {n:"العمود",en:"Pole",c:"slateD",b:[26,10,5,80],s:[["r",26,10,5,80,2.5]]},
+   {n:"القاعدة",en:"Base",c:"slate",b:[18,86,22,6],s:[["r",18,86,22,6,3]]},
+   {n:"القماش",en:"Cloth",c:"pink",b:[31,14,54,34],s:[["p","M31 14 h54 l-10 17 l10 17 h-54 z"]]}]},
+
+ {id:"heart",ar:"قلب",en:"Heart",cat:"things",an:"pulse",parts:[
+   shadowPart(44),
+   {n:"القلب",en:"Heart",c:"pink",b:[22,24,56,50],s:[["p","M50 74 c-16 -12 -28 -22 -28 -34 a15 15 0 0 1 28 -8 a15 15 0 0 1 28 8 c0 12 -12 22 -28 34 z"]]},
+   {n:"لمعة",en:"Gloss",c:"cream",b:[34,32,14,14],s:[["e",41,39,6,8]]}]},
+
+ {id:"star",ar:"نجمة",en:"Star",cat:"things",an:"pop",parts:[
+   shadowPart(50),
+   {n:"النجمة",en:"Star",c:"yellow",b:[16,18,68,66],s:[["p","M50 16 l10 22 l24 3 l-17 17 l4 24 l-21 -11 l-21 11 l4 -24 l-17 -17 l24 -3 z"]]},
+   {n:"لمعة",en:"Gloss",c:"cream",b:[42,30,16,16],s:[["p","M50 30 l4 9 l10 1 l-7 7 l2 10 l-9 -5 l-9 5 l2 -10 l-7 -7 l10 -1 z"]]}]},
+
+ {id:"clock",ar:"ساعة",en:"Clock",cat:"things",an:"pop",parts:[
+   shadowPart(48),
+   {n:"الحلقة",en:"Rim",c:"slate",b:[22,22,56,56],s:[["c",50,50,28]]},
+   {n:"المينا",en:"Face",c:"cream",b:[27,27,46,46],s:[["c",50,50,23]]},
+   {n:"الجرس",en:"Bell",c:"yellow",b:[28,10,44,12],s:[["p","M30 20 a7 9 0 0 1 14 0 z"],["p","M56 20 a7 9 0 0 1 14 0 z"]]},
+   {n:"العقرب",en:"Hour hand",c:"slateD",b:[48,34,4,18],s:[["r",48,36,4,16,2]]},
+   {n:"الدقيقة",en:"Minute hand",c:"slateD",b:[50,44,16,4],s:[["r",50,48,16,4,2]]},
+   {n:"المحور",en:"Pin",c:"pink",b:[46,46,8,8],s:[["c",50,50,4]]}]},
+
+ {id:"gift",ar:"هدية",en:"Gift",cat:"things",an:"pop",parts:[
+   shadowPart(54),
+   {n:"الصندوق",en:"Box",c:"pink",b:[20,42,60,42],s:[["r",20,42,60,42,4]]},
+   {n:"الغطاء",en:"Lid",c:"pink",b:[16,34,68,12],s:[["r",16,34,68,12,4]]},
+   {n:"الشريط",en:"Ribbon",c:"yellow",b:[44,34,12,50],s:[["r",44,34,12,50,2]]},
+   {n:"الفيونكة يمين",en:"Bow",c:"yellow",b:[50,20,20,16],s:[["p","M52 34 c-2 -12 10 -16 16 -6 c-6 2 -10 4 -12 8 z"]]},
+   {n:"الفيونكة شمال",en:"Bow",c:"yellow",b:[30,20,20,16],s:[["p","M48 34 c2 -12 -10 -16 -16 -6 c6 2 10 4 12 8 z"]]}]},
+
+ {id:"camera",ar:"كاميرا",en:"Camera",cat:"things",an:"pop",parts:[
+   shadowPart(56),
+   {n:"الجسم",en:"Body",c:"slate",b:[14,36,72,42],s:[["r",14,36,72,42,6]]},
+   {n:"العدسة",en:"Lens",c:"slateD",b:[34,42,32,32],s:[["c",50,58,16]]},
+   {n:"الزجاج",en:"Glass",c:"blueL",b:[40,48,20,20],s:[["c",50,58,10]]},
+   {n:"الفلاش",en:"Flash",c:"yellow",b:[68,26,14,10],s:[["r",68,26,14,10,3]]},
+   {n:"الزرار",en:"Button",c:"pink",b:[22,26,12,8],s:[["r",22,26,12,8,3]]}]}
+];
+
+ART5.forEach(a=>{
+  const i=ADDONS.findIndex(x=>x.id===a.id);
+  if(i>=0) ADDONS[i]=a; else ADDONS.push(a);
+});
+
+(function(){
+  const p=$("#paneAddons");
+  if(p) p.dataset.built="";
+  if(typeof buildAddonsPane==="function") buildAddonsPane();
+})();
+/* ===================== إضافات : cloud refit + flat backgrounds =====================
+   The cloud gets a soft blue rim so its shape survives on a light background.
+   Backgrounds are full-stage pieces in the same flat look.
+   ==================================================================================== */
+const ART6=[
+
+ {id:"cloud",ar:"سحابة",en:"Cloud",cat:"nature",an:"sway",parts:[
+   shadowPart(56),
+   {n:"حد السحابة",en:"Rim",c:"blueL",b:[8,30,84,44],s:[
+     ["c",32,50,17],["c",50,42,21],["c",68,50,17],["r",21,45,58,20,10]]},
+   {n:"السحابة",en:"Cloud",c:"cream",b:[12,33,76,38],s:[
+     ["c",32,50,14],["c",50,42,18],["c",68,50,14],["r",24,48,52,14,7]]},
+   {n:"قاعدة السحابة",en:"Base",c:"blueL",b:[26,56,48,10],s:[["r",28,58,44,7,3.5]]}]},
+
+ {id:"bgsky",ar:"خلفية سماء",en:"Sky background",bg:1,an:"none",parts:[
+   {n:"السماء",en:"Sky",c:"blueL",b:[0,0,100,100],s:[["r",0,0,100,100,0]]},
+   {n:"الشمس",en:"Sun",c:"yellow",b:[72,10,18,18],s:[["c",81,19,9]]},
+   {n:"سحابة",en:"Cloud",c:"cream",b:[10,16,34,14],s:[["c",18,24,7],["c",28,21,9],["c",37,25,6],["r",14,22,26,7,3.5]]},
+   {n:"سحابة ٢",en:"Cloud",c:"cream",b:[46,26,26,12],s:[["c",52,32,6],["c",60,30,8],["c",68,33,5],["r",49,31,20,6,3]]},
+   {n:"الأرض",en:"Ground",c:"green",b:[0,74,100,26],s:[["r",0,76,100,24,0]]}]},
+
+ {id:"bghood",ar:"خلفية حي",en:"Neighbourhood background",bg:1,an:"none",parts:[
+   {n:"السماء",en:"Sky",c:"cream",b:[0,0,100,100],s:[["r",0,0,100,100,0]]},
+   {n:"بيت ١",en:"House",c:"blue",b:[3,34,32,50],s:[["r",6,50,26,34,2],["p","M3 50 l16 -14 l16 14 z"]]},
+   {n:"بيت ٢",en:"House",c:"slate",b:[33,31,34,53],s:[["r",36,46,28,38,2],["p","M33 46 l17 -15 l17 15 z"]]},
+   {n:"بيت ٣",en:"House",c:"pink",b:[65,36,32,48],s:[["r",68,52,26,32,2],["p","M65 52 l16 -14 l16 14 z"]]},
+   {n:"شبابيك",en:"Windows",c:"yellow",b:[10,52,84,14],s:[["r",12,58,6,6,1],["r",24,58,6,6,1],["r",42,54,6,6,1],["r",54,54,6,6,1],["r",74,60,6,6,1],["r",86,60,6,6,1]]},
+   {n:"الأرض",en:"Ground",c:"slateD",b:[0,84,100,16],s:[["r",0,84,100,16,0]]}]},
+
+ {id:"bgstreet",ar:"خلفية شارع",en:"Street background",bg:1,an:"none",parts:[
+   {n:"السماء",en:"Sky",c:"blueL",b:[0,0,100,100],s:[["r",0,0,100,100,0]]},
+   {n:"عمارة ١",en:"Block",c:"slate",b:[2,30,22,54],s:[["r",2,30,22,54,2]]},
+   {n:"عمارة ٢",en:"Block",c:"slateD",b:[26,20,24,64],s:[["r",26,20,24,64,2]]},
+   {n:"عمارة ٣",en:"Block",c:"slate",b:[52,34,22,50],s:[["r",52,34,22,50,2]]},
+   {n:"عمارة ٤",en:"Block",c:"slateD",b:[76,26,22,58],s:[["r",76,26,22,58,2]]},
+   {n:"شبابيك",en:"Windows",c:"yellow",b:[4,36,92,42],s:[["r",6,38,5,5,1],["r",15,38,5,5,1],["r",6,50,5,5,1],["r",15,50,5,5,1],["r",31,28,5,5,1],["r",40,28,5,5,1],["r",31,40,5,5,1],["r",40,40,5,5,1],["r",57,42,5,5,1],["r",66,42,5,5,1],["r",57,54,5,5,1],["r",81,34,5,5,1],["r",90,34,5,5,1],["r",81,46,5,5,1]]},
+   {n:"الأسفلت",en:"Road",c:"slateD",b:[0,80,100,20],s:[["r",0,80,100,20,0]]},
+   {n:"الخطوط",en:"Dashes",c:"cream",b:[4,89,92,4],s:[["r",6,89,10,4,2],["r",24,89,10,4,2],["r",42,89,10,4,2],["r",60,89,10,4,2],["r",78,89,10,4,2]]}]},
+
+ {id:"bgnight",ar:"خلفية ليل",en:"Night background",bg:1,an:"none",parts:[
+   {n:"السماء",en:"Sky",c:"slateD",b:[0,0,100,100],s:[["r",0,0,100,100,0]]},
+   {n:"القمر",en:"Moon",c:"gold",b:[72,10,16,18],s:[["p","M84 10 a9 9 0 1 0 0 18 a7 7 0 0 1 0 -18 z"]]},
+   {n:"نجوم",en:"Stars",c:"cream",b:[6,8,58,34],s:[["c",12,14,1.6],["c",24,24,1.2],["c",36,12,1.8],["c",48,30,1.2],["c",58,18,1.5],["c",18,38,1.2],["c",44,42,1.4]]},
+   {n:"عمارة",en:"Blocks",c:"slate",b:[6,48,88,40],s:[["r",6,58,20,28,1],["r",30,50,22,36,1],["r",56,60,16,26,1],["r",76,54,16,32,1]]},
+   {n:"شبابيك",en:"Windows",c:"yellow",b:[10,54,80,18],s:[["r",10,62,4,4,1],["r",18,62,4,4,1],["r",34,56,4,4,1],["r",42,56,4,4,1],["r",34,66,4,4,1],["r",60,64,4,4,1],["r",80,58,4,4,1],["r",88,58,4,4,1]]},
+   {n:"الأرض",en:"Ground",c:"slate",b:[0,86,100,14],s:[["r",0,86,100,14,0]]}]}
+];
+
+ART6.forEach(a=>{
+  const i=ADDONS.findIndex(x=>x.id===a.id);
+  if(i>=0) ADDONS[i]=a; else ADDONS.push(a);
+});
+
+(function(){
+  const p=$("#paneAddons");
+  if(p) p.dataset.built="";
+  if(typeof buildAddonsPane==="function") buildAddonsPane();
+})();
 
 /* ===================== WORKSPACES + DRAW STUDIO ===================== */
 Object.assign(STR.ar,{
