@@ -303,12 +303,15 @@ select{cursor:pointer;appearance:none;padding-inline-end:22px;
 
 /* misc */
 kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted)}
-.ctxmenu{position:fixed;z-index:300;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:4px;min-width:170px;box-shadow:0 12px 34px rgba(0,0,0,.6)}
-.ctxmenu button{display:flex;width:100%;align-items:center;gap:8px;padding:6px 9px;border-radius:5px;font-size:12px;color:var(--text);text-align:right}
+.ctxmenu{position:fixed;z-index:300;background:var(--panel2);border:1px solid var(--line2);border-radius:7px;padding:3px;
+  min-width:158px;max-width:min(258px,calc(100vw - 12px));max-height:min(78vh,440px);overflow-y:auto;overflow-x:hidden;
+  box-shadow:0 12px 30px rgba(0,0,0,.6);overscroll-behavior:contain}
+.ctxmenu button{display:flex;width:100%;align-items:center;gap:6px;padding:4px 8px;border-radius:4px;font-size:11.5px;line-height:1.55;
+  color:var(--text);text-align:right;white-space:nowrap}
 .ctxmenu button:hover{background:rgba(56,189,248,.14);color:var(--sky)}
 .ctxmenu button:disabled{opacity:.4;cursor:default}
-.ctxmenu .kbd{margin-inline-start:auto;color:var(--muted2);font-size:10px}
-.ctxmenu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.ctxmenu .kbd{margin-inline-start:auto;color:var(--muted2);font-size:9.5px;padding-inline-start:10px}
+.ctxmenu hr{border:0;border-top:1px solid var(--line);margin:2px 0}
 @media (max-width:900px){
   :root{--libW:240px;--inspW:250px}
 }
@@ -680,7 +683,7 @@ const mediaById = id => P.media.find(m=>m.id===id) || null;
 const trackById = id => P.tracks.find(t=>t.id===id) || null;
 const clipById  = id => P.clips.find(c=>c.id===id) || null;
 const selectedClip = ()=> clipById(sel.clipId);
-function duration(){ let d=0; for(const c of P.clips) d=Math.max(d, c.start+c.duration); return Math.max(d, 1); }
+function duration(){ if(!P) return 1; let d=0; for(const c of P.clips) d=Math.max(d, c.start+c.duration); return Math.max(d, 1); }
 
 /* ---------------- history (undo = snapshot taken before each change) ---------------- */
 let undoStack=[], redoStack=[];
@@ -956,13 +959,15 @@ function syncAll(t, isPlaying){
 }
 function renderFrame(t){ renderScene(t); if(typeof cropOverlayDraw==='function'){ try{ cropOverlayDraw(); }catch(e){} } }
 function fitStage(){
+  if(!P) return;
   const area=$('#stageArea'); if(!area) return;
+  const box=$('#stageBox'); if(!box) return;
   const r=area.getBoundingClientRect();
   const availW=Math.max(60, r.width-24), availH=Math.max(60, r.height-24);
   const ar=P.width/P.height;
   let w=availW, h=w/ar;
   if(h>availH){ h=availH; w=h*ar; }
-  const box=$('#stageBox'); box.style.width=Math.round(w)+'px'; box.style.height=Math.round(h)+'px';
+  box.style.width=Math.round(w)+'px'; box.style.height=Math.round(h)+'px';
 }
 
 /* ---------------- playback clock ---------------- */
@@ -1298,6 +1303,7 @@ function snapValue(t, excludeId){
 
 /* ---------------- timeline: render ---------------- */
 function renderTimeline(){
+  if(!P) return;
   const lanes=$('#tlLanes'), inner=$('#tlInner'), scroll=$('#tlScroll');
   if(!lanes) return;
   const totalW=Math.max(scroll.clientWidth-1, (duration()+4)*pps);
@@ -1599,29 +1605,51 @@ function deleteTrackFlow(tr){
   });
 
   // context menu on clips — built from the clip's own type
+  function setClipSpeed(c,v){
+    pushHistory('سرعة '+v+'×'); c.speed=clamp(v,0.25,4);
+    renderInspector(); refreshTimelineSoon(); scheduleAutosave(); dirty=true;
+    toast('السرعة '+v+'×','ok');
+  }
+  function toggleClipReverse(c){
+    pushHistory('عكس المقطع'); c.reversed=!c.reversed;
+    renderInspector(); refreshTimelineSoon(); scheduleAutosave(); dirty=true;
+    toast(c.reversed?'المقطع معكوس — يشغّل من آخره لأوله':'رجع المقطع للاتجاه الطبيعي','ok');
+  }
+  function toggleClipMute(c){
+    pushHistory('كتم المقطع'); c.muted=!c.muted;
+    renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true;
+    toast(c.muted?'تم كتم صوت المقطع':'رجع صوت المقطع','ok');
+  }
   function clipMenuItems(c){
     const m=mediaById(c.mediaId);
     const isVideo = !!(m && m.kind==='video');
     const isAudio = c.kind==='audio' || !!(m && m.kind==='audio');
     const items=[
-      {label:'خصائص المقطع', kbd:'Enter', act:()=>clipProperties(c)},
-      {sep:true},
-      {label:'تقسيم المقطع المحدد عند المؤشر', kbd:'S', act:()=>splitAtPlayhead()},
-      {label:'تقسيم كل المقاطع تحت المؤشر', kbd:'Alt+S', act:()=>splitAllUnderPlayhead()},
+      {label:'تقسيم عند المؤشر', kbd:'S', act:()=>splitAtPlayhead()},
+      {label:'تقسيم كل المقاطع', kbd:'Alt+S', act:()=>splitAllUnderPlayhead()},
       {sep:true},
       {label:'نسخ', kbd:'Ctrl+C', act:()=>copySelected()},
       {label:'قص', kbd:'Ctrl+X', act:()=>{ copySelected(); deleteSelected(); }},
       {label:'لصق', kbd:'Ctrl+V', act:()=>pasteClip()},
       {label:'تكرار', kbd:'Ctrl+D', act:()=>duplicateSelected()},
       {sep:true},
-      {label:'حذف', kbd:'Delete', act:()=>deleteSelected()},
-      {label:'حذف مع إغلاق الفراغ', kbd:'Shift+Delete', act:()=>deleteSelected(true)}
+      {label:'سرعة 0.5×', act:()=>setClipSpeed(c,0.5)},
+      {label:'سرعة 1.5×', act:()=>setClipSpeed(c,1.5)},
+      {label:'سرعة 2×', act:()=>setClipSpeed(c,2)}
     ];
-    if(isVideo) items.push({sep:true},{label:'استخراج الصوت', act:()=>extractAudioFromClip(c)},
-                                      {label:'ابعث للموشن كطبقة', act:()=>sendClipToStudio(c,'motion')});
-    if(isAudio) items.push({sep:true},{label:'ابعث للموشن', act:()=>sendClipToStudio(c,'motion')});
-    items.push({sep:true},{label:(c.muted?'إرجاع صوت المقطع':'إزالة الصوت من المقطع'), kbd:'M',
-      act:()=>{ pushHistory('كتم المقطع'); c.muted=!c.muted; renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true; }});
+    if(isVideo){
+      items.push({sep:true},
+        {label:(c.reversed?'إلغاء عكس المقطع':'عكس المقطع'), act:()=>toggleClipReverse(c)},
+        {label:'تجميد الإطار الحالي', act:()=>freezeFrame()},
+        {label:'استخراج الصوت', act:()=>extractAudioFromClip(c)});
+    }
+    items.push({sep:true},
+      {label:(c.muted?'إرجاع الصوت':'كتم الصوت'), kbd:'M', act:()=>toggleClipMute(c)},
+      {label:'خصائص المقطع', kbd:'Enter', act:()=>clipProperties(c)},
+      {sep:true},
+      {label:'حذف', kbd:'Del', act:()=>deleteSelected()},
+      {label:'حذف وإغلاق الفراغ', kbd:'Shift+Del', act:()=>deleteSelected(true)});
+    if(isAudio || isVideo) items.splice(items.length-3,0,{label:'ابعث للموشن', act:()=>sendClipToStudio(c,'motion')});
     return items;
   }
   lanes.addEventListener('contextmenu', e=>{
@@ -4013,7 +4041,8 @@ function importProjectFlow(){
 }
 
 /* ================= cross-studio handoff (mogamal-handoff v1) ================= */
-const HO_DB='mogamal-handoff', HO_STORE='media', HO_ME='montage';
+const HO_DB='mogamal-handoff', HO_STORE='media', HO_ME='studio';
+const HO_USED_KEY='mogamal.handoff.used.v1';
 /* ===== the ONLY place the other studios' destinations are defined — change them here, nowhere else ===== */
 const HO_DEST={
   image:  {label:'استوديو الصور',   url:'index.html#/images', fallback:'index.html'},
@@ -4029,7 +4058,7 @@ function hoOpen(){
     let rq=null;
     try{ rq=indexedDB.open(HO_DB,1); }catch(e){ HO_BLOCKED=true; res(null); return; }
     if(!rq){ HO_BLOCKED=true; res(null); return; }
-    rq.onupgradeneeded=()=>{ const d=rq.result; if(!d.objectStoreNames.contains(HO_STORE)) d.createObjectStore(HO_STORE,{keyPath:'id',autoIncrement:true}); };
+    rq.onupgradeneeded=()=>{ const d=rq.result; if(!d.objectStoreNames.contains(HO_STORE)) d.createObjectStore(HO_STORE,{keyPath:'id'}); };
     rq.onsuccess=()=>{ HO_REF=rq.result; res(HO_REF); };
     rq.onerror=()=>{ HO_BLOCKED=true; res(null); };
     rq.onblocked=()=>{ HO_BLOCKED=true; res(null); };
@@ -4067,16 +4096,22 @@ async function hoDel(id){
     rq.onerror=()=>res(false);
   });
 }
+/* ids already taken in from the bus — one shared list, last 200 */
 function hoConsumed(){
-  try{ const a=JSON.parse(lsGet('mogamal.handoff.consumed')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+  try{ const a=JSON.parse(lsGet(HO_USED_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
 }
 function hoMarkConsumed(id){
-  try{ const a=hoConsumed(); if(a.indexOf(id)<0){ a.push(id); lsSet('mogamal.handoff.consumed', JSON.stringify(a.slice(-300))); } }catch(e){}
+  try{ const a=hoConsumed(); if(a.indexOf(id)<0){ a.push(id); lsSet(HO_USED_KEY, JSON.stringify(a.slice(-200))); } }catch(e){}
+}
+function hoNewId(){
+  const r=Math.random().toString(36).slice(2,8);
+  return 'h-'+Date.now().toString(36)+'-'+r;
 }
 async function hoSend(kind, name, mime, blob, note){
-  const rec={kind:kind, name:name, mime:mime||'', blob:blob, createdAt:Date.now(), source:HO_ME, note:note||''};
-  try{ await hoAdd(rec); return true; }
-  catch(e){ toast('المتصفح مش بيسمح بالنقل هنا','err'); return false; }
+  const rec={id:hoNewId(), kind:kind, name:name, mime:mime||'', blob:blob,
+             createdAt:Date.now(), source:HO_ME, note:note||''};
+  try{ await hoAdd(rec); return rec.id; }
+  catch(e){ toast('المتصفح مش بيسمح بالنقل هنا','err'); return null; }
 }
 function hoBlockedNote(){ return '<div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:12px;color:var(--muted)">المتصفح مش بيسمح بالنقل هنا — افتح الصفحة من السيرفر أو اسمح بالتخزين.</div>'; }
 
@@ -4239,7 +4274,7 @@ async function importHandoffRecordInner(rec){
       P=migrate(clone(data.project));
       pool.clear();
       afterRestore(); persist(true);
-      hoMarkConsumed(rec.id); await hoDel(rec.id);
+      hoMarkConsumed(rec.id);
       toast('تم فتح المشروع من '+hoPageLabel(rec.source),'ok');
       renderHandoffList();
       return true;
@@ -4276,7 +4311,7 @@ async function importHandoffRecordInner(rec){
               name:name };
     P.clips.push(c); sel.clipId=c.id;
   }
-  hoMarkConsumed(rec.id); await hoDel(rec.id);
+  hoMarkConsumed(rec.id);
   renderAll(); scheduleAutosave(); dirty=true;
   toast('تم استيراد '+name+' من '+hoPageLabel(rec.source),'ok');
   renderHandoffList();
@@ -4286,7 +4321,7 @@ async function handoffIncoming(){
   const all=await hoAll();
   if(all===null){ HO_BLOCKED=true; return null; }
   const consumed=hoConsumed();
-  return all.filter(r=>r && r.source!==HO_ME && consumed.indexOf(r.id)<0);
+  return all.filter(r=>r && r.id && r.source!==HO_ME && consumed.indexOf(r.id)<0);
 }
 async function renderHandoffList(){
   const box=$('#hoList'); if(!box) return;
@@ -4321,12 +4356,18 @@ function handoffPanel(){
       '<div style="flex:1;font-size:12px">'+esc(p.label)+'</div>'+
       '<button class="tbtn primary" style="font-size:11px" data-send-clip="'+p.id+'">المقطع المحدد</button>'+
       (p.id==='motion'?'<button class="tbtn" style="font-size:11px" data-send-proj="'+p.id+'">المشروع</button>':'')+
-      (p.id==='motion'&&window.EXPORT&&EXPORT.blob?'<button class="tbtn" style="font-size:11px" data-send-video="'+p.id+'">الفيديو النهائي</button>':'')+
     '</div>';
   }).join('');
+  const hasExport=!!(window.EXPORT && EXPORT.blob);
+  const expRow='<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);margin-bottom:6px">'+
+      '<div style="flex:1;min-width:0"><div style="font-size:12px">الفيديو النهائي</div>'+
+      '<div style="font-size:10.5px;color:var(--muted2)">'+(hasExport?('جاهز — '+esc(EXPORT.name||'')+' · '+fmtSize(EXPORT.blob.size)):'اعمل داونلود للفيديو الأول، وبعدها يظهر هنا')+'</div></div>'+
+      HO_PAGES.map(p=>'<button class="tbtn'+(hasExport?' primary':'')+'" style="font-size:11px" data-send-video="'+p.id+'"'+(hasExport?'':' disabled')+'>'+esc(p.label)+'</button>').join('')+
+    '</div>';
   openModal({title:'النقل بين الاستوديوهات', wide:true, body:
     '<div style="display:flex;flex-direction:column;gap:14px">'+
-      '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">ابعث إلى</div>'+sendRows+'</div>'+
+      '<div style="font-size:11.5px;color:var(--muted);line-height:1.9">النقل بيتم عبر قاعدة مشتركة في المتصفح اسمها '+esc(HO_DB)+' — أي استوديو على نفس الموقع يقدر يستلم من غير ما تفتح صفحته.</div>'+
+      '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">ابعث إلى</div>'+sendRows+expRow+'</div>'+
       '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">استلام من</div><div id="hoList"></div>'+
         '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="tbtn" id="hoClear" style="font-size:11px">امسح الوارد القديم</button></div>'+
       '</div>'+
@@ -4337,13 +4378,14 @@ function handoffPanel(){
       $$('[data-send-proj]').forEach(b=>{ b.onclick=()=>sendProjectToStudio(b.getAttribute('data-send-proj')); });
       $$('[data-send-video]').forEach(b=>{ b.onclick=async ()=>{
         if(!EXPORT.blob){ toast('اعمل داونلود للفيديو أولًا','err'); return; }
+        const dest=b.getAttribute('data-send-video');
         const nm=EXPORT.name||('video-'+Date.now()+'.webm');
-        const ok=await hoSend('video', nm, (EXPORT.opts&&EXPORT.opts.mime)||'video/webm', EXPORT.blob, 'المونتاج النهائي');
-        if(ok){ toast('تم إرسال الفيديو إلى '+hoPageLabel('motion'),'ok'); sentModal('تم الإرسال', nm, 'motion'); }
+        const id=await hoSend('video', nm, (EXPORT.opts&&EXPORT.opts.mime)||'video/webm', EXPORT.blob, 'المونتاج النهائي');
+        if(id){ toast('تم إرسال الفيديو إلى '+hoPageLabel(dest),'ok'); sentModal('تم الإرسال', nm, dest); }
       }; });
       const cl=$('#hoClear');
       if(cl) cl.onclick=async ()=>{ const rows=await handoffIncoming(); if(!rows) return;
-        for(const r of rows){ await hoDel(r.id); hoMarkConsumed(r.id); }
+        for(const r of rows){ hoMarkConsumed(r.id); }
         renderHandoffList(); toast('تم مسح الوارد القديم','ok'); };
       renderHandoffList();
     }});
@@ -7047,9 +7089,18 @@ function openContextMenu(x,y,items){
     m.appendChild(b);
   }
   document.body.appendChild(m);
-  const r=m.getBoundingClientRect();
-  m.style.left=Math.min(x, window.innerWidth-r.width-8)+'px';
-  m.style.top=Math.min(y, window.innerHeight-r.height-8)+'px';
+  // keep the whole menu inside the screen on desktop and on a phone
+  const r=m.getBoundingClientRect(), M=8;
+  const vw=window.innerWidth||document.documentElement.clientWidth;
+  const vh=window.innerHeight||document.documentElement.clientHeight;
+  let L=x, T=y;
+  if(L+r.width>vw-M) L=Math.max(M, x-r.width);
+  if(T+r.height>vh-M) T=Math.max(M, y-r.height);
+  if(L+r.width>vw-M) L=Math.max(M, vw-M-r.width);
+  if(T+r.height>vh-M) T=Math.max(M, vh-M-r.height);
+  m.style.left=L+'px';
+  m.style.top=T+'px';
+  m.style.maxHeight=Math.max(120, Math.min(460, vh-2*M))+'px';
   setTimeout(()=>document.addEventListener('pointerdown', closeContextMenu, {once:true}),0);
 }
 function closeContextMenu(){ const m=$('#ctxmenu'); if(m) m.remove(); }
