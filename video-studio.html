@@ -505,6 +505,7 @@ kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;background:
         </button>
 
         <button class="tool" id="btnSplitAll" title="تقسيم كل المقاطع تحت المؤشر (Alt+S)" style="font-size:11px">تقسيم الكل</button>
+        <button class="tool active" id="btnRazor" title="علامة القص — اسحبها على التايم لاين ثم اضغط المقص" style="font-size:11px">علامة القص</button>
         <button class="tool" id="btnCutHead" title="قص بداية العنصر المحدد عند المؤشر">
           <svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M3 12h6M15 12h6"/></svg>
         </button>
@@ -1280,6 +1281,7 @@ function renderTimeline(){
   const totalW=Math.max(scroll.clientWidth-1, (duration()+4)*pps);
   inner.style.width=totalW+'px';
   drawRuler(totalW);
+  if(typeof razorSet==='function'){ try{ razorSet(RAZOR.t,false); }catch(e){} }
   lanes.innerHTML='';
   for(const tr of P.tracks){
     const lane=document.createElement('div');
@@ -1332,6 +1334,16 @@ function clipEl(c){
   }
   el.innerHTML='<div class="h l"></div>'+rampHtml+fadeHtml+'<div class="cname">'+esc(c.name|| (m?m.name:''))+'</div>'+
                '<div class="cext">'+(m?fmtShort(c.duration):'')+'</div>'+kfHtml+'<div class="h r"></div>';
+  if(m && (m.kind==='video'||m.kind==='audio')){
+    const Wpx=Math.max(3,Math.round(c.duration*pps));
+    if(Wpx>14){
+      const cv=document.createElement('canvas');
+      cv.className='wav'; cv.width=Wpx; cv.height=18;
+      cv.style.cssText='position:absolute;left:0;right:0;bottom:2px;width:100%;height:18px;opacity:.92;pointer-events:none';
+      el.appendChild(cv);
+      try{ paintWave(cv,c,m); }catch(e){}
+    }
+  }
   return el;
 }
 function paintFades(node, c){
@@ -4312,6 +4324,154 @@ function clipProperties(c){
     ]});
 }
 
+/* ================= waveforms on clips ================= */
+const WAVES=new Map();
+async function waveForMedia(m){
+  if(!m) return null;
+  if(WAVES.has(m.id)) return WAVES.get(m.id);
+  if(m.__waveLoading) return null;
+  m.__waveLoading=true;
+  const blob=await blobForMedia(m);
+  if(!blob){ m.__waveLoading=false; WAVES.set(m.id,{peaks:null,dur:0}); return null; }
+  try{
+    const ab=await blob.arrayBuffer();
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC();
+    const buf=await ac.decodeAudioData(ab.slice(0));
+    try{ ac.close(); }catch(e){}
+    const N=1600, peaks=new Float32Array(N);
+    const ch=Math.min(2,buf.numberOfChannels||1), len=buf.length;
+    const data=[]; for(let i=0;i<ch;i++) data.push(buf.getChannelData(i));
+    const step=Math.max(1, Math.floor(len/N));
+    for(let b=0;b<N;b++){
+      const s=b*step, e=Math.min(len, s+step);
+      let mx=0;
+      for(let i=s;i<e;i++){ for(let c2=0;c2<ch;c2++){ const v=Math.abs(data[c2][i]); if(v>mx) mx=v; } }
+      peaks[b]=mx;
+    }
+    const rec={peaks:peaks, dur:buf.duration||m.duration||1};
+    WAVES.set(m.id, rec);
+    m.__waveLoading=false;
+    renderTimeline();
+    return rec;
+  }catch(e){
+    m.__waveLoading=false;
+    WAVES.set(m.id,{peaks:null,dur:0});
+    return null;
+  }
+}
+function paintWave(cv, c, m){
+  const rec=WAVES.get(m.id);
+  const g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  g.clearRect(0,0,W,H);
+  if(!rec){ waveForMedia(m); return; }
+  if(!rec.peaks) return;
+  const N=rec.peaks.length, dur=rec.dur||m.duration||1;
+  const dt=1/pps;
+  let st=(c.inPoint||0);
+  g.fillStyle='rgba(125,211,252,.8)';
+  for(let x=0;x<W;x++){
+    const local=(x+0.5)*dt;
+    if(st>=0 && st<=dur){
+      const idx=Math.min(N-1, Math.max(0, Math.round(st/dur*(N-1))));
+      const v=rec.peaks[idx];
+      const hh=Math.max(1, Math.round(v*(H-1)));
+      g.fillRect(x, Math.round((H-hh)/2), 1, hh);
+    }
+    const sp=(typeof speedAt==='function') ? (speedAt(c, Math.min(c.duration, local))||1) : (c.speed||1);
+    st += dt*sp;
+  }
+}
+
+/* ================= razor / cut marker ================= */
+const RAZOR={t:0, on:true, dragging:false, el:null, head:null, line:null, time:null};
+function razorStyle(){
+  if(document.getElementById('razorStyle')) return;
+  const st=document.createElement('style'); st.id='razorStyle';
+  st.textContent=
+    '.razor{position:absolute;top:0;bottom:0;width:0;z-index:7;pointer-events:none}'+
+    '.razor .rz-line{position:absolute;top:0;bottom:0;left:-1px;width:2px;background:linear-gradient(180deg,#fb7185,#e11d48);opacity:.95;box-shadow:0 0 6px rgba(244,63,94,.55)}'+
+    '.razor .rz-hit{position:absolute;top:0;bottom:0;left:-13px;width:26px;pointer-events:auto;cursor:ew-resize;touch-action:none}'+
+    '.razor .rz-head{position:absolute;top:0;left:-14px;width:28px;height:20px;border-radius:5px;background:#e11d48;color:#fff;font-size:11px;line-height:20px;text-align:center;pointer-events:auto;cursor:ew-resize;touch-action:none;box-shadow:0 1px 0 rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.12)}'+
+    '.razor .rz-head:active{background:#f43f5e}'+
+    '.razor .rz-time{position:absolute;top:22px;left:-38px;width:76px;text-align:center;font-size:10px;padding:2px 0;background:rgba(4,10,18,.92);border:1px solid rgba(244,63,94,.6);border-radius:4px;color:#fecdd3;display:none;pointer-events:none}'+
+    '.razor.drag .rz-time{display:block}'+
+    '.razor.off{display:none}';
+  document.head.appendChild(st);
+}
+function razorInit(){
+  if(RAZOR.el) return RAZOR.el;
+  razorStyle();
+  const host=$('#tlInner'); if(!host) return null;
+  const el=document.createElement('div'); el.className='razor'; el.id='razor';
+  el.innerHTML='<div class="rz-hit"></div><div class="rz-line"></div><div class="rz-head" title="علامة القص — اسحبها ثم اضغط المقص">✂</div><div class="rz-time">00:00:00.00</div>';
+  host.appendChild(el);
+  RAZOR.el=el; RAZOR.head=el.querySelector('.rz-head'); RAZOR.time=el.querySelector('.rz-time');
+  const start=e=>{
+    if(!RAZOR.on) return;
+    e.preventDefault(); e.stopPropagation();
+    RAZOR.dragging=true; el.classList.add('drag');
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    razorSet(razorTimeAtX(e.clientX), true);
+  };
+  const move=e=>{ if(!RAZOR.dragging) return; e.preventDefault(); razorSet(razorTimeAtX(e.clientX), true); };
+  const end=e=>{
+    if(!RAZOR.dragging) return;
+    RAZOR.dragging=false; el.classList.remove('drag');
+    try{ el.releasePointerCapture(e.pointerId); }catch(err){}
+  };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointermove', move);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  RAZOR.head.addEventListener('dblclick', e=>{ e.stopPropagation(); razorCut(); });
+  RAZOR.head.addEventListener('click', e=>{ e.stopPropagation(); if(!RAZOR.dragging && !RAZOR._moved) razorCut(); });
+  razorSet(RAZOR.t||0, false);
+  return el;
+}
+function razorTimeAtX(clientX){
+  const host=$('#tlInner');
+  const r=host.getBoundingClientRect();
+  return Math.max(0, Math.min(duration(), (clientX-r.left)/pps));
+}
+function razorSnap(t){
+  const frame=1/(P.fps||30);
+  const tol=9/pps;
+  let best=t, bestD=tol;
+  for(const c of P.clips){
+    for(const e of [c.start, c.start+c.duration]){
+      const d=Math.abs(e-t);
+      if(d<bestD){ bestD=d; best=e; }
+    }
+  }
+  if(best===t) best=Math.round(t/frame)*frame;
+  return Math.max(0, Math.min(duration(), best));
+}
+function razorSet(t, doSnap){
+  if(!RAZOR.el) razorInit();
+  if(!RAZOR.el) return;
+  const v=doSnap?razorSnap(t):Math.max(0,t);
+  RAZOR.t=v;
+  RAZOR.el.style.left=(v*pps)+'px';
+  if(RAZOR.time) RAZOR.time.textContent=fmtTC(v);
+}
+function razorShow(on){
+  RAZOR.on=!!on;
+  if(!RAZOR.el) razorInit();
+  if(RAZOR.el) RAZOR.el.classList.toggle('off', !RAZOR.on);
+  const b=$('#btnRazor'); if(b) b.classList.toggle('active', RAZOR.on);
+}
+function razorCut(){
+  if(!RAZOR.on){ toast('فعّل علامة القص الأول','err'); return; }
+  const t=RAZOR.t;
+  const sc=selectedClip();
+  if(!sc){ toast('اختر مقطعًا أولًا — القص بيتم على المقطع المحدد','err'); return; }
+  if(!(t>sc.start+0.02 && t<sc.start+sc.duration-0.02)){ toast('العلامة لازم تكون داخل المقطع المحدد','err'); return; }
+  seek(t);
+  splitAtPlayhead();
+  toast('تم القص عند '+fmtTC(t));
+}
+
 /* ---------------- inspector ---------------- */
 let inspHist=false;
 function beginInspEdit(){ if(!inspHist){ pushHistory('تعديل خصائص'); inspHist=true; } }
@@ -4834,6 +4994,7 @@ function renderAll(){
   $('#toolSplit').onclick=()=>{ splitAtPlayhead(); };
   const bsa=$('#btnSplitAll'); if(bsa) bsa.onclick=splitAllUnderPlayhead;
   const bh=$('#btnHandoff'); if(bh) bh.onclick=handoffPanel;
+  const brz=$('#btnRazor'); if(brz){ brz.onclick=()=>razorShow(!RAZOR.on); brz.classList.toggle('active', RAZOR.on); }
   $('#btnCutHead').onclick=trimHeadAtPlayhead;
   $('#btnDup').onclick=duplicateSelected;
   $('#btnDel').onclick=()=>deleteSelected();
@@ -4960,6 +5121,7 @@ async function boot(){
   $('#ratioSel').value=P.aspect;
   $('#tlZoom').value=String(Math.round(pps));
   renderAll(); fitStage(); updateHistoryUI();
+  try{ razorInit(); razorShow(true); }catch(e){}
   setSaveState('saved', loaded?'تم استعادة المشروع':'جاهز');
   if(!db) toast('التخزين الدائم غير متاح في هذا السياق — لن تُحفظ الملفات','err');
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
@@ -5006,6 +5168,12 @@ window.STUDIO = {
   handoffImport(rec){ return importHandoffRecord(rec); },
   handoffConsumed(){ return hoConsumed(); },
   handoffDest(){ return HO_DEST; },
+  razorTime(){ return RAZOR.t; },
+  razorSet(t,snap){ razorSet(t, snap!==false); return RAZOR.t; },
+  razorCut(){ razorCut(); },
+  razorOn(){ return RAZOR.on; },
+  wavePeaks(id){ const m=mediaById(id); const r=m?WAVES.get(m.id):null; return r&&r.peaks?Array.from(r.peaks.slice(0,20)):null; },
+  waveLoad(id){ const m=mediaById(id); return m?waveForMedia(m):null; },
   handoffSend(kind,name,mime,blob){ return hoSend(kind,name,mime,blob,'test'); },
   clipMenu(id){ const c=id?P.clips.find(x=>x.id===id):selectedClip(); return c?{muted:!!c.muted}:null; },
   exportPx(x,y){ try{ const c=EXPORT.canvas; if(!c||!EXPORT.ctx) return null; const d=EXPORT.ctx.getImageData(x||10,y||10,1,1).data; return {px:[d[0],d[1],d[2],d[3]], w:c.width, h:c.height}; }catch(e){ return {err:String(e)}; } },
