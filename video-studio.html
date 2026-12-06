@@ -499,6 +499,8 @@ kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;background:
         <button class="tool" id="toolSplit" title="تقسيم عند المؤشر (S)">
           <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M20 4 8.2 15.8M14.8 14.8 20 20"/></svg>
         </button>
+
+        <button class="tool" id="btnSplitAll" title="تقسيم كل المقاطع تحت المؤشر (Alt+S)" style="font-size:11px">تقسيم الكل</button>
         <button class="tool" id="btnCutHead" title="قص بداية العنصر المحدد عند المؤشر">
           <svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M3 12h6M15 12h6"/></svg>
         </button>
@@ -1564,7 +1566,8 @@ function deleteTrackFlow(tr){
     const c=clipById(clipNode.dataset.clip); if(!c) return;
     sel.clipId=c.id; renderTimeline(); renderInspector();
     openContextMenu(e.clientX, e.clientY, [
-      {label:'تقسيم عند المؤشر', kbd:'S', act:()=>splitAtPlayhead()},
+      {label:'تقسيم المقطع المحدد عند المؤشر', kbd:'S', act:()=>splitAtPlayhead()},
+      {label:'تقسيم كل المقاطع تحت المؤشر', kbd:'Alt+S', act:()=>splitAllUnderPlayhead()},
       {label:'تكرار', kbd:'Ctrl+D', act:()=>duplicateSelected()},
       {sep:true},
       {label:'قص', kbd:'Ctrl+X', act:()=>{ copySelected(); deleteSelected(); }},
@@ -1583,17 +1586,23 @@ function deleteTrackFlow(tr){
 })();
 
 /* ---------------- clip operations ---------------- */
-function splitAtPlayhead(){
+function splitAtPlayhead(){            // S — the selected clip only
+  const t=cur, sc=selectedClip();
+  if(!sc){ toast('اختر مقطعًا أولًا — S يقسم المقطع المحدد، و Alt+S يقسم كل المقاطع','err'); return; }
+  if(!(t>sc.start+0.02 && t<sc.start+sc.duration-0.02)){ toast('حرّك المؤشر داخل المقطع المحدد أولًا','err'); return; }
+  splitClips([sc], t);
+}
+function splitAllUnderPlayhead(){      // Alt+S — every unlocked clip under the playhead
   const t=cur;
-  let targets;
-  const sc=selectedClip();
-  if(sc && t>sc.start+0.02 && t<sc.start+sc.duration-0.02) targets=[sc];
-  else targets=P.clips.filter(c=>{
+  const targets=P.clips.filter(c=>{
     const tr=trackById(c.trackId);
     return (!tr||!tr.locked) && t>c.start+0.02 && t<c.start+c.duration-0.02;
   });
   if(!targets.length){ toast('لا يوجد مقطع عند مؤشر التشغيل','err'); return; }
-  pushHistory('تقسيم');
+  splitClips(targets, t);
+}
+function splitClips(targets, t){
+  pushHistory(targets.length>1?'تقسيم كل المقاطع':'تقسيم');
   let first=null;
   for(const c of targets){
     const b=clone(c);
@@ -1607,7 +1616,7 @@ function splitAtPlayhead(){
   }
   if(first) sel.clipId=first.id;
   renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true;
-  toast('تم التقسيم عند '+fmtTC(t));
+  toast(targets.length>1 ? 'تم تقسيم '+targets.length+' مقاطع عند '+fmtTC(t) : 'تم التقسيم عند '+fmtTC(t));
 }
 function deleteSelected(ripple){
   const c=selectedClip(); if(!c){ toast('اختر مقطعًا أولًا','err'); return; }
@@ -4301,7 +4310,8 @@ function helpModal(){
       ['P','معاينة سريعة (نصف الدقة أثناء التشغيل) تشغيل / إيقاف']
     ]],
     ['التحرير',[
-      ['S','تقسيم كل المقاطع تحت المؤشر'],
+      ['S','تقسيم المقطع المحدد عند المؤشر'],
+      ['Alt+S','تقسيم كل المقاطع تحت المؤشر'],
       ['Shift+S','قص بداية المقطع المحدد عند المؤشر'],
       ['Delete / Backspace','حذف المقطع المحدد'],
       ['Shift+Delete','حذف مع إغلاق الفراغ على كل المسارات'],
@@ -4427,6 +4437,7 @@ function renderAll(){
     else document.exitFullscreen();
   };
   $('#toolSplit').onclick=()=>{ splitAtPlayhead(); };
+  const bsa=$('#btnSplitAll'); if(bsa) bsa.onclick=splitAllUnderPlayhead;
   $('#btnCutHead').onclick=trimHeadAtPlayhead;
   $('#btnDup').onclick=duplicateSelected;
   $('#btnDel').onclick=()=>deleteSelected();
@@ -4509,6 +4520,7 @@ window.addEventListener('keydown', e=>{
   if(mod && e.key.toLowerCase()==='e'){ e.preventDefault(); exportDialog(); return; }
   if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); deleteSelected(e.shiftKey); return; }
   if(e.key==='?' || (e.shiftKey && e.key==='/')){ e.preventDefault(); helpModal(); return; }
+  if(e.altKey && (e.key==='s'||e.key==='S')){ e.preventDefault(); splitAllUnderPlayhead(); return; }
   if(e.shiftKey && (e.key==='s'||e.key==='S')){ e.preventDefault(); trimHeadAtPlayhead(); return; }
   if(!mod && (e.key==='k'||e.key==='K')){ e.preventDefault(); keyframeAtPlayhead(!!e.altKey); return; }
   if(!mod && (e.key==='t'||e.key==='T')){ e.preventDefault(); addTextClip('title','نص جديد'); return; }
@@ -4572,7 +4584,7 @@ window.STUDIO = {
   media(){ return P.media.map(m=>({id:m.id,name:m.name,kind:m.kind,duration:m.duration,missing:!!m.missing})); },
   clips(){ return P.clips.map(c=>({id:c.id,name:c.name,track:c.trackId,start:c.start,duration:c.duration,inPoint:c.inPoint,speed:c.speed})); },
   tracks(){ return P.tracks.map(t=>({id:t.id,name:t.name,kind:t.kind,hidden:!!t.hidden,muted:!!t.muted,solo:!!t.solo,locked:!!t.locked})); },
-  seek, play, pause, togglePlay, splitAtPlayhead, deleteSelected, duplicateSelected, undo, redo, addClipFromMedia,
+  seek, play, pause, togglePlay, splitAtPlayhead, splitAllUnderPlayhead, deleteSelected, duplicateSelected, undo, redo, addClipFromMedia,
   importFiles, manualSave, setAspect, setZoom, zoomFit, selectClip(id){ sel.clipId=id; renderTimeline(); renderInspector(); dirty=true; },
   render(){ renderFrame(cur); return true; },
   renderAt(scale){ // debug: render one frame at a given preview scale and report the cost
