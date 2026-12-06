@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>سياسة الخصوصية — Mo Gamal AI</title>
+<style>
+  :root{--bg:#080B14;--card:#151E30;--line:#243048;--text:#F4F7FF;--muted:#929DB2;--cyan:#00D5FF;--violet:#B15CFF}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1a1330 0%,transparent 60%),var(--bg);color:var(--text);
+    font-family:"Segoe UI","Noto Sans Arabic",Tahoma,Arial,sans-serif;line-height:1.85;padding:32px 18px 64px}
+  .wrap{max-width:860px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+  .logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;font-weight:800;color:#06101f}
+  .brand b{font-size:18px}
+  .brand span{display:block;color:var(--muted);font-size:12px}
+  h1{font-size:30px;margin:18px 0 6px}
+  .date{color:var(--muted);font-size:13px;margin-bottom:22px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin:14px 0}
+  h2{font-size:18px;margin:0 0 8px;color:var(--cyan)}
+  p,li{color:#dfe6f5;font-size:15px}
+  ul{margin:6px 0;padding-inline-start:22px}
+  a{color:var(--cyan)}
+  .en{direction:ltr;text-align:left;font-family:"Segoe UI",Arial,sans-serif;margin-top:44px}
+  .en h2{color:var(--violet)}
+  .divider{height:1px;background:var(--line);margin:34px 0}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">M</div>
+    <div class="brand"><b>Mo Gamal AI</b><span>من الفكرة للفيديو</span></div>
+  </header>
+
+  <h1>سياسة الخصوصية</h1>
+  <div class="date">آخر تحديث: ٦ ديسمبر ٢٠٢٦</div>
+
+  <section>
+    <h2>إيه اللي بيحصل لما تدخل بجوجل</h2>
+    <p>لما تدوس «الدخول بجوجل»، جوجل بتورّي لك شاشة موافقة وبتقول لك إيه اللي هيتشارك. اللي بيوصلنا منها: <b>الاسم</b>، <b>عنوان الإيميل</b>، و<b>الصورة الشخصية</b>.</p>
+    <p>إحنا بنحتفظ بالإيميل بس، وبنحوّله لكود مش قابل للرجوع (بصمة SHA-256) عشان نعرّف بيه حسابك. الاسم والصورة مش بيتخزنوا عندنا ومش بيترفعوا على أي مكان.</p>
+  </section>
+
+  <section>
+    <h2>بنستخدم ده في إيه</h2>
+    <ul>
+      <li>نعمل حسابك ونتعرّف عليك لما ترجع تاني.</li>
+      <li>نربط شغلك (مشاريعك وإعداداتك) بحسابك.</li>
+      <li>صاحب الموقع يشوف مين انضم للمنصة (الإيميل وتاريخ أول دخول وآخر دخول).</li>
+    </ul>
+    <p>مفيش استخدام تاني. مفيش إعلانات، ومفيش بيع بيانات، ومفيش مشاركة مع أي طرف لأغراض تسويقية.</p>
+  </section>
+
+  <section>
+    <h2>فين بتتخزن</h2>
+    <p>في تخزين الموقع نفسه على Cloudflare (خدمة Key-Value)، ومعاه سجل الاستخدام والمشاريع. اللي بيتخزن عن حساب جوجل: الإيميل بصيغة كود، تاريخ إنشاء الحساب، وآخر مرة دخلت. خلاص.</p>
+  </section>
+
+  <section>
+    <h2>الدخول بكلمة السر</h2>
+    <p>لو دخلت بكلمة سر الموقع بدل جوجل، مفيش أي بيانات جوجل في المسار ده خالص. الباسورد بيتحوّل على جهازك الأول (PBKDF2)، والسيرفر بيخزن بصمة مشفّرة تانية منه (SHA-256 مع مفتاح خاص)، ومش بيتخزن الباسورد نفسه ولا بيتبعت زي ما هو.</p>
+  </section>
+
+  <section>
+    <h2>خدمات بنستخدمها</h2>
+    <ul>
+      <li><b>Google Sign-In</b> — عشان تدخل بحسابك.</li>
+      <li><b>Google Gemini</b> — عشان يتولّد النص والصورة والصوت اللي بتطلبه. اللي بتكتبه أو ترفعه بيروح للسيرفر عشان يتولد، وبيرجع لك.</li>
+      <li><b>Cloudflare</b> — استضافة الموقع والتخزين.</li>
+    </ul>
+    <p>مفيش كوكيز تتبع ولا إعلانات. الموقع بيستخدم تخزين المتصفح (localStorage) لحاجاتك: توكن الدخول، اللغة، وإعدادات الأدوات.</p>
+  </section>
+
+  <section>
+    <h2>حقك في حسابك</h2>
+    <p>تقدر في أي وقت تطلب نسخة من اللي محفوظ عنك، أو تطلب حذف حسابك وكل اللي عليه. ابعت من الإيميل اللي دخلت بيه على <a href="mailto:gemyfelfel@gmail.com">gemyfelfel@gmail.com</a>، وهنرد عليك وننفّذ الطلب في مدة أقصاها ٣٠ يوم.</p>
+  </section>
+
+  <div class="divider"></div>
+
+  <div class="en">
+    <h1>Privacy Policy</h1>
+    <div class="date">Last updated: 6 December 2026</div>
+
+    <section>
+      <h2>What happens when you sign in with Google</h2>
+      <p>When you press “Sign in with Google”, Google shows you a consent screen and tells you what is shared. What we receive is your <b>name</b>, your <b>email address</b>, and your <b>profile picture</b>.</p>
+      <p>We keep the email address only, converted into a one-way hash (SHA-256) that identifies your account. We do not store your name or your picture anywhere.</p>
+    </section>
+
+    <section>
+      <h2>What we use it for</h2>
+      <ul>
+        <li>To create your account and recognise you when you come back.</li>
+        <li>To keep your work (projects and settings) attached to your account.</li>
+        <li>So the site owner can see who has joined the platform (email, join date, last seen).</li>
+      </ul>
+      <p>Nothing else. No advertising, no selling data, no sharing with anyone for marketing.</p>
+    </section>
+
+    <section>
+      <h2>Where it is stored</h2>
+      <p>In the site’s own storage on Cloudflare (Key-Value), together with usage records and projects. For a Google account we store: the hashed email, the account creation date, and the last sign-in time. That is all.</p>
+    </section>
+
+    <section>
+      <h2>The password route</h2>
+      <p>If you sign in with the site password instead of Google, no Google data is involved at all. The password is processed in your browser first (PBKDF2); the server stores a second, keyed hash of it (SHA-256 with a private pepper). The password itself is never stored or sent as-is.</p>
+    </section>
+
+    <section>
+      <h2>Services we use</h2>
+      <ul>
+        <li><b>Google Sign-In</b> — so you can sign in with your account.</li>
+        <li><b>Google Gemini</b> — to generate the text, images and audio you ask for. What you type or upload is sent to the server to be generated, and comes back to you.</li>
+        <li><b>Cloudflare</b> — hosting and storage.</li>
+      </ul>
+      <p>No tracking cookies, no advertising. The site uses browser storage (localStorage) for your sign-in token, language, and tool settings.</p>
+    </section>
+
+    <section>
+      <h2>Your rights</h2>
+      <p>You can ask for a copy of what is stored about you, or ask for your account and everything on it to be deleted, at any time. Write from the email you signed in with to <a href="mailto:gemyfelfel@gmail.com">gemyfelfel@gmail.com</a> and we will reply and carry it out within 30 days at most.</p>
+    </section>
+  </div>
+
+  <footer>Mo Gamal AI — <a href="mailto:gemyfelfel@gmail.com">gemyfelfel@gmail.com</a></footer>
+</div>
+</body>
+</html>
