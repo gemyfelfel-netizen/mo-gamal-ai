@@ -529,8 +529,12 @@ svg{display:block}
 .rng input[type=number]{width:62px;flex:0 0 auto;text-align:center}
 .rng{min-width:0}
 .rng .sbtn{flex:0 0 auto;padding:0 8px}
+.rigdockwrap{margin-bottom:8px}
+.rigdock .body{padding:6px 7px 8px}
+.rigdock .ikpad{height:150px}
+.rigdock summary{cursor:pointer}
 /* rig panel */
-.rigbones{display:flex;flex-direction:column;gap:5px;max-height:180px;overflow:auto}
+.rigbones{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
 .rigrow{display:flex;align-items:center;gap:6px}
 .rigrow .nm{flex:0 0 92px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
 .rigrow input[type=range]{flex:1;min-width:0}
@@ -5535,8 +5539,10 @@ window.layoutNow=layoutNow;
    A rig is a set of bones, each hinged on a joint. Bone angles are ordinary
    keyframes on the part (prop "rigAng"), so a rigged character animates in the
    timeline and exports like everything else. Two linked bones solve with IK.
+   The panel is DOCKED in the inspector column so the stage, the timeline and the
+   keyframes stay visible while a bone is posed.
    ============================================================================== */
-let RIG={bones:[],world:null,ikSign:1};
+let RIG={bones:[],world:null,ikSign:1,dock:false};
 let RIGSEQ=1;
 
 /* tag every add-on piece so one character can be rigged as one group */
@@ -5584,15 +5590,14 @@ function rigBuild(){
     RIG.bones.push({id:it.o.id, joint:{x:jx,y:jy}, center:{x:st.x,y:st.y},
                     rot0:st.rot||0, parent:-1, name:it.o.name});
   });
-  /* the rig owns position/rotation from now on */
   RIG.bones.forEach(b=>{
     const o=getObj(b.id);
     if(o&&o.kf){ delete o.kf.x; delete o.kf.y; delete o.kf.rot; }
     if(o) addKf(o,"rigAng",t0,0);
   });
-  RIG.name=(LANG==="ar"?"ريج · ":"Rig · ")+(sel.name||"");
+  RIG.dock=true;
   renderAll(true);
-  toast((LANG==="ar"?"اتعمل الريج · ":"Rig built · ")+RIG.bones.length+(LANG==="ar"?" عظمة":" bones"));
+  toast((LANG==="ar"?"اتعمل الريج · ":"Rig built · ")+RIG.bones.length+(LANG==="ar"?" عظمة · البانل مرسى جنب الاستيج":" bones · panel docked"));
   return true;
 }
 function rigClear(){
@@ -5643,7 +5648,7 @@ function drawRigOverlay(){
   const g=c.getContext("2d"); g.clearRect(0,0,cw,ch);
   if(!RIG.bones.length||!RIG.world) return;
   const k=cw/Math.max(1,S.proj.w);
-  RIG.world.forEach((wd,i)=>{
+  RIG.world.forEach(wd=>{
     if(!wd) return;
     g.strokeStyle="rgba(139,92,246,.95)"; g.lineWidth=2;
     g.beginPath(); g.moveTo(wd.jp.x*k,wd.jp.y*k); g.lineTo(wd.c.x*k,wd.c.y*k); g.lineTo(wd.tip.x*k,wd.tip.y*k); g.stroke();
@@ -5667,7 +5672,6 @@ function rigLink(a,b){
   if(RIG.bones[a].parent>=0||RIG.bones[b].parent>=0){ toast(LANG==="ar"?"العظمتين دول مربوطين بالفعل":"Already linked"); return; }
   pushHistory();
   RIG.bones[b].parent=a;
-  RIG.bones[b].joint={x:RIG.bones[b].joint.x, y:RIG.bones[b].joint.y};
   renderAll(true);
   toast(LANG==="ar"?"اتربطوا · IK جاهز":"Linked · IK ready");
 }
@@ -5685,11 +5689,11 @@ function rigSolveIK(tx,ty,silent){
   if(!oA||!oB) return false;
   const L1=Math.hypot(B.joint.x-A.joint.x, B.joint.y-A.joint.y);
   const L2=Math.hypot(B.center.x-B.joint.x, B.center.y-B.joint.y)*2;
+  if(L1<1||L2<1) return false;
   const P=A.joint;
   const dx=tx-P.x, dy=ty-P.y;
   let d=Math.hypot(dx,dy);
   d=clamp(d, Math.abs(L1-L2)+1, L1+L2-1);
-  if(L1<1||L2<1) return false;
   const base=Math.atan2(dy,dx);
   const a1=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
   const a2=Math.acos(clamp((L1*L1+L2*L2-d*d)/(2*L1*L2),-1,1));
@@ -5697,22 +5701,37 @@ function rigSolveIK(tx,ty,silent){
   const wA=base+sgn*a1;
   const wB=wA+sgn*(Math.PI-a2);
   const parentW=(A.parent>=0)?rigWorldAng(A.parent,S.time):0;
-  const ownA=wA-parentW;
-  addKf(oA,"rigAng",S.time,Math.round(ownA*180/Math.PI*10)/10);
+  addKf(oA,"rigAng",S.time,Math.round((wA-parentW)*180/Math.PI*10)/10);
   addKf(oB,"rigAng",S.time,Math.round((wB-wA)*180/Math.PI*10)/10);
   RIG.target={x:tx,y:ty};
   return true;
 }
 
-/* ---- panel ---- */
-function rigPanelHTML(){
+/* ---- docked panel (lives in the inspector column) ---- */
+function rigDockHTML(){
   const has=RIG.bones.length>0;
-  let h='<h3><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 6v6M12 12l-5 8M12 12l5 8"/></svg>'+(LANG==="ar"?"الريج والـ IK":"Rig & IK")+'</h3><div class="mb">';
+  if(!has && !RIG.dock) return "";
+  let h='<details class="grp rigdock" id="rigDock" open><summary>'+
+    '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 6v6M12 12l-5 8M12 12l5 8"/></svg>'+
+    '<span>'+(LANG==="ar"?"الريج والـ IK":"Rig & IK")+'</span></summary><div class="body">';
   if(!has){
-    h+='<div class="mini">'+(LANG==="ar"?"اختار أي جزء من شخصية في الاستيج، وبعدين اضغط «اعمل ريج». كل أجزاء الشخصية هتتربط بمفاصل، وتقدر تحرّكها.":"Select any part of a character on the stage, then press Build rig. Every part is hinged on a joint and becomes animatable.")+'</div>'+
-      '<div class="row" style="margin-top:8px"><button class="tbtn primary" id="rigBuild">'+(LANG==="ar"?"اعمل ريج":"Build rig")+'</button></div>';
+    h+='<div class="mini">'+(LANG==="ar"?"اختار أي جزء من شخصية في الاستيج، وبعدين «اعمل ريج». البانل ده بيفضل مفتوح جنب الاستيج.":"Select any part of a character, then Build rig. This panel stays docked beside the stage.")+'</div>'+
+      '<div class="row" style="margin-top:6px"><button class="sbtn" id="rigBuild">'+(LANG==="ar"?"اعمل ريج":"Build rig")+'</button></div>';
   } else {
-    h+='<div class="mini">'+esc(RIG.name)+' · '+RIG.bones.length+(LANG==="ar"?" عظمة":" bones")+'</div>';
+    h+='<div class="mini">'+RIG.bones.length+(LANG==="ar"?" عظمة · كل ميل بيتسجل كي فريم في الوقت الحالي":" bones · every pose is keyframed at the current time")+'</div>';
+    const ci=rigChainIdx();
+    h+='<div class="sec-title" style="margin-top:6px">IK</div>';
+    if(ci<0){
+      h+='<div class="row"><select id="rigA" style="flex:1">'+RIG.bones.map((b,i)=>'<option value="'+i+'">'+esc(b.name)+'</option>').join("")+'</select>'+
+        '<select id="rigB" style="flex:1">'+RIG.bones.map((b,i)=>'<option value="'+i+'"'+(i===1?" selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></div>'+
+        '<div class="row" style="margin-top:6px"><button class="sbtn" id="rigLink">'+(LANG==="ar"?"اربط العظمتين":"Link two bones")+'</button></div>';
+    } else {
+      h+='<div class="ikpad" id="ikPad"><i class="ikdot" id="ikDot"></i></div>'+
+        '<div class="mini">'+(LANG==="ar"?"اسحب المقبض وتابع الاستيج والتايملاين في نفس الوقت.":"Drag the handle; the stage and timeline stay in view.")+'</div>'+
+        '<div class="row"><button class="sbtn" id="rigSign">'+(LANG==="ar"?"اعكس الكوع":"Flip elbow")+'</button>'+
+        '<button class="sbtn" id="rigUnlink">'+(LANG==="ar"?"فك الربط":"Unlink")+'</button></div>';
+    }
+    h+='<div class="sec-title" style="margin-top:8px">'+(LANG==="ar"?"العظم · ميل":"Bones · angle")+'</div>';
     h+='<div class="rigbones">';
     RIG.bones.forEach((b,i)=>{
       const o=getObj(b.id); if(!o) return;
@@ -5722,74 +5741,91 @@ function rigPanelHTML(){
          '<span class="val rigv" dir="ltr" data-i="'+i+'">'+v+'°</span></div>';
     });
     h+='</div>';
-    const ci=rigChainIdx();
-    h+='<div class="sec-title" style="margin-top:10px">IK</div>';
-    if(ci<0){
-      h+='<div class="row"><span class="lbl">'+(LANG==="ar"?"اربط":"Link")+'</span>'+
-        '<select id="rigA" style="flex:1">'+RIG.bones.map((b,i)=>'<option value="'+i+'">'+esc(b.name)+'</option>').join("")+'</select>'+
-        '<select id="rigB" style="flex:1">'+RIG.bones.map((b,i)=>'<option value="'+i+'"'+(i===1?" selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></div>'+
-        '<div class="row"><button class="sbtn" id="rigLink">'+(LANG==="ar"?"اربط العظمتين":"Link two bones")+'</button></div>';
-    } else {
-      h+='<div class="mini">'+(LANG==="ar"?"اسحب المقبض: الذراع هتتحرك وتتسجل كي فريم في الوقت الحالي.":"Drag the handle: the chain follows and keyframes at the current time.")+'</div>'+
-        '<div class="ikpad" id="ikPad"><i class="ikdot" id="ikDot"></i></div>'+
-        '<div class="row"><button class="sbtn" id="rigSign">'+(LANG==="ar"?"اعكس اتجاه الكوع":"Flip elbow")+'</button>'+
-        '<button class="sbtn" id="rigUnlink">'+(LANG==="ar"?"فك الربط":"Unlink")+'</button></div>';
-    }
-    h+='<div class="row" style="margin-top:10px"><button class="sbtn" id="rigClear">'+(LANG==="ar"?"امسح الريج":"Clear rig")+'</button></div>';
+    h+='<div class="row" style="margin-top:8px"><button class="sbtn" id="rigClear">'+(LANG==="ar"?"امسح الريج":"Clear rig")+'</button></div>';
   }
-  h+='</div><div class="mf"><button class="sbtn" id="rigClose">'+(LANG==="ar"?"تم":"Done")+'</button></div>';
+  h+='</div></details>';
   return h;
 }
-function openRig(){
-  const m=$("#modal"); m.classList.remove("scenewide");
-  m.innerHTML=rigPanelHTML();
-  $("#modalWrap").classList.add("on");
-  const wire=()=>{
-    const b=$("#rigBuild"); if(b) b.onclick=()=>{ if(rigBuild()) openRig(); };
-    const cl=$("#rigClear"); if(cl) cl.onclick=()=>{ rigClear(); openRig(); };
-    const lk=$("#rigLink"); if(lk) lk.onclick=()=>{ const a=+$("#rigA").value, bb=+$("#rigB").value; rigLink(a,bb); openRig(); };
-    const un=$("#rigUnlink"); if(un) un.onclick=()=>{ rigUnlink(); openRig(); };
-    const sg=$("#rigSign"); if(sg) sg.onclick=()=>{ RIG.ikSign=-(RIG.ikSign||1); toast(LANG==="ar"?"اتعكس اتجاه الكوع":"Elbow flipped"); };
-    const close=$("#rigClose"); if(close) close.onclick=()=>$("#modalWrap").classList.remove("on");
-    document.querySelectorAll(".rigsl").forEach(sl=>{
-      sl.oninput=()=>{
-        const i=+sl.dataset.i, b=RIG.bones[i]; const o=getObj(b.id); if(!o) return;
-        addKf(o,"rigAng",S.time,+sl.value);
-        const v=document.querySelector('.rigv[data-i="'+i+'"]'); if(v) v.textContent=sl.value+"°";
-        renderStage();
-      };
-      sl.onchange=()=>pushHistory();
-    });
-    const pad=$("#ikPad");
-    if(pad){
-      const dot=$("#ikDot");
-      const move=(ev)=>{
-        const r=pad.getBoundingClientRect();
-        const px=(ev.clientX-r.left)/r.width, py=(ev.clientY-r.top)/r.height;
-        const ci=rigChainIdx(); if(ci<0) return;
-        const A=RIG.bones[RIG.bones[ci].parent], B=RIG.bones[ci];
-        const L1=Math.hypot(B.joint.x-A.joint.x, B.joint.y-A.joint.y);
-        const L2=Math.hypot(B.center.x-B.joint.x, B.center.y-B.joint.y)*2;
-        const R=(L1+L2)*1.15;
-        const tx=A.joint.x+(px-0.5)*2*R, ty=A.joint.y+(py-0.5)*2*R;
-        if(dot){ dot.style.left=(px*100)+"%"; dot.style.top=(py*100)+"%"; }
-        rigSolveIK(tx,ty,true);
-        renderStage();
-        document.querySelectorAll(".rigsl").forEach(sl=>{
-          const o=getObj(RIG.bones[+sl.dataset.i].id);
-          if(o){ const v=Math.round(evalProp(o,"rigAng",S.time)||0); sl.value=v; const lb=document.querySelector('.rigv[data-i="'+sl.dataset.i+'"]'); if(lb) lb.textContent=v+"°"; }
-        });
-      };
-      let drag=false;
-      pad.addEventListener("pointerdown",e=>{ drag=true; pad.setPointerCapture(e.pointerId); move(e); });
-      pad.addEventListener("pointermove",e=>{ if(drag) move(e); });
-      pad.addEventListener("pointerup",e=>{ drag=false; pushHistory(); });
-    }
-  };
-  wire();
+function rigSyncSliders(){
+  document.querySelectorAll(".rigsl").forEach(sl=>{
+    const b=RIG.bones[+sl.dataset.i]; if(!b) return;
+    const o=getObj(b.id); if(!o) return;
+    const v=Math.round(evalProp(o,"rigAng",S.time)||0);
+    sl.value=v;
+    const lb=document.querySelector('.rigv[data-i="'+sl.dataset.i+'"]');
+    if(lb) lb.textContent=v+"°";
+  });
 }
+function rigWire(box){
+  if(!box) return;
+  const b=$("#rigBuild",box); if(b) b.onclick=()=>{ if(rigBuild()) renderAll(true); };
+  const cl=$("#rigClear",box); if(cl) cl.onclick=()=>rigClear();
+  const lk=$("#rigLink",box); if(lk) lk.onclick=()=>rigLink(+$("#rigA",box).value, +$("#rigB",box).value);
+  const un=$("#rigUnlink",box); if(un) un.onclick=()=>rigUnlink();
+  const sg=$("#rigSign",box); if(sg) sg.onclick=()=>{ RIG.ikSign=-(RIG.ikSign||1); toast(LANG==="ar"?"اتعكس اتجاه الكوع":"Elbow flipped"); };
+  box.querySelectorAll(".rigsl").forEach(sl=>{
+    sl.oninput=()=>{
+      const i=+sl.dataset.i, bo=RIG.bones[i]; const o=getObj(bo.id); if(!o) return;
+      addKf(o,"rigAng",S.time,+sl.value);
+      const v=box.querySelector('.rigv[data-i="'+i+'"]'); if(v) v.textContent=sl.value+"°";
+      renderStage();
+    };
+    sl.onchange=()=>{ pushHistory(); renderTimeline(); };
+  });
+  const pad=$("#ikPad",box);
+  if(pad){
+    const dot=$("#ikDot",box);
+    const move=(ev)=>{
+      const r=pad.getBoundingClientRect();
+      const px=clamp((ev.clientX-r.left)/Math.max(1,r.width),0,1), py=clamp((ev.clientY-r.top)/Math.max(1,r.height),0,1);
+      const ci=rigChainIdx(); if(ci<0) return;
+      const A=RIG.bones[RIG.bones[ci].parent], B=RIG.bones[ci];
+      const L1=Math.hypot(B.joint.x-A.joint.x, B.joint.y-A.joint.y);
+      const L2=Math.hypot(B.center.x-B.joint.x, B.center.y-B.joint.y)*2;
+      const R=(L1+L2)*1.15;
+      if(dot){ dot.style.left=(px*100)+"%"; dot.style.top=(py*100)+"%"; }
+      rigSolveIK(A.joint.x+(px-0.5)*2*R, A.joint.y+(py-0.5)*2*R, true);
+      renderStage(); placePlayhead(); rigSyncSliders();
+    };
+    let drag=false;
+    pad.addEventListener("pointerdown",e=>{ drag=true; try{pad.setPointerCapture(e.pointerId);}catch(err){} move(e); });
+    pad.addEventListener("pointermove",e=>{ if(drag) move(e); });
+    pad.addEventListener("pointerup",()=>{ drag=false; pushHistory(); renderTimeline(); });
+    pad.addEventListener("pointercancel",()=>{ drag=false; });
+  }
+}
+(function(){
+  if(typeof renderInspector==="function"){
+    const _ri=renderInspector;
+    renderInspector=function(){
+      const r=_ri.apply(null,arguments);
+      const body=$("#inspBody");
+      const html=rigDockHTML();
+      if(body&&html){
+        const wrap=document.createElement("div");
+        wrap.className="rigdockwrap";
+        wrap.innerHTML=html;
+        body.appendChild(wrap);
+        rigWire(wrap);
+      }
+      return r;
+    };
+  }
+})();
 
-/* ---- library header button ---- */
+/* the library-header button opens the docked panel instead of a window */
+function openRig(){
+  RIG.dock=true;
+  if(!RIG.bones.length){
+    const sel=selObj();
+    if(sel) rigBuild();
+  }
+  const app=$("#app"); if(app&&app.dataset.mobtab==="lib") app.dataset.mobtab="insp";
+  renderAll(true);
+  const box=$("#rigDock");
+  if(box&&box.scrollIntoView) try{ box.scrollIntoView({block:"nearest"}); }catch(e){}
+  return !!box;
+}
 (function(){
   const h=$("#btnDrawOpen"); if(!h||$("#btnRigOpen")) return;
   const b=document.createElement("button");
@@ -5805,6 +5841,7 @@ window.rigApply=rigApply;
 window.rigSolveIK=rigSolveIK;
 window.rigLink=rigLink;
 window.rigClear=rigClear;
+window.rigDockHTML=rigDockHTML;
 window.RIG=RIG;
 
 /* ============================== INSPECTOR ============================== */
