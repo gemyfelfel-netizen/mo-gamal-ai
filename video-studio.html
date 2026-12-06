@@ -312,6 +312,26 @@ kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;background:
 .ctxmenu button:disabled{opacity:.4;cursor:default}
 .ctxmenu .kbd{margin-inline-start:auto;color:var(--muted2);font-size:9.5px;padding-inline-start:10px}
 .ctxmenu hr{border:0;border-top:1px solid var(--line);margin:2px 0}
+
+/* ---------- layout presets (see ae_layout) ---------- */
+body.lay-port #main{display:grid;grid-template-columns:1fr var(--inspW);grid-template-rows:minmax(0,1fr) 190px;
+  grid-template-areas:"stage insp" "lib insp";gap:0}
+body.lay-port #library{grid-area:lib;width:auto;border-top:1px solid var(--line)}
+body.lay-port #stageWrap{grid-area:stage;min-width:0}
+body.lay-port #inspector{grid-area:insp;width:auto;border-inline-start:1px solid var(--line)}
+body.lay-port .vsplit{display:none}
+body.lay-port #mediaList.grid{display:flex;flex-direction:row;gap:8px;overflow-x:auto;overflow-y:hidden;padding:8px}
+body.lay-port #mediaList.grid .mitem{flex:0 0 132px}
+body.lay-port #library .dropzone{display:none}
+body.lay-port .lib-tabs{display:none}
+body.lay-port #libSearchWrap{display:none}
+body.lay-port #library .panel-head{padding:4px 8px}
+body.lay-port #library .panel-head .panel-title small{display:none}
+body.lay-port #timeline{max-height:34vh}
+@media (max-width:900px){
+  body.lay-port #main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 132px;grid-template-areas:"stage" "lib"}
+  body.lay-port #inspector{display:none}
+}
 @media (max-width:900px){
   :root{--libW:240px;--inspW:250px}
 }
@@ -720,7 +740,9 @@ function afterRestore(){
   // drop pooled elements whose clips vanished
   for(const [cid,el] of pool){ if(!clipById(cid)){ try{ el.pause(); }catch(e){} el.removeAttribute('src'); pool.delete(cid); } }
   if(sel.clipId && !clipById(sel.clipId)) sel.clipId=null;
-  renderAll(); scheduleAutosave(); dirty=true;
+  renderAll();
+  if(typeof layoutApply==='function'){ try{ layoutApply(); }catch(e){} }
+  scheduleAutosave(); dirty=true;
 }
 
 /* ---------------- media import ---------------- */
@@ -2131,6 +2153,7 @@ function renderClipToLayer(ctx, c, t){
   target.filter='none';
   if(chromaOn){ chromaProcess(ctxC, ctx, c.chroma); }
   if(c.grade && c.grade.on && typeof gradeApply==='function'){ try{ gradeApply(ctx,c); }catch(e){} }
+  if(typeof hslApply==='function'){ try{ hslApply(ctx,c); }catch(e){} }
   drawColorOverlays(ctx, c, W, H);
   applyEffects(ctx, c, t, W, H);
   if(c.mask && c.mask.enabled) applyMask(ctx, c);
@@ -3936,17 +3959,19 @@ function capStyleGridHTML(st){
     }).join('')+'</div>';
 }
 /* ================= VERSIONED SNAPSHOTS + PROJECT FILE ================= */
-const SNAP_MAX=12;
+const SNAP_MAX=20;
 let SNAP_T=null, SNAP_LAST=0;
-async function snapTake(reason){
+async function snapTake(reason, pinned){
   if(!db || !P) return null;
   try{
-    const rec={id:uid('snap'), at:Date.now(), reason:reason||'', name:P.name||'', clips:(P.clips||[]).length, data:clone(P)};
+    const rec={id:uid('snap'), at:Date.now(), reason:reason||'', pinned:!!pinned, name:P.name||'', clips:(P.clips||[]).length, data:clone(P)};
     await idbPut('snaps', rec);
     const all=await idbAll('snaps');
     if(all && all.length>SNAP_MAX){
-      all.sort((a,b)=>a.at-b.at);
-      for(const s of all.slice(0, all.length-SNAP_MAX)){ try{ await idbDel('snaps', s.id); }catch(e){} }
+      // named versions are kept; only the automatic ones rotate out
+      all.sort((a,b)=>(a.pinned?1:0)-(b.pinned?1:0) || a.at-b.at);
+      const over=all.length-SNAP_MAX;
+      if(over>0){ for(const s of all.filter(x=>!x.pinned).slice(0, over)){ try{ await idbDel('snaps', s.id); }catch(e){} } }
     }
     return rec;
   }catch(e){ return null; }
@@ -3961,29 +3986,64 @@ function snapMaybe(reason){
 async function openSnapshots(){
   let all=[];
   try{ all=await idbAll('snaps'); }catch(e){}
-  all=(all||[]).sort((a,b)=>b.at-a.at);
+  all=(all||[]).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0) || b.at-a.at);
   const rows = all.length ? all.map(s=>{
     const d=new Date(s.at);
-    return '<div class="row" style="align-items:center"><label style="direction:ltr;font-size:11px">'+
-      d.toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</label>'+
-      '<div class="ctl" style="justify-content:flex-end;gap:6px">'+
-      '<span style="font-size:10.5px;color:var(--muted2)">'+(s.clips||0)+' مقطع</span>'+
-      '<button class="mini" data-snaprestore="'+s.id+'">استعادة</button></div></div>';
-  }).join('') : '<div style="font-size:11.5px;color:var(--muted2);line-height:1.9">لا نسخ محفوظة بعد. تُحفظ نسخة تلقائيًا كل دقيقة أثناء العمل.</div>';
-  openModal({title:'النسخ المحفوظة', wide:true,
-    body:'<div style="font-size:11px;color:var(--muted2);line-height:1.9;margin-bottom:8px">آخر '+SNAP_MAX+' نسخة تلقائية من المشروع على هذا المتصفح. الاستعادة تستبدل المشروع الحالي، ويمكن الرجوع عنها بـ Ctrl+Z.</div>'+rows,
-    footer:[{label:'نسخة الآن',primary:true,onClick:async c=>{ const r=await snapTake('يدوي'); c(); toast(r?'أُخذت نسخة':'تعذر أخذ نسخة', r?'ok':'err'); }},
-            {label:'إغلاق',onClick:c=>c()}]});
-  $$('[data-snaprestore]').forEach(b=>b.onclick=async ()=>{
-    let rec=null;
-    try{ rec=await idbGet('snaps', b.dataset.snaprestore); }catch(e){}
-    if(!rec || !rec.data){ toast('تعذر قراءة النسخة','err'); return; }
-    pushHistory('استعادة نسخة');
-    P=migrate(clone(rec.data));
-    pool.clear();
-    afterRestore(); persist(true); closeAllModals();
-    toast('تمت استعادة نسخة '+new Date(rec.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),'ok');
-  });
+    const dur=(function(){ let t=0; for(const c of (s.data&&s.data.clips)||[]) t=Math.max(t,(c.start||0)+(c.duration||0)); return t; })();
+    return '<div class="row" style="align-items:center;gap:6px">'+
+      '<label style="direction:ltr;font-size:11px;min-width:104px">'+
+        d.toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</label>'+
+      '<div style="flex:1;min-width:0;font-size:11px;color:var(--muted)">'+
+        (s.pinned?'<span style="color:var(--sky)">★ </span>':'')+esc(s.reason||'نسخة تلقائية')+
+        '<span style="color:var(--muted2)"> · '+(s.clips||0)+' مقطع · '+fmtShort(dur)+'</span></div>'+
+      '<div class="ctl" style="justify-content:flex-end;gap:5px;flex:0 0 auto">'+
+        '<button class="mini" data-snaprestore="'+s.id+'">استعادة</button>'+
+        '<button class="mini" data-snapdown="'+s.id+'">داونلود</button>'+
+        '<button class="mini" data-snapdel="'+s.id+'">حذف</button>'+
+      '</div></div>';
+  }).join('') : '<div style="font-size:11.5px;color:var(--muted2);line-height:1.9">لا نسخ محفوظة بعد. تُحفظ نسخة تلقائيًا أثناء العمل، وأي نسخة تسميها بتفضل محفوظة.</div>';
+  openModal({title:'سجل إصدارات المشروع', wide:true,
+    body:'<div style="font-size:11px;color:var(--muted2);line-height:1.9;margin-bottom:8px">آخر '+SNAP_MAX+' نسخة على هذا المتصفح. النسخ المسمّاة (★) مش بتتحذف تلقائيًا. الاستعادة تستبدل المشروع الحالي ويمكن الرجوع عنها بـ Ctrl+Z.</div>'+
+      '<div style="display:flex;gap:6px;margin-bottom:10px"><input type="text" id="snapName" placeholder="اسم النسخة (اختياري)" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel3);color:var(--text);font-size:12px">'+
+      '<button class="tbtn primary" id="snapNow">احفظ نسخة الآن</button></div>'+rows,
+    footer:[{label:'إغلاق',onClick:c=>c()}],
+    onOpen:(close)=>{
+      const bn=$('#snapNow');
+      if(bn) bn.onclick=async ()=>{
+        const nm=($('#snapName')&&$('#snapName').value.trim())||'';
+        const r=await snapTake(nm||'نسخة يدوية', !!nm);
+        if(r){ toast('أُخذت نسخة'+(nm?' باسم '+nm:''),'ok'); close(); openSnapshots(); }
+        else toast('تعذر أخذ نسخة','err');
+      };
+      $$('[data-snaprestore]').forEach(b=>b.onclick=async ()=>{
+        let rec=null;
+        try{ rec=await idbGet('snaps', b.dataset.snaprestore); }catch(e){}
+        if(!rec || !rec.data){ toast('تعذر قراءة النسخة','err'); return; }
+        pushHistory('استعادة نسخة');
+        P=migrate(clone(rec.data));
+        pool.clear();
+        afterRestore(); persist(true); closeAllModals();
+        toast('تمت استعادة نسخة '+new Date(rec.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),'ok');
+      });
+      $$('[data-snapdown]').forEach(b=>b.onclick=async ()=>{
+        let rec=null;
+        try{ rec=await idbGet('snaps', b.dataset.snapdown); }catch(e){}
+        if(!rec || !rec.data){ toast('تعذر قراءة النسخة','err'); return; }
+        const out={kind:'mogamal-studio-project', v:1, at:rec.at, project:rec.data, media:(rec.data.media||[]).map(m=>({id:m.id,name:m.name,kind:m.kind,missing:true}))};
+        const blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});
+        let base=String(rec.name||'').replace(/[^A-Za-z0-9\-]+/g,'-').replace(/^-+|-+$/g,'');
+        if(!base) base='version';
+        const nm=base+'-'+new Date(rec.at).toISOString().slice(0,16).replace(/[:T]/g,'')+'.mgstudio.json';
+        const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nm;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 4000);
+        toast('داونلود نسخة: '+nm,'ok');
+      });
+      $$('[data-snapdel]').forEach(b=>b.onclick=async ()=>{
+        try{ await idbDel('snaps', b.dataset.snapdel); }catch(e){}
+        close(); openSnapshots();
+      });
+    }});
 }
 function blobToDataURL(b){
   return new Promise(res=>{ try{ const r=new FileReader(); r.onload=()=>res(String(r.result||'')); r.onerror=()=>res(''); r.readAsDataURL(b); }catch(e){ res(''); } });
@@ -6855,6 +6915,209 @@ function aiChroma(){
     }
   }catch(e){}
 })();
+/* ============================================================
+   SEPARATE HSL — eight hue ranges, each with hue / saturation /
+   luminance, applied to the layer pixels (preview and download).
+   ============================================================ */
+const HSL_BANDS=[
+  {id:'red',    c:0,   label:'أحمر'},
+  {id:'orange', c:30,  label:'برتقالي'},
+  {id:'yellow', c:60,  label:'أصفر'},
+  {id:'green',  c:120, label:'أخضر'},
+  {id:'cyan',   c:180, label:'سماوي'},
+  {id:'blue',   c:240, label:'أزرق'},
+  {id:'purple', c:285, label:'بنفسجي'},
+  {id:'magenta',c:325, label:'وردي'}
+];
+function hslDefault(){
+  return {on:false, band:0, bands:HSL_BANDS.map(()=>({h:0,s:0,l:0}))};
+}
+function hslOf(c){
+  if(!c.hsl || !Array.isArray(c.hsl.bands) || c.hsl.bands.length!==HSL_BANDS.length) c.hsl=hslDefault();
+  return c.hsl;
+}
+function hslActive(c){
+  const h=c.hsl; if(!h||!h.on) return false;
+  return h.bands.some(b=>b.h||b.s||b.l);
+}
+/* per-pixel: hue sector from rgb, weight falls off from the band centre,
+   then hue rotation + saturation/luminance scaling for that band only. */
+function hslApply(ctx,c){
+  if(!hslActive(c)) return;
+  const h=c.hsl, bands=h.bands;
+  const cv=ctx.canvas, W=cv.width, H=cv.height;
+  if(!W||!H) return;
+  let img; try{ img=ctx.getImageData(0,0,W,H); }catch(e){ return; }
+  const d=img.data;
+  const key=JSON.stringify(bands);
+  if(!h.__key || h.__key!==key){
+    // precompute per-degree factors so the pixel loop stays cheap
+    const lut=new Array(360);
+    for(let deg=0; deg<360; deg++){
+      let rot=0, sat=1, lum=1, wsum=0;
+      for(let i=0;i<bands.length;i++){
+        const b=bands[i]; if(!b.h && !b.s && !b.l) continue;
+        let dist=Math.abs(deg-HSL_BANDS[i].c); if(dist>180) dist=360-dist;
+        const w=dist>=40?0:(1-dist/40);
+        if(!w) continue;
+        rot+=b.h*w; sat*=1+(b.s/100)*w; lum*=1+(b.l/100)*w; wsum+=w;
+      }
+      lut[deg]=wsum?{rot:rot/wsum, sat:Math.max(0,sat), lum:Math.max(0,lum)}:{rot:0,sat:1,lum:1};
+    }
+    h.__lut=lut; h.__key=key;
+  }
+  const L=h.__lut;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i], g=d[i+1], b=d[i+2];
+    if(d[i+3]<8) continue;
+    const mx=r>g?(r>b?r:b):(g>b?g:b);
+    const mn=r<g?(r<b?r:b):(g<b?g:b);
+    if(mx===mn) continue;
+    const df=mx-mn;
+    let hue;
+    if(mx===r) hue=(g-b)/df; else if(mx===g) hue=2+(b-r)/df; else hue=4+(r-g)/df;
+    hue*=60; if(hue<0) hue+=360;
+    const t=L[hue|0]; if(!t || (t.rot===0 && t.sat===1 && t.lum===1)) continue;
+    // rotate hue by t.rot degrees, then scale saturation and luminance
+    let nr=r, ng=g, nb=b;
+    if(t.rot){
+      const a=t.rot*Math.PI/180, cos=Math.cos(a), sin=Math.sin(a);
+      nr = r*(0.213+cos*0.787-sin*0.213) + g*(0.715-cos*0.715-sin*0.715) + b*(0.072-cos*0.072+sin*0.928);
+      ng = r*(0.213-cos*0.213+sin*0.143) + g*(0.715+cos*0.285+sin*0.140) + b*(0.072-cos*0.072-sin*0.283);
+      nb = r*(0.213-cos*0.213-sin*0.787) + g*(0.715-cos*0.715+sin*0.715) + b*(0.072+cos*0.928+sin*0.072);
+    }
+    const lum=(nr*0.2126+ng*0.7152+nb*0.0722);
+    nr=lum+(nr-lum)*t.sat; ng=lum+(ng-lum)*t.sat; nb=lum+(nb-lum)*t.sat;
+    if(t.lum!==1){ nr*=t.lum; ng*=t.lum; nb*=t.lum; }
+    d[i]  = nr<0?0:(nr>255?255:nr);
+    d[i+1]= ng<0?0:(ng>255?255:ng);
+    d[i+2]= nb<0?0:(nb>255?255:nb);
+  }
+  ctx.putImageData(img,0,0);
+}
+function hslGroupHTML(c){
+  const h=hslOf(c);
+  const b=h.bands[h.band]||{h:0,s:0,l:0};
+  const chips=HSL_BANDS.map((bd,i)=>{
+    const on=h.bands[i].h||h.bands[i].s||h.bands[i].l;
+    return '<button class="mini hslChip'+(h.band===i?' on':'')+'" data-hslband="'+i+'" style="font-size:10px;padding:3px 6px'+(on?';border-color:var(--sky)':'')+'">'+bd.label+'</button>';
+  }).join('');
+  return grp('HSL منفصل (8 نطاقات ألوان)',
+    '<div class="btnrow"><button class="mini'+(h.on?' on':'')+'" id="hslToggle">'+(h.on?'مفعّل':'مطفأ')+'</button>'+
+      '<button class="mini" id="hslReset">إعادة ضبط</button></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0">'+chips+'</div>'+
+    '<div class="row"><label>تدوير اللون</label><div class="ctl"><input type="range" id="hslH" min="-180" max="180" step="1" value="'+b.h+'"><span class="val" id="hslHv">'+b.h+'°</span></div></div>'+
+    '<div class="row"><label>التشبّع</label><div class="ctl"><input type="range" id="hslS" min="-100" max="100" step="1" value="'+b.s+'"><span class="val" id="hslSv">'+b.s+'</span></div></div>'+
+    '<div class="row"><label>الإضاءة</label><div class="ctl"><input type="range" id="hslL" min="-100" max="100" step="1" value="'+b.l+'"><span class="val" id="hslLv">'+b.l+'</span></div></div>'+
+    '<div style="font-size:10.5px;color:var(--muted2);line-height:1.8">كل نطاق بيأثر على ألوانه بس، بتدريج ناعم على حروف النطاق. التغيير بيظهر في المعاينة وفي الداونلود.</div>', false, 'color');
+}
+function hslDelegate(){
+  if(window.__hslDelegate) return;
+  window.__hslDelegate=true;
+  document.addEventListener('input', e=>{
+    const id=e.target && e.target.id;
+    if(id!=='hslH' && id!=='hslS' && id!=='hslL') return;
+    const c=selectedClip(); if(!c) return;
+    const h=hslOf(c), b=h.bands[h.band];
+    const v=parseFloat(e.target.value)||0;
+    if(id==='hslH'){ b.h=v; const o=$('#hslHv'); if(o) o.textContent=v+'°'; }
+    if(id==='hslS'){ b.s=v; const o=$('#hslSv'); if(o) o.textContent=v; }
+    if(id==='hslL'){ b.l=v; const o=$('#hslLv'); if(o) o.textContent=v; }
+    if(!h.on){ h.on=true; const tb=$('#hslToggle'); if(tb){ tb.textContent='مفعّل'; tb.classList.add('on'); } }
+    dirty=true; scheduleAutosave();
+    if(typeof mark==='function'){ try{ mark(); }catch(err){} } else { renderFrame(cur); }
+  }, true);
+  document.addEventListener('click', e=>{
+    const chip=e.target && e.target.closest ? e.target.closest('[data-hslband]') : null;
+    if(chip){
+      const c=selectedClip(); if(!c) return;
+      hslOf(c).band=+chip.getAttribute('data-hslband');
+      renderInspector(); return;
+    }
+    if(e.target && e.target.id==='hslToggle'){
+      const c=selectedClip(); if(!c) return;
+      pushHistory('HSL'); const h=hslOf(c); h.on=!h.on; renderInspector(); dirty=true; scheduleAutosave();
+      return;
+    }
+    if(e.target && e.target.id==='hslReset'){
+      const c=selectedClip(); if(!c) return;
+      pushHistory('إعادة ضبط HSL'); c.hsl=hslDefault(); renderInspector(); dirty=true; scheduleAutosave();
+      return;
+    }
+  }, true);
+}
+
+(function hslInit(){
+  const go=()=>{ try{ hslDelegate(); }catch(e){} };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
+/* ============================================================
+   LAYOUT PRESETS — the window arranges itself for the project.
+   landscape (16:9) : library | stage | inspector, tall timeline
+   portrait  (9:16) : library becomes a strip under a tall stage,
+                      inspector runs full height, timeline shorter
+   manual switch wins over the automatic pick until set back to auto
+   ============================================================ */
+const LAYOUT_KEY='mogamal.layout.v1';
+let LAYOUT_MODE='auto', LAYOUT_APPLIED='';
+function layoutPref(){
+  try{ const v=lsGet(LAYOUT_KEY); return (v==='land'||v==='port'||v==='auto')?v:'auto'; }catch(e){ return 'auto'; }
+}
+function layoutSave(v){ try{ lsSet(LAYOUT_KEY, v); }catch(e){} }
+function layoutFor(){
+  if(LAYOUT_MODE!=='auto') return LAYOUT_MODE;
+  const ar=(P&&P.width&&P.height)?P.width/P.height:16/9;
+  return ar<0.95 ? 'port' : 'land';
+}
+function layoutApply(force){
+  const want=layoutFor();
+  if(!force && want===LAYOUT_APPLIED) return want;
+  const body=document.body;
+  body.classList.remove('lay-land','lay-port');
+  body.classList.add(want==='port'?'lay-port':'lay-land');
+  LAYOUT_APPLIED=want;
+  try{ fitStage(); }catch(e){}
+  try{ renderTimeline(); }catch(e){}
+  const b=$('#btnLayout');
+  if(b){ b.textContent = want==='port' ? 'ترتيب: رأسي' : 'ترتيب: أفقي';
+    b.title = LAYOUT_MODE==='auto' ? 'الترتيب بيتغيّر تلقائيًا حسب نسبة المشروع' : 'الترتيب مثبّت يدويًا'; }
+  return want;
+}
+function layoutSet(mode){
+  LAYOUT_MODE=mode; layoutSave(mode);
+  layoutApply(true);
+  toast(mode==='auto'?'الترتيب بقى تلقائي حسب نسبة المشروع':(mode==='port'?'الترتيب الرأسي':'الترتيب الأفقي'),'ok');
+}
+function layoutMenu(){
+  const cur=LAYOUT_MODE, now=layoutFor();
+  openModal({title:'ترتيب النافذة', body:
+    '<div style="font-size:11.5px;color:var(--muted);line-height:1.9;margin-bottom:10px">'+
+      'الترتيب الأفقي يضع المكتبة على جنب والمعاينة في الوسط والخصائص على الجنب الآخر مع تايم لاين عريض. '+
+      'الترتيب الرأسي يكبّر المعاينة الطويلة، يحوّل المكتبة لشريط تحت المعاينة، ويمدّ الخصائص على طول الشاشة.</div>'+
+    '<div style="display:flex;flex-direction:column;gap:8px">'+
+      '<button class="tbtn'+(cur==='auto'?' primary':'')+'" data-lay="auto">تلقائي حسب نسبة المشروع — الحالي: '+(now==='port'?'رأسي':'أفقي')+'</button>'+
+      '<button class="tbtn'+(cur==='land'?' primary':'')+'" data-lay="land">أفقي (16:9) — مكتبة + معاينة + خصائص</button>'+
+      '<button class="tbtn'+(cur==='port'?' primary':'')+'" data-lay="port">رأسي (9:16) — معاينة طويلة + مكتبة شريط سفلي</button>'+
+    '</div>',
+    footer:[{label:'إغلاق',onClick:c=>c()}],
+    onOpen:(close)=>{ $$('[data-lay]').forEach(b=>b.onclick=()=>{ layoutSet(b.getAttribute('data-lay')); close(); }); }});
+}
+(function layoutInit(){
+  const go=()=>{
+    LAYOUT_MODE=layoutPref();
+    const bar=document.querySelector('.topbar')||document.querySelector('header');
+    if(bar && !$('#btnLayout')){
+      const b=document.createElement('button');
+      b.className='tbtn'; b.id='btnLayout'; b.textContent='ترتيب: أفقي';
+      const ref=$('#btnHandoff')||null;
+      if(ref && ref.parentNode) ref.parentNode.insertBefore(b, ref); else bar.appendChild(b);
+      b.onclick=layoutMenu;
+    }
+    layoutApply(true);
+    window.addEventListener('resize', ()=>{ try{ fitStage(); }catch(e){} }, {passive:true});
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
 
 /* ---------------- inspector ---------------- */
 let inspHist=false;
@@ -6963,6 +7226,7 @@ function renderInspector(){
   h+=afxGroupHTML(c);
   if(isVisual) h+=cropGroupHTML(c);
   if(isVisual) h+=colorGroupHTML(c);
+  if(isVisual && typeof hslGroupHTML==='function') h+=hslGroupHTML(c);
   if(hasKeyframes(c)) h+=bezGroupHTML(c);
   host.innerHTML=h;
   bindInspector(c,m);
@@ -7228,7 +7492,9 @@ function setAspect(a){
   if(!ASPECTS[a]) return;
   pushHistory('نسبة الأبعاد');
   P.aspect=a; P.width=ASPECTS[a][0]; P.height=ASPECTS[a][1];
-  dirty=true; fitStage(); renderAll(); scheduleAutosave();
+  dirty=true; fitStage(); renderAll();
+  if(typeof layoutApply==='function'){ try{ layoutApply(); }catch(e){} }
+  scheduleAutosave();
 }
 function toggleProxy(){
   PROXY.on=!PROXY.on;
