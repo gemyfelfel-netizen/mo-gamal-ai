@@ -1,0 +1,2 @@
+# family | style | file (relative to the site root) | scripts | licence | licence file | sha256 | source
+Cairo | Regular | fonts/cairo/Cairo.ttf | Arab | OFL-1.1 | fonts/cairo/OFL.txt | 667c987182391c91f4e57a2f455b1794fb5e3ee6ca4ef3383e86bb690fa9c964 | https://github.com/google/fonts/tree/main/ofl/cairo
