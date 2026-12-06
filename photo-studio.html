@@ -39,6 +39,21 @@
   .credit b{color:#dfe6f5;font-weight:600}
   @media (max-width:640px){.brand span{display:none}.notes{padding:8px 12px}}
 </style>
+<script>
+/* الواجهة عربية افتراضيًا: لو الزائر مختارش لغة بنفسه، نضبط لغة محرّر PhotoCraft على العربية
+   قبل ما يتحمّل، عشان يفتح عربي من أول مرة من غير ما يدوّر على إعداد. */
+(function(){
+  try{
+    var K='photocraft.preferences';
+    var raw=localStorage.getItem(K);
+    var p={};
+    if(raw){ try{ p=JSON.parse(raw)||{}; }catch(e){ return; } }
+    if(!p || typeof p!=='object' || Object.prototype.toString.call(p)!=='[object Object]') return;
+    var i=(p.interface && typeof p.interface==='object')?p.interface:(p.interface={});
+    if(!i.language || i.language==='auto'){ i.language='ar'; localStorage.setItem(K, JSON.stringify(p)); }
+  }catch(e){}
+})();
+</script>
 </head>
 <body>
 <header>
