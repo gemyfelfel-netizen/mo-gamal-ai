@@ -477,13 +477,15 @@ svg{display:block}
 .addonTile svg{width:100%;height:100%;display:block}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 
-.omenu{position:fixed;z-index:400;min-width:210px;background:#12172a;border:1px solid var(--line2);border-radius:12px;padding:6px;box-shadow:0 18px 44px #000d;display:none}
+.omenu{position:fixed;z-index:400;min-width:176px;max-width:236px;background:#12172a;border:1px solid var(--line2);border-radius:9px;padding:4px;box-shadow:0 10px 26px #000c;display:none}
 .omenu.on{display:block}
-.omenu .ohd{font-size:10.5px;font-weight:800;color:var(--muted2);padding:5px 9px 6px;border-bottom:1px solid var(--line);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.omenu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;padding:7px 9px;border-radius:8px;font-size:12px;font-weight:700;color:var(--text);background:transparent;border:0;cursor:pointer}
+.omenu .ohd{font-size:10px;font-weight:800;color:var(--muted2);padding:3px 7px 4px;border-bottom:1px solid var(--line);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.omenu .osep{height:1px;background:var(--line);margin:3px 4px}
+.omenu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:6px;font-size:12px;font-weight:700;color:var(--text);background:transparent;border:0;cursor:pointer;line-height:1.35}
 .omenu button:hover{background:var(--panel3)}
 .omenu button.danger{color:#fb7185}
-.omenu .kbd{font-size:9.5px;color:var(--muted2);background:var(--panel3);border-radius:5px;padding:2px 5px;font-weight:700}
+.omenu .kbd{font-size:9px;color:var(--muted2);background:var(--panel3);border-radius:4px;padding:1px 4px;font-weight:700}
+@media (max-width:520px){.omenu{min-width:160px}.omenu button{padding:6px 8px;font-size:12.5px}}
 
 .bgs{display:flex;align-items:center;gap:6px;background:var(--panel3);border:1px solid var(--line2);border-radius:9px;padding:4px 6px}
 .bgs .bgc{width:28px;height:24px;flex:0 0 28px;border:0;background:transparent;padding:0}
@@ -5804,14 +5806,21 @@ $("#tlScroll").addEventListener("dblclick",e=>{
   const row=e.target.closest("[data-row]");
   if(row){ S.sel=row.dataset.row; renderAll(); $("#app").dataset.mobtab="insp"; }
 });
-/* ============================== TIMELINE CONTEXT MENU ============================== */
+/* ============================== TIMELINE CONTEXT MENU (compact) ==============================
+   Small Windows-style menu: tight rows, text labels, grouped with separators.
+   Desktop right-click and phone long-press both open it; it always stays inside the screen.
+   ========================================================================================== */
 function omenuEl(){
   let el=$("#objMenu");
   if(!el){ el=document.createElement("div"); el.id="objMenu"; el.className="omenu"; document.body.appendChild(el); }
   return el;
 }
 function closeObjMenu(){ const el=$("#objMenu"); if(el) el.classList.remove("on"); }
-function menuItem(id,label,key,danger){ return '<button data-cmd="'+id+'"'+(danger?' class="danger"':'')+'><span>'+esc(label)+'</span>'+(key?'<span class="kbd">'+esc(key)+'</span>':'')+'</button>'; }
+function menuItem(id,label,key,danger){
+  return '<button data-cmd="'+id+'"'+(danger?' class="danger"':'')+'>'+
+    '<span>'+esc(label)+'</span>'+(key?'<span class="kbd">'+esc(key)+'</span>':'')+'</button>';
+}
+function menuSep(){ return '<div class="osep"></div>'; }
 function openObjMenu(oid,cx,cy){
   const o=getObj(oid); if(!o) return;
   S.sel=oid; renderTimeline(); renderInspector();
@@ -5819,33 +5828,87 @@ function openObjMenu(oid,cx,cy){
   const el=omenuEl();
   el.innerHTML=
     '<div class="ohd">'+esc(o.name)+'</div>'+
-    menuItem("props",ar?"خصائص العنصر":"Item properties","Enter")+
-    menuItem("copy",ar?"نسخ":"Copy","Ctrl C")+
-    menuItem("cut",ar?"قص":"Cut","Ctrl X")+
-    menuItem("paste",ar?"لصق عند رأس التشغيل":"Paste at playhead","Ctrl V")+
-    menuItem("dup",ar?"تكرار":"Duplicate","Ctrl D")+
-    menuItem("split",ar?"تقسيم عند رأس التشغيل":"Split at playhead","S")+
-    menuItem("hide",o.hidden?(ar?"إظهار":"Show"):(ar?"إخفاء":"Hide"),"H")+
-    menuItem("del",ar?"حذف":"Delete","Del",true);
+    menuItem("props",ar?"خصائص":"Properties")+
+    menuSep()+
+    menuItem("copy",ar?"نسخ":"Copy")+
+    menuItem("cut",ar?"قص":"Cut")+
+    menuItem("paste",ar?"لصق عند المؤشر":"Paste here")+
+    menuItem("dup",ar?"تكرار":"Duplicate")+
+    menuSep()+
+    menuItem("split",ar?"تقسيم عند المؤشر":"Split here")+
+    menuItem("faster",ar?"أسرع ×2":"Faster ×2")+
+    menuItem("slower",ar?"أبطأ ÷2":"Slower ÷2")+
+    menuItem("reverse",ar?"عكس الاتجاه":"Reverse")+
+    menuItem("freeze",ar?"تجميد الإطار":"Freeze frame")+
+    menuSep()+
+    menuItem("hide",o.hidden?(ar?"إظهار":"Show"):(ar?"إخفاء":"Hide"))+
+    menuItem("del",ar?"حذف":"Delete",null,true);
   el.classList.add("on");
-  const w=210, h=el.offsetHeight||300;
-  el.style.left=Math.min(cx,innerWidth-w-8)+"px";
-  el.style.top=Math.min(cy,innerHeight-h-8)+"px";
+  placeObjMenu(el,cx,cy);
   el.querySelectorAll("[data-cmd]").forEach(b=>{
     b.onclick=()=>{ const c=b.dataset.cmd; closeObjMenu(); objCmd(c,oid); };
   });
 }
+function placeObjMenu(el,cx,cy){
+  const pad=8;
+  const w=el.offsetWidth||190, h=el.offsetHeight||300;
+  let x=cx, y=cy;
+  if(x+w>innerWidth-pad) x=innerWidth-w-pad;
+  if(y+h>innerHeight-pad) y=innerHeight-h-pad;
+  el.style.left=Math.max(pad,x)+"px";
+  el.style.top=Math.max(pad,y)+"px";
+}
 function objCmd(cmd,oid){
   const o=oid?getObj(oid):selObj();
-  if(!o && cmd!=="paste") { toast(t("toastNoSel")); return; }
+  if(!o && cmd!=="paste"){ toast(t("toastNoSel")); return; }
   if(cmd==="props"){ S.sel=o.id; renderAll(true); const it=$("#inspTabs button[data-itab='item']"); if(it) it.click(); if(innerWidth<=900) $("#app").dataset.mobtab="insp"; return; }
   if(cmd==="copy"){ S.clipObj=clone(o); toast((LANG==="ar"?"تم النسخ · ":"Copied · ")+o.name); return; }
   if(cmd==="cut"){ S.clipObj=clone(o); deleteObj(o.id); toast((LANG==="ar"?"تم القص · ":"Cut · ")+o.name); return; }
   if(cmd==="paste"){ pasteObj(); return; }
   if(cmd==="dup"){ duplicateObj(o.id); return; }
   if(cmd==="split"){ splitObjAt(o.id,S.time); return; }
+  if(cmd==="faster"){ speedClip(o,2); return; }
+  if(cmd==="slower"){ speedClip(o,0.5); return; }
+  if(cmd==="reverse"){ reverseClip(o); return; }
+  if(cmd==="freeze"){ freezeClip(o); return; }
   if(cmd==="hide"){ o.hidden=!o.hidden; pushHistory(); renderAll(); return; }
   if(cmd==="del"){ deleteObj(o.id); return; }
+}
+/* ---- clip operations, all real and undoable ---- */
+function clipKfCount(o){ let n=0; Object.keys(o.kf||{}).forEach(p=>{ n+=(o.kf[p]||[]).length; }); return n; }
+function speedClip(o,factor){
+  const len=Math.max(0.1,o.end-o.start);
+  const nl=Math.max(0.15,len/factor);
+  if(o.start+nl>S.proj.duration+0.001){
+    toast(LANG==="ar"?"المشروع مش طويل كفاية للسرعة دي":"Project is too short for that speed");
+    return;
+  }
+  const keys=clipKfCount(o);
+  Object.keys(o.kf||{}).forEach(p=>{
+    (o.kf[p]||[]).forEach(k=>{ k.t=r2(o.start+(k.t-o.start)/factor); });
+    o.kf[p].sort((a,b)=>a.t-b.t);
+  });
+  o.end=r2(o.start+nl);
+  pushHistory(); renderAll(true);
+  toast((LANG==="ar"?"السرعة اتغيرت · ":"Speed changed · ")+o.name+(keys?" · "+keys+" kf":""));
+}
+function reverseClip(o){
+  const keys=clipKfCount(o);
+  if(!keys){ toast(LANG==="ar"?"الكليب ملوش كي فريمات تعكسها":"This clip has no keyframes to reverse"); return; }
+  Object.keys(o.kf||{}).forEach(p=>{
+    (o.kf[p]||[]).forEach(k=>{ k.t=r2(o.start+o.end-k.t); });
+    o.kf[p].sort((a,b)=>a.t-b.t);
+  });
+  pushHistory(); renderAll(true);
+  toast((LANG==="ar"?"الاتجاه اتعكس · ":"Reversed · ")+o.name+" · "+keys+" kf");
+}
+function freezeClip(o){
+  const add=1;
+  const room=r2(S.proj.duration-o.end);
+  if(room<=0.02){ toast(LANG==="ar"?"مفيش مساحة بعد الكليب في المشروع":"No room after the clip in the project"); return; }
+  o.end=r2(o.end+Math.min(add,room));
+  pushHistory(); renderAll(true);
+  toast((LANG==="ar"?"اتجمّد الإطار · ":"Frame held · ")+o.name+" +"+Math.min(add,room).toFixed(2)+"s");
 }
 function pasteObj(){
   if(!S.clipObj){ toast(LANG==="ar"?"مفيش حاجة منسوخة":"Nothing copied"); return; }
@@ -5886,7 +5949,7 @@ function splitObjAt(id,t){
     const oid=hit.dataset.oid||hit.dataset.bar||hit.dataset.row;
     sx=e.clientX; sy=e.clientY;
     clearTimeout(tmr);
-    tmr=setTimeout(()=>{ openObjMenu(oid,sx,sy); },560);
+    tmr=setTimeout(()=>{ openObjMenu(oid,sx,sy); },520);
   });
   const cancel=()=>clearTimeout(tmr);
   el.addEventListener("pointerup",cancel);
@@ -5898,6 +5961,7 @@ document.addEventListener("pointerdown",e=>{
   if(el&&el.classList.contains("on")&&!e.target.closest("#objMenu")) closeObjMenu();
 });
 window.addEventListener("scroll",closeObjMenu,true);
+window.addEventListener("resize",closeObjMenu,true);
 
 /* ============================== AUDIO ============================== */
 let AC=null;
