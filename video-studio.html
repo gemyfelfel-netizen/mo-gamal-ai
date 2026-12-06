@@ -373,6 +373,10 @@ kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;background:
     <div class="spacer"></div>
     <div id="saveState"><span class="dot"></span><span id="saveText">جاهز</span></div>
     <div class="topsep"></div>
+    <button class="tbtn" id="btnHandoff" title="النقل بين الاستوديوهات — ابعث واستلم">
+      <svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/></svg>
+      النقل
+    </button>
     <button class="tbtn" id="btnHelp" title="كل الاختصارات (؟)">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.2-3 4"/><path d="M12 17h.01"/></svg>
       الاختصارات
@@ -1559,27 +1563,61 @@ function deleteTrackFlow(tr){
     else { renderInspector(); }
   });
 
-  // context menu on clips
+  // context menu on clips — built from the clip's own type
+  function clipMenuItems(c){
+    const m=mediaById(c.mediaId);
+    const isVideo = !!(m && m.kind==='video');
+    const isAudio = c.kind==='audio' || !!(m && m.kind==='audio');
+    const items=[
+      {label:'خصائص المقطع', kbd:'Enter', act:()=>clipProperties(c)},
+      {sep:true},
+      {label:'تقسيم المقطع المحدد عند المؤشر', kbd:'S', act:()=>splitAtPlayhead()},
+      {label:'تقسيم كل المقاطع تحت المؤشر', kbd:'Alt+S', act:()=>splitAllUnderPlayhead()},
+      {sep:true},
+      {label:'نسخ', kbd:'Ctrl+C', act:()=>copySelected()},
+      {label:'قص', kbd:'Ctrl+X', act:()=>{ copySelected(); deleteSelected(); }},
+      {label:'لصق', kbd:'Ctrl+V', act:()=>pasteClip()},
+      {label:'تكرار', kbd:'Ctrl+D', act:()=>duplicateSelected()},
+      {sep:true},
+      {label:'حذف', kbd:'Delete', act:()=>deleteSelected()},
+      {label:'حذف مع إغلاق الفراغ', kbd:'Shift+Delete', act:()=>deleteSelected(true)}
+    ];
+    if(isVideo) items.push({sep:true},{label:'استخراج الصوت', act:()=>extractAudioFromClip(c)},
+                                      {label:'ابعث للموشن كطبقة', act:()=>sendClipToStudio(c,'motion')});
+    if(isAudio) items.push({sep:true},{label:'ابعث للموشن', act:()=>sendClipToStudio(c,'motion')});
+    items.push({sep:true},{label:(c.muted?'إرجاع صوت المقطع':'إزالة الصوت من المقطع'), kbd:'M',
+      act:()=>{ pushHistory('كتم المقطع'); c.muted=!c.muted; renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true; }});
+    return items;
+  }
   lanes.addEventListener('contextmenu', e=>{
     const clipNode=e.target.closest('.clip'); if(!clipNode) return;
     e.preventDefault();
     const c=clipById(clipNode.dataset.clip); if(!c) return;
     sel.clipId=c.id; renderTimeline(); renderInspector();
-    openContextMenu(e.clientX, e.clientY, [
-      {label:'تقسيم المقطع المحدد عند المؤشر', kbd:'S', act:()=>splitAtPlayhead()},
-      {label:'تقسيم كل المقاطع تحت المؤشر', kbd:'Alt+S', act:()=>splitAllUnderPlayhead()},
-      {label:'تكرار', kbd:'Ctrl+D', act:()=>duplicateSelected()},
-      {sep:true},
-      {label:'قص', kbd:'Ctrl+X', act:()=>{ copySelected(); deleteSelected(); }},
-      {label:'نسخ', kbd:'Ctrl+C', act:()=>copySelected()},
-      {label:'لصق', kbd:'Ctrl+V', act:()=>pasteClip()},
-      {sep:true},
-      {label:'حذف', kbd:'Del', act:()=>deleteSelected()},
-      {label:'حذف مع إغلاق الفراغ', kbd:'Shift+Del', act:()=>deleteSelected(true)},
-      {sep:true},
-      {label:'إزالة الصوت من المقطع', act:()=>{ pushHistory('كتم المقطع'); c.muted=!c.muted; renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true; }}
-    ]);
+    openContextMenu(e.clientX, e.clientY, clipMenuItems(c));
   });
+
+  // long-press on touch opens the same menu
+  let LP_T=null, LP_X=0, LP_Y=0;
+  lanes.addEventListener('pointerdown', e=>{
+    if(e.pointerType!=='touch') return;
+    const node=e.target.closest('.clip'); if(!node) return;
+    LP_X=e.clientX; LP_Y=e.clientY;
+    clearTimeout(LP_T);
+    LP_T=setTimeout(()=>{
+      LP_T=null;
+      const c=clipById(node.dataset.clip); if(!c) return;
+      sel.clipId=c.id; renderTimeline(); renderInspector();
+      openContextMenu(LP_X, LP_Y, clipMenuItems(c));
+      try{ if(navigator.vibrate) navigator.vibrate(15); }catch(err){}
+    }, 550);
+  });
+  lanes.addEventListener('pointermove', e=>{
+    if(!LP_T) return;
+    if(Math.abs(e.clientX-LP_X)>8 || Math.abs(e.clientY-LP_Y)>8){ clearTimeout(LP_T); LP_T=null; }
+  });
+  lanes.addEventListener('pointerup', ()=>{ if(LP_T){ clearTimeout(LP_T); LP_T=null; } });
+  lanes.addEventListener('pointercancel', ()=>{ if(LP_T){ clearTimeout(LP_T); LP_T=null; } });
 
   scroll.addEventListener('scroll', ()=>{ syncHeadsScroll(); }, {passive:true});
   window.addEventListener('resize', ()=>{ renderTimeline(); fitStage(); });
@@ -3918,6 +3956,362 @@ function importProjectFlow(){
   f.click();
 }
 
+/* ================= cross-studio handoff (mogamal-handoff v1) ================= */
+const HO_DB='mogamal-handoff', HO_STORE='media', HO_ME='montage';
+/* ===== the ONLY place the other studios' destinations are defined — change them here, nowhere else ===== */
+const HO_DEST={
+  image:  {label:'استوديو الصور',   url:'index.html#/images', fallback:'index.html'},
+  motion: {label:'استوديو الموشن',  url:'motion-studio.html', fallback:'index.html'},
+  voices: {label:'استوديو الأصوات', url:'index.html#/voice',  fallback:'index.html'}
+};
+const HO_PAGES=['image','motion','voices'].map(id=>({id:id, label:HO_DEST[id].label, url:HO_DEST[id].url}));
+let HO_REF=null, HO_BLOCKED=false;
+function hoPageLabel(id){ const p=HO_PAGES.find(x=>x.id===id); return p?p.label:id; }
+function hoOpen(){
+  if(HO_REF) return Promise.resolve(HO_REF);
+  return new Promise(res=>{
+    let rq=null;
+    try{ rq=indexedDB.open(HO_DB,1); }catch(e){ HO_BLOCKED=true; res(null); return; }
+    if(!rq){ HO_BLOCKED=true; res(null); return; }
+    rq.onupgradeneeded=()=>{ const d=rq.result; if(!d.objectStoreNames.contains(HO_STORE)) d.createObjectStore(HO_STORE,{keyPath:'id',autoIncrement:true}); };
+    rq.onsuccess=()=>{ HO_REF=rq.result; res(HO_REF); };
+    rq.onerror=()=>{ HO_BLOCKED=true; res(null); };
+    rq.onblocked=()=>{ HO_BLOCKED=true; res(null); };
+  });
+}
+async function hoAdd(rec){
+  const db=await hoOpen();
+  if(!db) throw new Error('blocked');
+  return new Promise((res,rej)=>{
+    const tx=db.transaction(HO_STORE,'readwrite');
+    const rq=tx.objectStore(HO_STORE).add(rec);
+    rq.onsuccess=()=>res(rq.result);
+    rq.onerror=()=>rej(rq.error||new Error('add failed'));
+  });
+}
+async function hoAll(){
+  const db=await hoOpen();
+  if(!db) return null;
+  return new Promise(res=>{
+    try{
+      const tx=db.transaction(HO_STORE,'readonly');
+      const rq=tx.objectStore(HO_STORE).getAll();
+      rq.onsuccess=()=>res(rq.result||[]);
+      rq.onerror=()=>res([]);
+    }catch(e){ res([]); }
+  });
+}
+async function hoDel(id){
+  const db=await hoOpen();
+  if(!db) return false;
+  return new Promise(res=>{
+    const tx=db.transaction(HO_STORE,'readwrite');
+    const rq=tx.objectStore(HO_STORE).delete(id);
+    rq.onsuccess=()=>res(true);
+    rq.onerror=()=>res(false);
+  });
+}
+function hoConsumed(){
+  try{ const a=JSON.parse(lsGet('mogamal.handoff.consumed')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+}
+function hoMarkConsumed(id){
+  try{ const a=hoConsumed(); if(a.indexOf(id)<0){ a.push(id); lsSet('mogamal.handoff.consumed', JSON.stringify(a.slice(-300))); } }catch(e){}
+}
+async function hoSend(kind, name, mime, blob, note){
+  const rec={kind:kind, name:name, mime:mime||'', blob:blob, createdAt:Date.now(), source:HO_ME, note:note||''};
+  try{ await hoAdd(rec); return true; }
+  catch(e){ toast('المتصفح مش بيسمح بالنقل هنا','err'); return false; }
+}
+function hoBlockedNote(){ return '<div style="padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:12px;color:var(--muted)">المتصفح مش بيسمح بالنقل هنا — افتح الصفحة من السيرفر أو اسمح بالتخزين.</div>'; }
+
+/* ---------- media blob lookup ---------- */
+async function blobForMedia(m){
+  if(!m) return null;
+  if(blobs.has(m.id)) return blobs.get(m.id);
+  try{ const rec=await idbGet('media', m.id); if(rec&&rec.blob){ blobs.set(m.id,rec.blob); return rec.blob; } }catch(e){}
+  return null;
+}
+
+/* ---------- extract the audio of a video clip ---------- */
+function encodeWav(audioBuf){
+  const ch=Math.min(2, audioBuf.numberOfChannels||1);
+  const len=audioBuf.length, sr=audioBuf.sampleRate;
+  const data=new ArrayBuffer(44+len*ch*2), view=new DataView(data);
+  const ws=(o,s)=>{ for(let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)); };
+  ws(0,'RIFF'); view.setUint32(4, 36+len*ch*2, true); ws(8,'WAVE'); ws(12,'fmt ');
+  view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,ch,true);
+  view.setUint32(24,sr,true); view.setUint32(28,sr*ch*2,true); view.setUint16(32,ch*2,true); view.setUint16(34,16,true);
+  ws(36,'data'); view.setUint32(40,len*ch*2,true);
+  const chans=[]; for(let i=0;i<ch;i++) chans.push(audioBuf.getChannelData(i));
+  let o=44;
+  for(let i=0;i<len;i++){
+    for(let c=0;c<ch;c++){
+      let s=Math.max(-1,Math.min(1,chans[c][i]));
+      view.setInt16(o, s<0? s*0x8000 : s*0x7FFF, true); o+=2;
+    }
+  }
+  return new Blob([data],{type:'audio/wav'});
+}
+function nextAudioTrackName(){
+  let i=1; while(P.tracks.some(t=>t.name==='A'+i)) i++; return 'A'+i;
+}
+function freeAudioTrack(){
+  const empty=P.tracks.find(t=>t.kind==='audio' && !P.clips.some(c=>c.trackId===t.id));
+  if(empty) return empty;
+  const tr={id:uid('tr'), name:nextAudioTrackName(), label:'مسار صوتي', kind:'audio'};
+  let li=-1; P.tracks.forEach((t,i)=>{ if(t.kind==='audio') li=i; });
+  if(li<0) P.tracks.push(tr); else P.tracks.splice(li+1,0,tr);
+  return tr;
+}
+async function extractAudioFromClip(clip){
+  const c=clip||selectedClip();
+  if(!c){ toast('اختر مقطع فيديو أولًا','err'); return null; }
+  const m=mediaById(c.mediaId);
+  if(!m || m.kind!=='video'){ toast('«استخراج الصوت» لمقاطع الفيديو فقط','err'); return null; }
+  const blob=await blobForMedia(m);
+  if(!blob){ toast('ملف الفيديو غير متاح في هذا المتصفح — أعد ربطه','err'); return null; }
+  toast('جاري استخراج الصوت…');
+  let audioBuf=null;
+  try{
+    const ab=await blob.arrayBuffer();
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac=new AC();
+    audioBuf=await ac.decodeAudioData(ab.slice(0));
+    try{ ac.close(); }catch(e){}
+  }catch(e){ audioBuf=null; }
+  if(!audioBuf){ toast('هذا الملف لا يحتوي صوتًا يمكن قراءته','err'); return null; }
+  const wav=encodeWav(audioBuf);
+  const base=String(P.name||'project').replace(/[^A-Za-z0-9\-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,24)||'project';
+  const n=P.clips.filter(x=>x.extractedFrom).length+1;
+  const name='audio-'+base+'-'+n+'.wav';
+  const file=new File([wav], name, {type:'audio/wav'});
+  pushHistory('استخراج الصوت');
+  const md={ id:uid('md'), name:name, kind:'audio', mime:'audio/wav', size:wav.size,
+             duration:audioBuf.duration||m.duration||0, w:0, h:0, thumb:null, addedAt:Date.now(), missing:false };
+  P.media.push(md);
+  blobs.set(md.id, file);
+  try{ urls.set(md.id, URL.createObjectURL(file)); }catch(e){}
+  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:'audio/wav'}); }catch(e){}
+  const tr=freeAudioTrack();
+  const nc={ id:uid('c'), kind:'audio', mediaId:md.id, trackId:tr.id,
+             start:c.start, duration:c.duration, inPoint:c.inPoint||0, speed:c.speed||1,
+             volume:1, muted:false, fadeIn:0, fadeOut:0,
+             transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
+             filter:{id:'none',intensity:1}, adjust:{}, effects:[],
+             name:name, extractedFrom:c.id };
+  P.clips.push(nc);
+  sel.clipId=nc.id;
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('تم استخراج الصوت إلى المسار '+tr.name+' — الفيديو كما هو','ok');
+  return nc;
+}
+
+/* ---------- send to motion ---------- */
+async function openStudio(id){
+  const d=HO_DEST[id];
+  if(!d){ return; }
+  let w=null;
+  try{ w=window.open('about:blank','_blank'); }catch(e){ w=null; }
+  let alive=false;
+  try{
+    const ctrl=new AbortController();
+    const tm=setTimeout(()=>{ try{ ctrl.abort(); }catch(e){} }, 2500);
+    const base=String(d.url).split('#')[0];
+    const r=await fetch(base,{method:'HEAD',cache:'no-store',signal:ctrl.signal});
+    clearTimeout(tm);
+    alive=!!(r && (r.ok || r.status===0));
+  }catch(e){ alive=false; }
+  const target = alive ? d.url : (d.fallback||'index.html');
+  if(w && !w.closed){ try{ w.location.href=target; }catch(e){ try{ w.location=target; }catch(e2){} } }
+  else { try{ window.location.href=target; }catch(e){} }
+  if(!alive) toast('الصفحة مش متاحة — فتحت الصفحة الرئيسية','err');
+}
+function sentModal(title, name, targetId){
+  const p=HO_PAGES.find(x=>x.id===targetId)||HO_PAGES[1];
+  openModal({title:title, body:
+    '<div style="display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.9">'+
+      '<div>تم تجهيز <b>'+esc(name)+'</b> ووصوله إلى مخزن النقل المشترك. '+esc(p.label)+' هيقراه من هناك.</div>'+
+      '<div style="color:var(--muted2);font-size:11.5px">مفيش تحميل على الموبايل ومفيش رفع على أي سيرفر — نفس المتصفح، نفس الأصل.</div>'+
+    '</div>',
+    footer:[
+      {label:'افتح '+p.label, primary:true, onClick:(c)=>{ c(); openStudio(p.id); }},
+      {label:'إغلاق', onClick:c=>c()}
+    ]});
+}
+async function sendClipToStudio(clip, targetId){
+  const c=clip||selectedClip();
+  if(!c){ toast('اختر مقطعًا أولًا','err'); return false; }
+  const m=mediaById(c.mediaId);
+  if(!m){ toast('هذا المقطع ليس ملف وسائط','err'); return false; }
+  const blob=await blobForMedia(m);
+  if(!blob){ toast('ملف المقطع غير متاح في هذا المتصفح','err'); return false; }
+  const kind = m.kind==='audio' ? 'audio' : (m.kind==='image' ? 'image' : 'video');
+  const name = m.name || (kind+'-'+Date.now());
+  const ok=await hoSend(kind, name, m.mime||blob.type||'', blob, 'من مشروع: '+(P.name||'بدون اسم'));
+  if(ok){ toast('تم الإرسال إلى '+hoPageLabel(targetId),'ok'); sentModal('تم الإرسال', name, targetId); }
+  return ok;
+}
+async function sendProjectToStudio(targetId){
+  try{
+    const data={kind:'mogamal-studio-project', v:1, at:Date.now(), project:clone(P), media:(P.media||[]).map(m=>({id:m.id,name:m.name,kind:m.kind,mime:m.mime,missing:!blobs.has(m.id)}))};
+    const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+    const name=(String(P.name||'project').replace(/[^A-Za-z0-9\-]+/g,'-')||'project')+'.mgstudio.json';
+    const ok=await hoSend('project', name, 'application/json', blob, 'مشروع المونتاج — التايم لاين وقائمة الملفات فقط، الملفات نفسها مش مدمجة؛ لو محتاج مقاطع للعب اطلبها من المونتاج كل واحد كسجل لوحده');
+    if(ok){ toast('تم إرسال المشروع إلى '+hoPageLabel(targetId),'ok'); sentModal('تم الإرسال', name, targetId); }
+  }catch(e){ toast('تعذر تجهيز المشروع','err'); }
+}
+
+/* ---------- receive ---------- */
+let HO_IMPORTING=false;
+async function importHandoffRecord(rec){
+  if(!rec) return false;
+  if(hoConsumed().indexOf(rec.id)>=0){ toast('السجل ده اتستورد قبل كده','err'); renderHandoffList(); return false; }
+  if(HO_IMPORTING){ toast('في استيراد شغال دلوقتي','err'); return false; }
+  HO_IMPORTING=true;
+  try{ return await importHandoffRecordInner(rec); }
+  finally { HO_IMPORTING=false; }
+}
+async function importHandoffRecordInner(rec){
+  const blob=rec.blob;
+  if(!blob){ toast('السجل لا يحتوي ملفًا','err'); return false; }
+  if(rec.kind==='project'){
+    try{
+      const txt=await blob.text();
+      const data=JSON.parse(txt);
+      if(!data || data.kind!=='mogamal-studio-project' || !data.project) throw new Error('bad');
+      pushHistory('فتح مشروع مستلم');
+      P=migrate(clone(data.project));
+      pool.clear();
+      afterRestore(); persist(true);
+      hoMarkConsumed(rec.id); await hoDel(rec.id);
+      toast('تم فتح المشروع من '+hoPageLabel(rec.source),'ok');
+      renderHandoffList();
+      return true;
+    }catch(e){ toast('ملف المشروع غير صالح','err'); return false; }
+  }
+  const kind = rec.kind==='audio' ? 'audio' : (rec.kind==='image' ? 'image' : 'video');
+  const name = rec.name || (kind+'-'+Date.now());
+  let mime=rec.mime||blob.type||'';
+  const file = new File([blob], name, {type:mime});
+  pushHistory('استلام من '+hoPageLabel(rec.source));
+  let meta=null;
+  try{
+    if(kind==='video'){ const u=URL.createObjectURL(file); meta=await probeVideo(u); }
+    else if(kind==='audio'){ const u=URL.createObjectURL(file); meta=await probeAudio(u); }
+    else { const u=URL.createObjectURL(file); const img=await loadImage(u);
+      const c=document.createElement('canvas'); const tw=240, th=Math.max(1,Math.round(tw*img.height/img.width));
+      c.width=tw; c.height=th; c.getContext('2d').drawImage(img,0,0,tw,th);
+      meta={duration:5,w:img.naturalWidth,h:img.naturalHeight,thumb:c.toDataURL('image/jpeg',0.6)}; }
+  }catch(e){ meta=null; }
+  if(!meta){ toast('تعذر قراءة الملف المستلم','err'); return false; }
+  const md={ id:uid('md'), name:name, kind:kind, mime:mime, size:blob.size||0,
+             duration: kind==='image'?5:(meta.duration||5), w:meta.w, h:meta.h, thumb:meta.thumb,
+             addedAt:Date.now(), missing:false };
+  P.media.push(md);
+  blobs.set(md.id,file);
+  try{ urls.set(md.id, URL.createObjectURL(file)); }catch(e){}
+  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:mime}); }catch(e){}
+  const tr=kind==='audio'?freeAudioTrack():mediaKindTrack(md);
+  if(tr){
+    const st=freeStart(tr.id, Math.max(0,cur), md.duration);
+    const c={ id:uid('c'), mediaId:md.id, trackId:tr.id, start:st, duration:md.duration,
+              inPoint:0, speed:1, volume:1, muted:false, fadeIn:0, fadeOut:0,
+              transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
+              name:name };
+    P.clips.push(c); sel.clipId=c.id;
+  }
+  hoMarkConsumed(rec.id); await hoDel(rec.id);
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('تم استيراد '+name+' من '+hoPageLabel(rec.source),'ok');
+  renderHandoffList();
+  return true;
+}
+async function handoffIncoming(){
+  const all=await hoAll();
+  if(all===null){ HO_BLOCKED=true; return null; }
+  const consumed=hoConsumed();
+  return all.filter(r=>r && r.source!==HO_ME && consumed.indexOf(r.id)<0);
+}
+async function renderHandoffList(){
+  const box=$('#hoList'); if(!box) return;
+  const rows=await handoffIncoming();
+  if(rows===null){ box.innerHTML=hoBlockedNote(); return; }
+  if(!rows.length){
+    box.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px">مفيش حاجة واردة دلوقتي</div>';
+    return;
+  }
+  box.innerHTML='';
+  rows.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  for(const r of rows){
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);margin-bottom:6px';
+    const kindLabel={audio:'صوت',image:'صورة',video:'فيديو',project:'مشروع'}[r.kind]||r.kind;
+    row.innerHTML='<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.name||'')+'</div>'+
+      '<div style="font-size:11px;color:var(--muted2)">'+esc(hoPageLabel(r.source))+' · '+esc(kindLabel)+' · '+fmtSize((r.blob&&r.blob.size)||0)+'</div></div>';
+    const imp=document.createElement('button'); imp.className='tbtn primary'; imp.textContent='استيراد';
+    imp.style.fontSize='11px';
+    imp.onclick=()=>{ imp.disabled=true; importHandoffRecord(r); };
+    row.appendChild(imp);
+    const del=document.createElement('button'); del.className='tbtn'; del.textContent='حذف';
+    del.style.fontSize='11px';
+    del.onclick=async ()=>{ await hoDel(r.id); hoMarkConsumed(r.id); renderHandoffList(); };
+    row.appendChild(del);
+    box.appendChild(row);
+  }
+}
+function handoffPanel(){
+  const sendRows=HO_PAGES.map(p=>{
+    return '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);margin-bottom:6px">'+
+      '<div style="flex:1;font-size:12px">'+esc(p.label)+'</div>'+
+      '<button class="tbtn primary" style="font-size:11px" data-send-clip="'+p.id+'">المقطع المحدد</button>'+
+      (p.id==='motion'?'<button class="tbtn" style="font-size:11px" data-send-proj="'+p.id+'">المشروع</button>':'')+
+      (p.id==='motion'&&window.EXPORT&&EXPORT.blob?'<button class="tbtn" style="font-size:11px" data-send-video="'+p.id+'">الفيديو النهائي</button>':'')+
+    '</div>';
+  }).join('');
+  openModal({title:'النقل بين الاستوديوهات', wide:true, body:
+    '<div style="display:flex;flex-direction:column;gap:14px">'+
+      '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">ابعث إلى</div>'+sendRows+'</div>'+
+      '<div><div style="font-size:12px;color:var(--muted);margin-bottom:6px">استلام من</div><div id="hoList"></div>'+
+        '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="tbtn" id="hoClear" style="font-size:11px">امسح الوارد القديم</button></div>'+
+      '</div>'+
+    '</div>',
+    footer:[{label:'إغلاق',onClick:c=>c()}],
+    onOpen:(close)=>{
+      $$('[data-send-clip]').forEach(b=>{ b.onclick=()=>sendClipToStudio(null, b.getAttribute('data-send-clip')); });
+      $$('[data-send-proj]').forEach(b=>{ b.onclick=()=>sendProjectToStudio(b.getAttribute('data-send-proj')); });
+      $$('[data-send-video]').forEach(b=>{ b.onclick=async ()=>{
+        if(!EXPORT.blob){ toast('اعمل داونلود للفيديو أولًا','err'); return; }
+        const nm=EXPORT.name||('video-'+Date.now()+'.webm');
+        const ok=await hoSend('video', nm, (EXPORT.opts&&EXPORT.opts.mime)||'video/webm', EXPORT.blob, 'المونتاج النهائي');
+        if(ok){ toast('تم إرسال الفيديو إلى '+hoPageLabel('motion'),'ok'); sentModal('تم الإرسال', nm, 'motion'); }
+      }; });
+      const cl=$('#hoClear');
+      if(cl) cl.onclick=async ()=>{ const rows=await handoffIncoming(); if(!rows) return;
+        for(const r of rows){ await hoDel(r.id); hoMarkConsumed(r.id); }
+        renderHandoffList(); toast('تم مسح الوارد القديم','ok'); };
+      renderHandoffList();
+    }});
+}
+
+/* ---------- clip properties modal ---------- */
+function clipProperties(c){
+  if(!c) return;
+  const tr=trackById(c.trackId)||{};
+  const m=mediaById(c.mediaId);
+  const kf=c.keyframes?Object.keys(c.keyframes).map(k=>k+' ('+c.keyframes[k].length+')').join(' · '):'—';
+  openModal({title:'خصائص المقطع', body:
+    '<div class="row"><label>الاسم</label><div class="ctl"><input type="text" id="cpName" value="'+esc(c.name||'')+'"></div></div>'+
+    '<div class="row"><label>المسار</label><div class="ctl"><div style="font-size:12px;color:var(--text)">'+esc(tr.name||'')+' — '+esc(tr.label||'')+'</div></div></div>'+
+    '<div class="row"><label>النوع</label><div class="ctl"><div style="font-size:12px;color:var(--text)">'+esc(m?m.kind:(c.kind||'نص'))+'</div></div></div>'+
+    '<div class="row"><label>البداية / المدة</label><div class="ctl"><div style="font-size:12px;color:var(--text)">'+fmtTC(c.start)+' — '+fmtTC(c.duration)+'</div></div></div>'+
+    '<div class="row"><label>السرعة</label><div class="ctl"><div style="font-size:12px;color:var(--text)">'+(c.speed||1)+'×</div></div></div>'+
+    '<div class="row"><label>الكيفريمات</label><div class="ctl"><div style="font-size:12px;color:var(--text)">'+esc(kf)+'</div></div></div>',
+    footer:[
+      {label:'إلغاء',onClick:cl=>cl()},
+      {label:'حفظ',primary:true,onClick:cl=>{ const v=$('#cpName'); if(v&&v.value.trim()){ pushHistory('اسم المقطع'); c.name=v.value.trim(); renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true; } cl(); }}
+    ]});
+}
+
 /* ---------------- inspector ---------------- */
 let inspHist=false;
 function beginInspEdit(){ if(!inspHist){ pushHistory('تعديل خصائص'); inspHist=true; } }
@@ -4319,6 +4713,7 @@ function helpModal(){
       ['Ctrl+Shift+Z / Ctrl+Y','إعادة'],
       ['Ctrl+C / Ctrl+V / Ctrl+X','نسخ / لصق / قص'],
       ['Ctrl+D','تكرار المقطع'],
+      ['Enter','خصائص المقطع المحدد'],
       ['M','كتم صوت المقطع المحدد'],
       ['T','إضافة نص عند المؤشر'],
       ['V','أداة التحديد']
@@ -4438,6 +4833,7 @@ function renderAll(){
   };
   $('#toolSplit').onclick=()=>{ splitAtPlayhead(); };
   const bsa=$('#btnSplitAll'); if(bsa) bsa.onclick=splitAllUnderPlayhead;
+  const bh=$('#btnHandoff'); if(bh) bh.onclick=handoffPanel;
   $('#btnCutHead').onclick=trimHeadAtPlayhead;
   $('#btnDup').onclick=duplicateSelected;
   $('#btnDel').onclick=()=>deleteSelected();
@@ -4518,6 +4914,7 @@ window.addEventListener('keydown', e=>{
   if(mod && e.key.toLowerCase()==='d'){ e.preventDefault(); duplicateSelected(); return; }
   if(mod && e.key.toLowerCase()==='s'){ e.preventDefault(); manualSave(); return; }
   if(mod && e.key.toLowerCase()==='e'){ e.preventDefault(); exportDialog(); return; }
+  if(e.key==='Enter'){ const sc=selectedClip(); if(sc){ e.preventDefault(); clipProperties(sc); return; } }
   if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); deleteSelected(e.shiftKey); return; }
   if(e.key==='?' || (e.shiftKey && e.key==='/')){ e.preventDefault(); helpModal(); return; }
   if(e.altKey && (e.key==='s'||e.key==='S')){ e.preventDefault(); splitAllUnderPlayhead(); return; }
@@ -4603,6 +5000,14 @@ window.STUDIO = {
   addText:addTextClip, addClip:addClipFromMedia, trackById, mixer:openMixer,
   exportNow:runExport, formats(){ return exportFormats(); },
   exportInfo(){ return {running:EXPORT.running, size:EXPORT.blob?EXPORT.blob.size:0, name:EXPORT.name, hasUrl:!!EXPORT.url, opts:EXPORT.opts}; },
+  extractAudio(id){ const c=id?P.clips.find(x=>x.id===id):selectedClip(); return extractAudioFromClip(c); },
+  sendToMotion(id){ const c=id?P.clips.find(x=>x.id===id):selectedClip(); return sendClipToStudio(c,'motion'); },
+  handoffIncoming(){ return handoffIncoming(); },
+  handoffImport(rec){ return importHandoffRecord(rec); },
+  handoffConsumed(){ return hoConsumed(); },
+  handoffDest(){ return HO_DEST; },
+  handoffSend(kind,name,mime,blob){ return hoSend(kind,name,mime,blob,'test'); },
+  clipMenu(id){ const c=id?P.clips.find(x=>x.id===id):selectedClip(); return c?{muted:!!c.muted}:null; },
   exportPx(x,y){ try{ const c=EXPORT.canvas; if(!c||!EXPORT.ctx) return null; const d=EXPORT.ctx.getImageData(x||10,y||10,1,1).data; return {px:[d[0],d[1],d[2],d[3]], w:c.width, h:c.height}; }catch(e){ return {err:String(e)}; } },
   exportB64(){ return new Promise(res=>{ if(!EXPORT.blob) return res(''); const r=new FileReader(); r.onload=()=>res(String(r.result)); r.onerror=()=>res(''); r.readAsDataURL(EXPORT.blob); }); },
   snap(){ const c=document.createElement('canvas'); c.width=canvas.width; c.height=canvas.height; c.getContext('2d').drawImage(canvas,0,0); return c.toDataURL('image/png'); }
