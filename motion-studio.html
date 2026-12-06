@@ -2964,6 +2964,208 @@ function catOf(a){
   return "things";
 }
 
+/* ===================== إضافات : FLAT VECTOR SET 2 (reference style) =====================
+   Flat two-tone shapes, soft ground shadow, restrained motion.
+   Every piece is a list of parts; every part becomes its own object on the timeline,
+   so colour, position and animation stay editable after it lands.
+   ==================================================================================== */
+const PAL2={
+  slate:"#3E4A5B", slateD:"#2E3846", slateL:"#55617A",
+  yellow:"#F2C14E", gold:"#D9A441",
+  cream:"#F4EFE6", white:"#FBFCFD",
+  pink:"#E8365D", red:"#D8324F",
+  blue:"#2E7FA6", blueL:"#6FB3CE", blueD:"#1F6285",
+  green:"#3FA37A",
+  shadow:"#0A1A22"
+};
+function palOf(c){ return PAL2[c] || ARTCOL[(typeof c==="number"?c:0)] || "#8b5cf6"; }
+function shadowPart(w){ return {n:"ظل",en:"Shadow",c:"shadow",sh:1,b:[50-w/2,89,w,6],s:[["e",50,92,w/2,3]]}; }
+
+/* ---------- YouTube notifications ---------- */
+const ART_YT=[
+ {id:"ytlike",ar:"لايك",en:"Like",cat:"yt",an:"pop",parts:[
+   shadowPart(44),
+   {n:"إبهام",en:"Thumb",c:"yellow",b:[32,22,16,30],s:[["r",32,22,16,30,8]]},
+   {n:"كف",en:"Fist",c:"yellow",b:[42,44,44,38],s:[["r",42,44,44,38,9]]},
+   {n:"كُم",en:"Cuff",c:"cream",b:[20,48,16,32],s:[["r",20,48,16,32,5]]},
+   {n:"لمعة",en:"Gloss",c:"white",b:[50,52,26,6],s:[["r",50,52,26,5,2.5],["r",50,62,26,5,2.5]]}]},
+
+ {id:"ytsub",ar:"اشترك",en:"Subscribe",cat:"yt",an:"pop",parts:[
+   shadowPart(50),
+   {n:"الزر",c:"pink",b:[8,34,84,34],s:[["r",8,34,84,34,10]]},
+   {n:"لمعة",c:"white",b:[14,38,40,8],s:[["r",15,38,34,7,3.5]]},
+   {n:"سهم",c:"white",b:[62,44,18,16],s:[["p","M64 44 l16 8 l-16 8 z"]]}]},
+
+ {id:"ytbell",ar:"جرس التنبيه",en:"Bell",cat:"yt",an:"sway",parts:[
+   shadowPart(38),
+   {n:"الجرس",en:"Bell",c:"yellow",b:[22,16,56,58],s:[["p","M50 16 a7 7 0 0 1 7 7 v2 c11 3 17 12 17 23 v13 h7 a4 4 0 0 1 0 8 h-62 a4 4 0 0 1 0 -8 h7 v-13 c0 -11 6 -20 17 -23 v-2 a7 7 0 0 1 7 -7 z"]]},
+   {n:"المطرقة",en:"Clapper",c:"slate",b:[42,70,16,12],s:[["c",50,74,7]]},
+   {n:"قاعدة",en:"Base",c:"gold",b:[28,66,44,6],s:[["r",28,66,44,6,3]]}]},
+
+ {id:"ytcomment",ar:"تعليق",en:"Comment",cat:"yt",an:"rise",parts:[
+   shadowPart(50),
+   {n:"الفقاعة",c:"cream",b:[10,22,80,50],s:[["r",10,22,80,46,12],["p","M28 66 l0 16 l18 -16 z"]]},
+   {n:"نقطة ١",c:"slate",b:[28,42,10,10],s:[["c",33,45,5]]},
+   {n:"نقطة ٢",c:"slate",b:[45,42,10,10],s:[["c",50,45,5]]},
+   {n:"نقطة ٣",c:"slate",b:[62,42,10,10],s:[["c",67,45,5]]}]},
+
+ {id:"ytshare",ar:"مشاركة",en:"Share",cat:"yt",an:"pop",parts:[
+   shadowPart(44),
+   {n:"خط أعلى",c:"blueL",b:[36,34,40,10],s:[["p","M40 44 l22 -14 v8 l-22 14 z"]]},
+   {n:"خط أسفل",c:"blueL",b:[36,56,40,10],s:[["p","M40 56 l22 14 v-8 l-22 -14 z"]]},
+   {n:"نقطة يسار",c:"yellow",b:[22,42,18,18],s:[["c",30,51,9]]},
+   {n:"نقطة أعلى",c:"pink",b:[64,26,18,18],s:[["c",72,35,9]]},
+   {n:"نقطة أسفل",c:"green",b:[64,60,18,18],s:[["c",72,69,9]]}]}
+];
+
+/* ---------- rebuilt pieces (same ids as the crude ones they replace) ---------- */
+const ART_FIX=[
+ {id:"mosque",ar:"مسجد",en:"Mosque",cat:"places",an:"pop",parts:[
+   shadowPart(76),
+   {n:"الأرض",c:"slateD",b:[10,80,80,8],s:[["r",10,80,80,8,4]]},
+   {n:"القاعدة",c:"cream",b:[20,58,60,24],s:[["r",20,58,60,24,4]]},
+   {n:"باب",c:"slate",b:[42,64,16,18],s:[["p","M42 82 v-12 a8 8 0 0 1 16 0 v12 z"]]},
+   {n:"قبة",c:"yellow",b:[32,26,36,34],s:[["p","M50 24 c13 0 22 11 22 24 v10 h-44 v-10 c0 -13 9 -24 22 -24 z"]]},
+   {n:"هلال",c:"gold",b:[46,12,10,12],s:[["p","M54 12 a6 6 0 1 0 0 12 a5 5 0 0 1 0 -12 z"]]},
+   {n:"مأذنة يمين",c:"cream",b:[80,34,10,48],s:[["r",80,34,10,48,3],["p","M80 34 l5 -8 l5 8 z"]]},
+   {n:"مأذنة شمال",c:"cream",b:[10,34,10,48],s:[["r",10,34,10,48,3],["p","M10 34 l5 -8 l5 8 z"]]},
+   {n:"نافذة",c:"blueL",b:[28,64,8,10],s:[["p","M28 74 v-6 a4 4 0 0 1 8 0 v6 z"]]},
+   {n:"نافذة ٢",c:"blueL",b:[64,64,8,10],s:[["p","M64 74 v-6 a4 4 0 0 1 8 0 v6 z"]]}]},
+
+ {id:"pray",ar:"شخص يدعي",en:"Person praying",cat:"people",an:"rise",parts:[
+   shadowPart(58),
+   {n:"سجادة",en:"Mat",c:"pink",b:[14,78,72,9],s:[["r",14,78,72,9,4.5]]},
+   {n:"جسم",en:"Body",c:"slate",b:[28,40,44,42],s:[["p","M50 38 c9 0 14 6 16 14 l6 30 h-44 l6 -30 c2 -8 7 -14 16 -14 z"]]},
+   {n:"رأس",en:"Head",c:"cream",b:[41,20,18,20],s:[["c",50,30,9]]},
+   {n:"كف يمين",en:"Palm",c:"cream",b:[36,48,12,15],s:[["r",36,48,11,14,4.5]]},
+   {n:"كف شمال",en:"Palm",c:"cream",b:[53,48,12,15],s:[["r",54,48,11,14,4.5]]},
+   {n:"كُم يمين",en:"Sleeve",c:"slateD",b:[26,52,14,20],s:[["p","M40 52 l-13 4 v16 l13 2 z"]]},
+   {n:"كُم شمال",en:"Sleeve",c:"slateD",b:[60,52,14,20],s:[["p","M60 52 l13 4 v16 l-13 2 z"]]}]},
+
+ {id:"clapper",ar:"كلاكيت",en:"Clapperboard",cat:"things",an:"rot",parts:[
+   shadowPart(66),
+   {n:"الجسم",en:"Body",c:"slate",b:[18,44,64,38],s:[["r",18,44,64,38,6]]},
+   {n:"الشريط",en:"Slate",c:"yellow",b:[18,28,64,17],s:[["r",18,28,64,17,4]]},
+   {n:"شيفرون ١",en:"Stripe 1",c:"slateD",b:[24,22,14,20],s:[["p","M32 22 h12 l-7 20 h-12 z"]]},
+   {n:"شيفرون ٢",en:"Stripe 2",c:"slateD",b:[46,22,14,20],s:[["p","M54 22 h12 l-7 20 h-12 z"]]},
+   {n:"شيفرون ٣",en:"Stripe 3",c:"slateD",b:[68,22,14,20],s:[["p","M76 22 h12 l-7 20 h-12 z"]]},
+   {n:"سهم تشغيل",c:"cream",b:[42,56,20,18],s:[["p","M44 56 l16 9 l-16 9 z"]]}]},
+
+ {id:"mic",ar:"ميكروفون",en:"Microphone",cat:"things",an:"pop",parts:[
+   shadowPart(42),
+   {n:"قاعدة",en:"Base",c:"slate",b:[32,84,36,7],s:[["r",32,84,36,7,3.5]]},
+   {n:"حامل",en:"Stem",c:"slate",b:[46,66,8,20],s:[["r",46,66,8,20,3]]},
+   {n:"قوس",en:"Yoke",c:"slateD",b:[28,42,44,26],s:[["p","M50 42 a18 18 0 0 0 -18 18 v8 h7 v-8 a11 11 0 0 1 22 0 v8 h7 v-8 a18 18 0 0 0 -18 -18 z"]]},
+   {n:"جسم",en:"Capsule",c:"cream",b:[40,14,20,38],s:[["r",40,14,20,38,10]]},
+   {n:"شريط",en:"Ring",c:"pink",b:[40,44,20,8],s:[["r",40,44,20,8,2]]},
+   {n:"خطوط",en:"Grille",c:"white",b:[44,24,12,16],s:[["r",44,24,12,2,1],["r",44,29,12,2,1],["r",44,34,12,2,1]]}]},
+
+ {id:"kaaba",ar:"الكعبة",en:"Kaaba",cat:"places",an:"pop",parts:[
+   shadowPart(58),
+   {n:"الجسم",en:"Body",c:"slateD",b:[26,26,48,60],s:[["r",26,26,48,60,3]]},
+   {n:"الحزام",en:"Band",c:"gold",b:[26,42,48,8],s:[["r",26,42,48,8,0]]},
+   {n:"الباب",en:"Door",c:"yellow",b:[42,52,16,26],s:[["r",42,52,16,26,2]]},
+   {n:"غطاء",en:"Cloth",c:"slate",b:[22,22,56,8],s:[["r",22,22,56,8,3]]}]},
+
+ {id:"quran",ar:"مصحف",en:"Quran",cat:"things",an:"rise",parts:[
+   shadowPart(56),
+   {n:"الغلاف",en:"Cover",c:"green",b:[16,34,68,44],s:[["r",16,34,68,44,5]]},
+   {n:"الصفحات",en:"Pages",c:"cream",b:[22,38,56,34],s:[["r",22,38,56,34,3]]},
+   {n:"الزخرفة",en:"Ornament",c:"gold",b:[34,46,32,18],s:[["r",34,46,32,3,1.5],["r",34,52,32,3,1.5],["r",34,58,20,3,1.5]]},
+   {n:"الشريط",en:"Ribbon",c:"pink",b:[62,30,8,30],s:[["r",62,30,8,26,2],["p","M62 56 l4 8 l4 -8 z"]]}]},
+];
+
+/* merge into the library, replacing pieces by id */
+ART_FIX.forEach(f=>{
+  const i=ADDONS.findIndex(a=>a.id===f.id);
+  if(i>=0) ADDONS[i]=f; else ADDONS.push(f);
+});
+ART_YT.forEach(a=>ADDONS.push(a));
+ADDON_CATS.push(["yt","يوتيوب","YouTube"]);
+const ART_YT_REF=ART_YT, ART_FIX_REF=ART_FIX;
+
+/* category: explicit cat field first */
+catOf=function(a){
+  if(a.cat) return a.cat;
+  if(ART_PEOPLE.indexOf(a)>=0) return "people";
+  if(ART_PLACES.indexOf(a)>=0) return "places";
+  if(ART_NATURE.indexOf(a)>=0) return "nature";
+  return "things";
+};
+
+/* thumbnails use the new palette */
+artSVG=function(a,color){
+  let g="";
+  (a.parts||[]).forEach(p=>{
+    const col=color||palOf(p.c);
+    g+='<g fill="'+col+'"'+(p.sh?' opacity="0.18"':'')+'>'+_body(p)+'</g>';
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'+g+'</svg>';
+};
+
+/* ---------- animation presets, written as real keyframes so they stay editable ---------- */
+function K(o,prop,t,v,e){
+  const tr=kfTrack(o,prop);
+  const i=tr.findIndex(k=>Math.abs(k.t-t)<0.02);
+  if(i>=0){ tr[i].v=v; tr[i].e=e||"inout"; }
+  else { tr.push({t:r2(t),v:v,e:e||"inout"}); tr.sort((a,b)=>a.t-b.t); }
+}
+function pieceAnim(o,an,t0){
+  if(!an||an==="none") return;
+  if(an==="pop"){
+    K(o,"sx",t0,0.55,"back"); K(o,"sx",t0+0.45,1,"out");
+    K(o,"sy",t0,0.55,"back"); K(o,"sy",t0+0.45,1,"out");
+    K(o,"opacity",t0,0,"linear"); K(o,"opacity",t0+0.2,1,"out");
+  }else if(an==="rot"){
+    K(o,"rot",t0,o.rot-14,"back"); K(o,"rot",t0+0.55,o.rot,"out");
+    K(o,"opacity",t0,0,"linear"); K(o,"opacity",t0+0.18,1,"out");
+  }else if(an==="rise"){
+    K(o,"y",t0,o.y+90,"out"); K(o,"y",t0+0.6,o.y,"out");
+    K(o,"opacity",t0,0,"linear"); K(o,"opacity",t0+0.3,1,"out");
+  }else if(an==="sway"){
+    K(o,"rot",t0,o.rot-7,"inout"); K(o,"rot",t0+0.5,o.rot+7,"inout");
+    K(o,"rot",t0+1.0,o.rot,"inout");
+    K(o,"opacity",t0,0,"linear"); K(o,"opacity",t0+0.2,1,"out");
+  }else if(an==="pulse"){
+    K(o,"sx",t0,1,"inout"); K(o,"sx",t0+0.35,1.08,"inout"); K(o,"sx",t0+0.7,1,"inout");
+    K(o,"sy",t0,1,"inout"); K(o,"sy",t0+0.35,1.08,"inout"); K(o,"sy",t0+0.7,1,"inout");
+  }
+}
+
+/* ---------- insert ---------- */
+addAddon=function(a){
+  const full=!!a.bg;
+  const seq=ADDON_SEQ++;
+  const boxW=full?S.proj.w:Math.round(Math.min(S.proj.w,S.proj.h)*0.62);
+  const boxH=full?S.proj.h:boxW;
+  const step=full?0:((seq%4)-1)*boxW*0.09;
+  const cx=S.proj.w/2+step, cy=S.proj.h/2+(full?0:((seq%2)?1:-1)*boxH*0.05);
+  const t0=S.time||0;
+  const made=[];
+  (a.parts||[]).forEach((p,i)=>{
+    const b=p.b;
+    const w=Math.max(6,Math.round(boxW*b[2]/100)), h=Math.max(6,Math.round(boxH*b[3]/100));
+    const x=Math.round(cx+(b[0]+b[2]/2-50)/100*boxW);
+    const y=Math.round(cy+(b[1]+b[3]/2-50)/100*boxH);
+    const o=addPartObj(partSVG(p),(LANG==="ar"?a.ar:a.en)+" · "+(LANG==="ar"?p.n:(p.en||p.n)),palOf(p.c),x,y,w,h);
+    if(p.sh){ o.opacity=0.16; }
+    else pieceAnim(o,p.an||a.an,t0+i*0.06);
+    if(full){ o.start=0; o.end=S.proj.duration; }
+    made.push(o);
+  });
+  S.sel=made.length?made[made.length-1].id:null;
+  pushHistory(); renderAll(true);
+  toast((LANG==="ar"?"تمت الإضافة · ":"Added · ")+(LANG==="ar"?a.ar:a.en)+" ("+made.length+")");
+  return made;
+};
+
+/* rebuild the pane so the new pieces and the new category show up */
+(function(){
+  const p=$("#paneAddons");
+  if(p) p.dataset.built="";
+  if(typeof buildAddonsPane==="function") buildAddonsPane();
+})();
+
 /* ===================== WORKSPACES + DRAW STUDIO ===================== */
 Object.assign(STR.ar,{
   wsT:"مساحة العمل", ws_motion:"الرسوم المتحركة", ws_draw:"استوديو الرسم",
