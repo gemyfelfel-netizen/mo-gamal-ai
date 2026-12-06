@@ -3650,6 +3650,129 @@ ART6.forEach(a=>{
   if(p) p.dataset.built="";
   if(typeof buildAddonsPane==="function") buildAddonsPane();
 })();
+/* ===================== إضافات : FLAT VECTOR SET 7 (more people, places, objects) =====
+   Growing the library in the same flat look. Same rules as every other set:
+   one part per object, soft ground shadow, restrained motion.
+   ==================================================================================== */
+const ART7=[
+
+/* ---------------- people ---------------- */
+ {id:"doctor",ar:"دكتور",en:"Doctor",cat:"people",an:"rise",parts:[
+   shadowPart(44),
+   {n:"الرجلين",en:"Legs",c:"slateD",b:[40,66,20,24],s:[["r",40,66,8,24,3],["r",52,66,8,24,3]]},
+   {n:"البالطو",en:"Coat",c:"cream",b:[30,36,40,34],s:[["p","M50 36 c10 0 16 5 16 5 v29 h-32 v-29 c0 0 6 -5 16 -5 z"]]},
+   {n:"الياقة",en:"Collar",c:"slateL",b:[42,36,16,12],s:[["p","M50 36 l8 0 l-8 12 l-8 -12 z"]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[40,18,20,22],s:[["c",50,29,10]]},
+   {n:"الشعر",en:"Hair",c:"slateD",b:[38,15,24,12],s:[["p","M50 15 c8 0 12 5 12 10 c-4 -4 -7 -5 -12 -5 c-5 0 -8 1 -12 5 c0 -5 4 -10 12 -10 z"]]},
+   {n:"السماعة",en:"Stethoscope",c:"blueL",b:[44,44,14,22],s:[["p","M48 44 c-4 8 0 16 4 20 h4 c4 -4 8 -12 4 -20 h-3 c3 6 0 12 -3 15 c-3 -3 -6 -9 -3 -15 z"]]},
+   {n:"كف يمين",en:"Hand",c:"cream",b:[22,62,14,14],s:[["c",28,68,4.5]]},
+   {n:"كف شمال",en:"Hand",c:"cream",b:[64,62,14,14],s:[["c",71,68,4.5]]}]},
+
+ {id:"teacher",ar:"مدرس",en:"Teacher",cat:"people",an:"rise",parts:[
+   shadowPart(46),
+   {n:"الرجلين",en:"Legs",c:"slateD",b:[40,64,20,26],s:[["r",40,64,8,26,3],["r",52,64,8,26,3]]},
+   {n:"القميص",en:"Shirt",c:"green",b:[32,36,36,32],s:[["p","M50 34 c11 0 18 5 18 5 v29 h-36 v-29 c0 0 7 -5 18 -5 z"]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[40,16,20,22],s:[["c",50,27,10]]},
+   {n:"الشعر",en:"Hair",c:"slateD",b:[38,13,24,12],s:[["p","M50 13 c8 0 12 5 12 10 c-4 -4 -7 -5 -12 -5 c-5 0 -8 1 -12 5 c0 -5 4 -10 12 -10 z"]]},
+   {n:"المؤشر",en:"Pointer",c:"yellow",b:[60,30,26,10],s:[["p","M62 40 l20 -8 l4 5 l-20 8 z"]]},
+   {n:"كف",en:"Hand",c:"cream",b:[20,60,14,14],s:[["c",26,66,4.5]]}]},
+
+ {id:"worker",ar:"عامل",en:"Worker",cat:"people",an:"rise",parts:[
+   shadowPart(44),
+   {n:"الرجلين",en:"Legs",c:"slateD",b:[40,64,20,26],s:[["r",40,64,8,26,3],["r",52,64,8,26,3]]},
+   {n:"السترة",en:"Vest",c:"yellow",b:[32,38,36,28],s:[["p","M50 36 c11 0 18 5 18 5 v25 h-36 v-25 c0 0 7 -5 18 -5 z"]]},
+   {n:"الخط",en:"Stripe",c:"cream",b:[44,42,12,24],s:[["r",44,42,4,24,1],["r",52,42,4,24,1]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[40,20,20,20],s:[["c",50,30,9]]},
+   {n:"الخوذة",en:"Helmet",c:"yellow",b:[36,12,28,14],s:[["p","M50 12 c8 0 12 6 12 12 h4 a2 2 0 0 1 0 4 h-32 a2 2 0 0 1 0 -4 h4 c0 -6 4 -12 12 -12 z"]]},
+   {n:"كف يمين",en:"Hand",c:"cream",b:[22,62,14,14],s:[["c",28,68,4.5]]},
+   {n:"كف شمال",en:"Hand",c:"cream",b:[64,62,14,14],s:[["c",71,68,4.5]]}]},
+
+ {id:"runner",ar:"بيجري",en:"Running",cat:"people",an:"none",parts:[
+   shadowPart(50),
+   {n:"رجل ورا",en:"Back leg",c:"slateD",b:[30,58,24,24],s:[["p","M48 60 l8 0 l-14 18 l-7 -4 z"]]},
+   {n:"رجل قدام",en:"Front leg",c:"slateD",b:[52,58,24,26],s:[["p","M52 60 l8 0 l14 20 l-7 4 z"]]},
+   {n:"الجسم",en:"Body",c:"pink",b:[38,32,26,30],s:[["p","M52 30 c9 0 14 5 14 5 v26 h-26 v-26 c0 0 4 -5 12 -5 z"]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[44,14,20,20],s:[["c",54,24,9]]},
+   {n:"إيد ورا",en:"Back arm",c:"pink",b:[26,36,16,16],s:[["p","M40 38 l-12 10 l-4 -5 l12 -10 z"]]},
+   {n:"إيد قدام",en:"Front arm",c:"pink",b:[60,34,18,16],s:[["p","M62 40 l14 -6 l3 6 l-14 6 z"]]}]},
+
+/* ---------------- places ---------------- */
+ {id:"hospital",ar:"مستشفى",en:"Hospital",cat:"places",an:"pop",parts:[
+   shadowPart(74),
+   {n:"المبنى",en:"Building",c:"cream",b:[16,32,68,56],s:[["r",16,32,68,56,4]]},
+   {n:"السقف",en:"Roof",c:"blue",b:[12,24,76,10],s:[["r",12,24,76,10,3]]},
+   {n:"الصليب",en:"Cross",c:"pink",b:[44,32,12,14],s:[["r",48,32,4,14,1],["r",44,37,12,4,1]]},
+   {n:"باب",en:"Door",c:"slate",b:[44,62,16,26],s:[["r",44,62,16,26,3]]},
+   {n:"شباك",en:"Window",c:"blueL",b:[22,44,16,14],s:[["r",22,44,16,14,3]]},
+   {n:"شباك ٢",en:"Window",c:"blueL",b:[62,44,16,14],s:[["r",62,44,16,14,3]]}]},
+
+ {id:"shop",ar:"محل",en:"Shop",cat:"places",an:"pop",parts:[
+   shadowPart(70),
+   {n:"الواجهة",en:"Front",c:"cream",b:[18,40,64,48],s:[["r",18,40,64,48,3]]},
+   {n:"مظلة ١",en:"Awning",c:"pink",b:[14,28,20,16],s:[["p","M14 30 h20 l-3 14 h-17 z"]]},
+   {n:"مظلة ٢",en:"Awning",c:"cream",b:[34,28,20,16],s:[["p","M34 30 h20 l-3 14 h-17 z"]]},
+   {n:"مظلة ٣",en:"Awning",c:"pink",b:[54,28,20,16],s:[["p","M54 30 h20 l-3 14 h-17 z"]]},
+   {n:"الشباك",en:"Window",c:"blueL",b:[24,48,26,20],s:[["r",24,48,26,20,3]]},
+   {n:"باب",en:"Door",c:"slate",b:[56,52,18,36],s:[["r",56,52,18,36,3]]},
+   {n:"اللافتة",en:"Sign",c:"yellow",b:[24,70,24,10],s:[["r",24,70,24,10,3]]}]},
+
+ {id:"park",ar:"حديقة",en:"Park",cat:"places",an:"pop",parts:[
+   shadowPart(84),
+   {n:"العشب",en:"Grass",c:"green",b:[4,66,92,20],s:[["r",4,68,92,18,6]]},
+   {n:"جذع",en:"Trunk",c:"slateD",b:[26,40,8,28],s:[["r",26,40,8,28,3]]},
+   {n:"ورق",en:"Leaves",c:"green",b:[12,18,40,30],s:[["c",26,32,14],["c",38,26,12]]},
+   {n:"دكة",en:"Bench",c:"gold",b:[54,56,38,16],s:[["r",54,56,38,7,3],["r",56,62,5,14,2],["r",85,62,5,14,2],["r",54,48,38,6,3]]}]},
+
+ {id:"factory",ar:"مصنع",en:"Factory",cat:"places",an:"pop",parts:[
+   shadowPart(76),
+   {n:"المبنى",en:"Building",c:"slate",b:[14,46,72,42],s:[["r",14,46,72,42,3]]},
+   {n:"المدخنة ١",en:"Chimney",c:"slateD",b:[24,22,12,26],s:[["r",24,22,12,26,2]]},
+   {n:"المدخنة ٢",en:"Chimney",c:"slateD",b:[46,30,12,18],s:[["r",46,30,12,18,2]]},
+   {n:"دخان ١",en:"Smoke",c:"cream",b:[20,6,22,18],s:[["c",26,14,7],["c",34,10,6]]},
+   {n:"دخان ٢",en:"Smoke",c:"cream",b:[42,14,20,16],s:[["c",48,22,6],["c",56,18,5]]},
+   {n:"شباك",en:"Windows",c:"yellow",b:[18,54,64,20],s:[["r",20,56,10,8,2],["r",36,56,10,8,2],["r",52,56,10,8,2],["r",68,56,10,8,2]]},
+   {n:"باب",en:"Door",c:"slateD",b:[44,74,16,14],s:[["r",44,74,16,14,2]]}]},
+
+/* ---------------- objects ---------------- */
+ {id:"laptop",ar:"لابتوب",en:"Laptop",cat:"things",an:"pop",parts:[
+   shadowPart(60),
+   {n:"الشاشة",en:"Screen",c:"slateD",b:[22,26,56,38],s:[["r",22,26,56,38,4]]},
+   {n:"الصورة",en:"Display",c:"blueL",b:[26,30,48,30],s:[["r",26,30,48,30,2]]},
+   {n:"القاعدة",en:"Base",c:"slate",b:[14,64,72,12],s:[["p","M14 76 l8 -12 h56 l8 12 z"]]},
+   {n:"الكيبورد",en:"Keyboard",c:"cream",b:[26,68,48,5],s:[["r",26,68,48,4,2]]}]},
+
+ {id:"chart",ar:"رسم بياني",en:"Chart",cat:"things",an:"pop",parts:[
+   shadowPart(58),
+   {n:"المحور",en:"Axis",c:"slate",b:[16,20,8,62],s:[["r",16,20,6,62,3],["r",16,78,66,6,3]]},
+   {n:"عمود ١",en:"Bar",c:"blueL",b:[30,56,14,22],s:[["r",30,56,14,22,3]]},
+   {n:"عمود ٢",en:"Bar",c:"yellow",b:[48,40,14,38],s:[["r",48,40,14,38,3]]},
+   {n:"عمود ٣",en:"Bar",c:"pink",b:[66,28,14,50],s:[["r",66,28,14,50,3]]}]},
+
+ {id:"gear",ar:"ترس",en:"Gear",cat:"things",an:"rot",parts:[
+   shadowPart(50),
+   {n:"الترس",en:"Gear",c:"slate",b:[20,20,60,60],s:[
+     ["r",44,16,12,16,2],["r",44,68,12,16,2],["r",16,44,16,12,2],["r",68,44,16,12,2],
+     ["r",26,26,14,14,3],["r",60,26,14,14,3],["r",26,60,14,14,3],["r",60,60,14,14,3],
+     ["c",50,50,26]]},
+   {n:"القلب",en:"Hole",c:"cream",b:[38,38,24,24],s:[["c",50,50,12]]}]},
+
+ {id:"arrow",ar:"سهم",en:"Arrow",cat:"things",an:"pop",parts:[
+   shadowPart(64),
+   {n:"الجسم",en:"Shaft",c:"yellow",b:[18,44,44,12],s:[["r",18,44,44,12,6]]},
+   {n:"الرأس",en:"Head",c:"yellow",b:[56,24,28,52],s:[["p","M56 24 l26 26 l-26 26 z"]]},
+   {n:"لمعة",en:"Gloss",c:"cream",b:[24,46,30,4],s:[["r",24,46,30,4,2]]}]}
+];
+
+ART7.forEach(a=>{
+  const i=ADDONS.findIndex(x=>x.id===a.id);
+  if(i>=0) ADDONS[i]=a; else ADDONS.push(a);
+});
+
+(function(){
+  const p=$("#paneAddons");
+  if(p) p.dataset.built="";
+  if(typeof buildAddonsPane==="function") buildAddonsPane();
+})();
 
 /* ===================== WORKSPACES + DRAW STUDIO ===================== */
 Object.assign(STR.ar,{
