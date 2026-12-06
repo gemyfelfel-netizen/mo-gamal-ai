@@ -495,6 +495,66 @@ svg{display:block}
 .bgs .bgsw{width:34px;height:24px;border-radius:6px;flex:0 0 34px;border:1px solid var(--line2);cursor:pointer}
 .bgs .bgname{flex:1 1 auto;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+.hoitem{display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid var(--line);border-radius:9px;padding:6px 8px;margin-bottom:6px;background:var(--panel3)}
+.hoitem .homid{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hoitem .homid b{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hoitem .homid span{font-size:10.5px;color:var(--muted2)}
+.hoitem .hobtns{display:flex;gap:4px;flex:0 0 auto}
+.hoitem .sbtn[disabled]{opacity:.45;cursor:not-allowed}
+@media (max-width:520px){.hoitem{flex-direction:column;align-items:stretch}.hoitem .hobtns{justify-content:flex-end}}
+
+/* beat markers */
+#ruler{position:relative}
+.beatmk{position:absolute;top:0;width:2px;height:100%;background:rgba(251,191,36,.55);pointer-events:none}
+.beatln{position:absolute;top:0;width:1px;height:100%;background:rgba(251,191,36,.5);pointer-events:none}
+.beatbox{margin-top:6px}
+
+/* motion path guide */
+#stageWrap{position:relative}
+.pathlayer{position:absolute;pointer-events:none;z-index:6;left:0;top:0}
+.insp-extra{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+
+/* layout presets */
+@media (min-width:901px){
+  #app[data-layout="portrait"] #work{
+    grid-template-columns:var(--libW) 264px minmax(0,1fr);
+    grid-template-areas:"rail lib stage" "rail lib insp" "tl tl tl";
+    grid-template-rows:minmax(0,1fr) minmax(138px,19vh) 152px;
+  }
+  #app[data-layout="portrait"] #inspector{grid-area:insp;border-top:1px solid var(--line2)}
+  #app[data-layout="portrait"] #stageWrap{min-height:0}
+}
+
+.rng{display:flex;align-items:center;gap:6px;flex:1}
+.rng input[type=number]{width:62px;flex:0 0 auto;text-align:center}
+.rng{min-width:0}
+.rng .sbtn{flex:0 0 auto;padding:0 8px}
+/* rig panel */
+.rigbones{display:flex;flex-direction:column;gap:5px;max-height:180px;overflow:auto}
+.rigrow{display:flex;align-items:center;gap:6px}
+.rigrow .nm{flex:0 0 92px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
+.rigrow input[type=range]{flex:1;min-width:0}
+.rigrow .val{flex:0 0 34px;text-align:center;font-size:11px;color:var(--muted)}
+.ikpad{position:relative;height:168px;border:1px solid var(--line2);border-radius:10px;background:radial-gradient(circle at 50% 50%,#16202e,#0d1116);margin:6px 0;touch-action:none;overflow:hidden}
+.ikpad::before{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#334155}
+.ikdot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#22d3ee;box-shadow:0 0 0 4px rgba(34,211,238,.18);pointer-events:none}
+
+/* scene builder */
+#modal.scenewide{width:min(900px,94vw);max-width:min(900px,94vw)}
+
+.scwrap{display:flex;gap:8px;align-items:stretch;margin:6px 0}
+.scprev{position:relative;flex:1 1 auto;aspect-ratio:16/9;background:#16202e;border:1px solid var(--line2);border-radius:8px;overflow:hidden;touch-action:none}
+.scit{position:absolute;display:grid;place-items:center;cursor:grab;touch-action:none}
+.scit svg{width:100%;height:100%}
+.scit.on{outline:2px dashed #22d3ee;outline-offset:2px}
+.scside{flex:0 0 190px;display:flex;flex-direction:column;gap:6px}
+.scrow{display:flex;align-items:center;gap:6px}
+.scbgs{display:flex;gap:4px;flex-wrap:wrap}
+.scbg{width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);cursor:pointer;padding:0}
+.scchips{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.scgrid{grid-template-columns:repeat(6,1fr);max-height:180px;overflow:auto}
+@media (max-width:700px){.scwrap{flex-direction:column}.scside{flex:1 1 auto;flex-direction:row;flex-wrap:wrap;align-items:center}.scgrid{grid-template-columns:repeat(5,1fr);max-height:140px}}
+
 /* ===================== WORKSPACES + DRAW STUDIO ===================== */
 #wsSel{height:30px;font-size:12px;font-weight:700;flex:0 0 auto;max-width:190px}
 .wsview{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;flex-direction:column;direction:rtl}
@@ -1782,7 +1842,7 @@ function drawObject(ctx,o,time){
     if(o.type==="gl3d") glDrawObject(ctx,o,st,time);
     else if(o.type==="shape") paintShape(ctx,o,st);
     else if(o.type==="viz") drawViz(ctx,o,st,time);
-    else drawImageObj(ctx,o,st);
+    else drawImageObj(ctx,o,st,time);
     ctx.restore();
     ctx.globalAlpha=prevA;
   };
@@ -5211,6 +5271,541 @@ function drawPresetRows(){
     box.appendChild(row);
   });
 }
+/* ============================== SCENE BUILDER ==============================
+   Compose a scene from library pieces on a background colour, then send the
+   whole thing to the timeline as separate editable parts.
+   ========================================================================== */
+const SCENE={bg:"#16202e", items:[], sel:null, cat:"people", seq:0};
+const SC_BGS=["#16202e","#0b0d12","#f2ece2","#2E7FA6","#3FA37A","#F2C14E"];
+
+function scStatus(msg){ const el=$("#scStatus"); if(el) el.textContent=msg; if(typeof toast==="function") toast(msg); }
+function scAdd(addonId){
+  const a=ADDONS.find(x=>x.id===addonId); if(!a) return;
+  SCENE.seq++;
+  const size=Math.round(S.proj.h*0.42);
+  const it={uid:"s"+SCENE.seq, id:a.id, x:Math.round(S.proj.w/2+((SCENE.seq%3)-1)*S.proj.w*0.14), y:Math.round(S.proj.h*0.58), size:size};
+  SCENE.items.push(it); SCENE.sel=it.uid;
+  scPaint();
+  scStatus("اتضافت · "+(LANG==="ar"?a.ar:a.en)+" · "+SCENE.items.length+" في المشهد");
+}
+function scSel(){ return SCENE.items.find(i=>i.uid===SCENE.sel)||null; }
+function scItem(addonId){ return ADDONS.find(x=>x.id===addonId); }
+function scPaint(){
+  const prev=$("#scPrev"); if(!prev) return;
+  const k=prev.clientWidth/Math.max(1,S.proj.w);
+  prev.style.background=SCENE.bg;
+  prev.querySelectorAll(".scit").forEach(n=>n.remove());
+  SCENE.items.forEach(it=>{
+    const a=scItem(it.id); if(!a) return;
+    const d=document.createElement("div");
+    d.className="scit"+(it.uid===SCENE.sel?" on":"");
+    d.dataset.uid=it.uid;
+    const px=it.size*k;
+    d.style.left=((it.x-it.size/2)*k)+"px";
+    d.style.top=((it.y-it.size/2)*k)+"px";
+    d.style.width=px+"px"; d.style.height=px+"px";
+    d.innerHTML=artSVG(a);
+    prev.appendChild(d);
+    d.addEventListener("pointerdown",e=>scDragStart(e,d,it));
+  });
+  const sz=$("#scSize"); if(sz){ const s=scSel(); sz.value=s?s.size:Math.round(S.proj.h*0.42); sz.disabled=!s; }
+  const cnt=$("#scCount"); if(cnt) cnt.textContent=SCENE.items.length+" قطعة";
+  document.querySelectorAll("#scChips .chip").forEach(c=>c.classList.toggle("on",c.dataset.cat===SCENE.cat));
+}
+function scDragStart(e,node,it){
+  e.preventDefault();
+  SCENE.sel=it.uid;
+  const prev=$("#scPrev"); const k=prev.clientWidth/Math.max(1,S.proj.w);
+  const r=prev.getBoundingClientRect();
+  const sx=e.clientX, sy=e.clientY, ox=it.x, oy=it.y;
+  node.setPointerCapture&&node.setPointerCapture(e.pointerId);
+  const move=ev=>{
+    it.x=Math.round(Math.max(0,Math.min(S.proj.w, ox+(ev.clientX-sx)/k)));
+    it.y=Math.round(Math.max(0,Math.min(S.proj.h, oy+(ev.clientY-sy)/k)));
+    node.style.left=((it.x-it.size/2)*k)+"px";
+    node.style.top=((it.y-it.size/2)*k)+"px";
+  };
+  const up=()=>{
+    window.removeEventListener("pointermove",move);
+    window.removeEventListener("pointerup",up);
+    scPaint();
+    scStatus("اتحرّكت · "+(scItem(it.id)?(LANG==="ar"?scItem(it.id).ar:scItem(it.id).en):"")+" · x"+it.x+" y"+it.y);
+  };
+  window.addEventListener("pointermove",move);
+  window.addEventListener("pointerup",up);
+}
+function scSizeSet(v){
+  const it=scSel(); if(!it) return;
+  it.size=Math.round(Math.max(60,Math.min(Math.max(S.proj.w,S.proj.h),v)));
+  scPaint();
+  scStatus("الحجم · "+it.size+"px");
+}
+function scDel(){
+  const it=scSel(); if(!it) return;
+  SCENE.items=SCENE.items.filter(x=>x.uid!==it.uid);
+  SCENE.sel=null; scPaint();
+  scStatus("اتشالت · باقي "+SCENE.items.length);
+}
+function scDup(){
+  const it=scSel(); if(!it) return;
+  SCENE.seq++;
+  const c={uid:"s"+SCENE.seq, id:it.id, x:Math.min(S.proj.w,it.x+Math.round(it.size*0.2)), y:it.y, size:it.size};
+  SCENE.items.push(c); SCENE.sel=c.uid; scPaint();
+  scStatus("اتكررت · "+SCENE.items.length+" في المشهد");
+}
+function scOrder(dir){
+  const it=scSel(); if(!it) return;
+  const i=SCENE.items.indexOf(it);
+  const j=dir>0?Math.min(SCENE.items.length-1,i+1):Math.max(0,i-1);
+  if(i===j) return;
+  SCENE.items.splice(i,1); SCENE.items.splice(j,0,it);
+  scPaint();
+  scStatus(dir>0?"اتقدّمت في الترتيب":"اتراجعت في الترتيب");
+}
+function scSetBg(c){ SCENE.bg=c; scPaint(); scStatus("لون الخلفية · "+c); }
+function scClear(){ SCENE.items=[]; SCENE.sel=null; scPaint(); scStatus("المشهد اتفضّى"); }
+function scCommit(){
+  if(!SCENE.items.length){ scStatus("المشهد فاضي · ضيف قطعة الأول"); return; }
+  const bg=SCENE.bg;
+  S.proj.bg={type:"solid", color:bg, c1:bg, c2:bg, angle:135, pattern:"none", stops:[{c:bg,pos:0}]};
+  const t0=S.time||0;
+  let made=0;
+  SCENE.items.forEach((it,ix)=>{
+    const a=scItem(it.id); if(!a) return;
+    const boxW=it.size;
+    (a.parts||[]).forEach((p,i)=>{
+      const b=p.b;
+      const w=Math.max(6,Math.round(boxW*b[2]/100)), h=Math.max(6,Math.round(boxW*b[3]/100));
+      const x=Math.round(it.x+(b[0]+b[2]/2-50)/100*boxW);
+      const y=Math.round(it.y+(b[1]+b[3]/2-50)/100*boxW);
+      const o=addPartObj(partSVG(p),(LANG==="ar"?a.ar:a.en)+" · "+(LANG==="ar"?p.n:(p.en||p.n)),palOf(p.c),x,y,w,h);
+      if(p.sh){ o.opacity=0.16; }
+      else pieceAnim(o,p.an||a.an,t0+ix*0.12+i*0.05);
+      made++;
+    });
+  });
+  S.sel=null;
+  pushHistory(); renderAll(true);
+  const msg="اتضاف المشهد للتايملاين · "+SCENE.items.length+" قطعة · "+made+" جزء";
+  scStatus(msg);
+  $("#modalWrap").classList.remove("on");
+  return {pieces:SCENE.items.length,parts:made};
+}
+function scRenderLib(){
+  const box=$("#scGrid"); if(!box) return;
+  const items=ADDONS.filter(a=>!a.bg && (a.cat||"things")===SCENE.cat);
+  box.innerHTML=items.map(a=>'<div class="tile addonTile scTile" data-addon="'+esc(a.id)+'" title="'+esc(LANG==="ar"?a.ar:a.en)+'">'+artSVG(a)+'</div>').join("");
+  box.querySelectorAll("[data-addon]").forEach(t=>t.onclick=()=>scAdd(t.dataset.addon));
+}
+function openScene(){
+  const m=$("#modal"); if(!m) return;
+  m.classList.add("scenewide");
+  const cats=(typeof ADDON_CATS!=="undefined"?ADDON_CATS:[["people","الأشخاص","People"],["places","الأماكن","Places"],["nature","الطبيعة","Nature"],["things","الأشياء","Objects"],["yt","يوتيوب","YouTube"]])
+    .filter(c=>c[0]!=="bg");
+  m.innerHTML=
+    '<h3><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg>باني المشهد</h3>'+
+    '<div class="mb">'+
+      '<div class="mini" id="scStatus">ضيف قطع من المكتبة، حرّكها بإيدك، وبعدين ابعتها للتايملاين</div>'+
+      '<div class="scwrap">'+
+        '<div class="scprev" id="scPrev"></div>'+
+        '<div class="scside">'+
+          '<div class="scrow"><span class="lbl">الخلفية</span>'+
+            '<div class="scbgs">'+SC_BGS.map(c=>'<button class="scbg" data-bg="'+c+'" style="background:'+c+'"></button>').join("")+'</div>'+
+          '</div>'+
+          '<div class="scrow"><span class="lbl">الحجم</span><input type="range" id="scSize" min="60" max="1400" value="'+Math.round(S.proj.h*0.42)+'" style="flex:1"></div>'+
+          '<div class="scrow" style="flex-wrap:wrap;gap:4px">'+
+            '<button class="sbtn" id="scDup">تكرار</button>'+
+            '<button class="sbtn" id="scFwd">قدّم</button>'+
+            '<button class="sbtn" id="scBack">أخّر</button>'+
+            '<button class="sbtn" id="scDel">حذف</button>'+
+          '</div>'+
+          '<div class="mini" id="scCount">0 قطعة</div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="scchips" id="scChips">'+cats.map(c=>'<button class="chip'+(c[0]===SCENE.cat?" on":"")+'" data-cat="'+c[0]+'">'+esc(LANG==="ar"?c[1]:c[2])+'</button>').join("")+'</div>'+
+      '<div class="grid3 scgrid" id="scGrid"></div>'+
+    '</div>'+
+    '<div class="mf"><button class="sbtn" id="scClose">إغلاق</button>'+
+      '<button class="sbtn" id="scClear">مسح</button>'+
+      '<button class="tbtn primary" id="scGo">أضف المشهد للتايملاين</button></div>';
+  $("#modalWrap").classList.add("on");
+  $("#scClose").onclick=()=>{ $("#modalWrap").classList.remove("on"); };
+  $("#scClear").onclick=scClear;
+  $("#scGo").onclick=scCommit;
+  $("#scDup").onclick=scDup;
+  $("#scDel").onclick=scDel;
+  $("#scFwd").onclick=()=>scOrder(1);
+  $("#scBack").onclick=()=>scOrder(-1);
+  $("#scSize").oninput=e=>scSizeSet(+e.target.value);
+  m.querySelectorAll("[data-bg]").forEach(b=>b.onclick=()=>scSetBg(b.dataset.bg));
+  m.querySelectorAll("#scChips .chip").forEach(c=>c.onclick=()=>{ SCENE.cat=c.dataset.cat; scRenderLib(); scPaint(); });
+  scRenderLib();
+  setTimeout(scPaint,30);
+}
+
+/* library header button */
+(function(){
+  const h=$("#btnDrawOpen"); if(!h||$("#btnSceneOpen")) return;
+  const b=document.createElement("button");
+  b.className="tool"; b.id="btnSceneOpen"; b.title="باني المشهد";
+  b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M3 15l5-3 4 3 4-4 5 4"/></svg>';
+  b.onclick=openScene;
+  h.parentNode.insertBefore(b,h.nextSibling);
+})();
+
+window.SCENE=SCENE;
+window.scOpen=openScene;
+window.scAdd=scAdd;
+window.scCommit=scCommit;
+window.scPaint=scPaint;
+window.scSetBg=scSetBg;
+window.scSel=scSel;
+window.scDel=scDel;
+window.scSizeSet=scSizeSet;
+/* ============================== LAYOUT PRESETS ==============================
+   The window arranges itself from the project's aspect ratio (portrait vs
+   landscape) and can be switched by hand. Auto is the default.
+   ========================================================================== */
+const LAYOUT={mode:"auto"};   /* auto | portrait | landscape */
+
+function layoutAuto(){
+  const ar=(S.proj&&S.proj.h)?(S.proj.w/S.proj.h):16/9;
+  return ar<1?"portrait":"landscape";
+}
+function layoutNow(){ return LAYOUT.mode==="auto"?layoutAuto():LAYOUT.mode; }
+function applyLayout(){
+  const app=$("#app"); if(!app) return;
+  const m=layoutNow();
+  app.dataset.layout=m;
+  const b=$("#btnLayout");
+  if(b){
+    const lab=b.querySelector("span");
+    if(lab) lab.textContent = LAYOUT.mode==="auto"
+      ? (m==="portrait"?"تلقائي · طولي":"تلقائي · عرضي")
+      : (m==="portrait"?"طولي":"عرضي");
+    b.title = LAYOUT.mode==="auto"
+      ? "الشكل بيتغيّر لوحده حسب مقاس المشروع · اضغط تغيّره"
+      : (m==="portrait"?"الشكل طولي · اضغط ترجّعه تلقائي":"الشكل عرضي · اضغط ترجّعه تلقائي");
+  }
+  return m;
+}
+function setLayoutMode(mode){
+  LAYOUT.mode = (mode==="portrait"||mode==="landscape")?mode:"auto";
+  const m=applyLayout();
+  if(typeof toast==="function"){
+    toast(LAYOUT.mode==="auto"
+      ? "الشكل تلقائي · "+(m==="portrait"?"طولي":"عرضي")
+      : (m==="portrait"?"الشكل طولي":"الشكل عرضي"));
+  }
+  if(typeof renderStage==="function") renderStage();
+  return m;
+}
+function cycleLayout(){
+  return setLayoutMode(LAYOUT.mode==="auto"?"portrait":LAYOUT.mode==="portrait"?"landscape":"auto");
+}
+/* re-apply whenever the project size changes */
+(function(){
+  if(typeof setSize==="function"){
+    const _setSize=setSize;
+    setSize=function(){
+      const r=_setSize.apply(null,arguments);
+      applyLayout();
+      return r;
+    };
+  }
+})();
+/* top bar control */
+(function(){
+  const bar=$("#topbar"); if(!bar||$("#btnLayout")) return;
+  const b=document.createElement("button");
+  b.className="tbtn"; b.id="btnLayout";
+  b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="14" width="8" height="6" rx="1.5"/></svg><span>تلقائي</span>';
+  b.onclick=cycleLayout;
+  const anchor=$("#btnHandoff")||$("#btnPreview");
+  if(anchor) bar.insertBefore(b,anchor); else bar.appendChild(b);
+})();
+(function(){ setTimeout(applyLayout,60); })();
+
+window.LAYOUT=LAYOUT;
+window.applyLayout=applyLayout;
+window.setLayoutMode=setLayoutMode;
+window.cycleLayout=cycleLayout;
+window.layoutNow=layoutNow;
+/* ============================== CHARACTER RIG / IK ==============================
+   A rig is a set of bones, each hinged on a joint. Bone angles are ordinary
+   keyframes on the part (prop "rigAng"), so a rigged character animates in the
+   timeline and exports like everything else. Two linked bones solve with IK.
+   ============================================================================== */
+let RIG={bones:[],world:null,ikSign:1};
+let RIGSEQ=1;
+
+/* tag every add-on piece so one character can be rigged as one group */
+(function(){
+  const _aa=addAddon;
+  addAddon=function(){
+    const made=_aa.apply(null,arguments);
+    const g="g"+(RIGSEQ++);
+    (made||[]).forEach(o=>{ o.grp=g; });
+    return made;
+  };
+})();
+
+function rigGroupOf(o){
+  if(!o) return [];
+  if(o.grp) return S.proj.objects.filter(x=>x.grp===o.grp);
+  return [o];
+}
+function rotPt(p,a){ const c=Math.cos(a), s=Math.sin(a); return {x:p.x*c-p.y*s, y:p.x*s+p.y*c}; }
+function rigWorldAng(i,time){
+  const b=RIG.bones[i]; if(!b) return 0;
+  const o=getObj(b.id); if(!o) return 0;
+  const own=(evalProp(o,"rigAng",time)||0)*Math.PI/180;
+  return own + (b.parent>=0?rigWorldAng(b.parent,time):0);
+}
+
+function rigBuild(){
+  const sel=selObj();
+  if(!sel){ toast(LANG==="ar"?"اختار جزء من الشخصية الأول":"Select a character part first"); return false; }
+  const parts=rigGroupOf(sel);
+  if(parts.length<2){ toast(LANG==="ar"?"الريج محتاج شخصية بأجزاء · أضف قطعة من المكتبة":"A rig needs a multi-part character"); return false; }
+  const t0=sel.start||0;
+  const info=parts.map(o=>{ const st=objState(o,t0); return {o:o, st:st, area:st.w*st.h}; })
+                  .sort((a,b)=>b.area-a.area);
+  const root=info[0];
+  const rc={x:root.st.x, y:root.st.y};
+  pushHistory();
+  RIG.bones=[];
+  RIG.bones.push({id:root.o.id, joint:{x:root.st.x, y:root.st.y+root.st.h/2},
+                  center:{x:root.st.x,y:root.st.y}, rot0:root.st.rot||0, parent:-1, name:root.o.name});
+  info.slice(1).forEach(it=>{
+    const st=it.st;
+    const jx=clamp(rc.x, st.x-st.w/2, st.x+st.w/2);
+    const jy=clamp(rc.y, st.y-st.h/2, st.y+st.h/2);
+    RIG.bones.push({id:it.o.id, joint:{x:jx,y:jy}, center:{x:st.x,y:st.y},
+                    rot0:st.rot||0, parent:-1, name:it.o.name});
+  });
+  /* the rig owns position/rotation from now on */
+  RIG.bones.forEach(b=>{
+    const o=getObj(b.id);
+    if(o&&o.kf){ delete o.kf.x; delete o.kf.y; delete o.kf.rot; }
+    if(o) addKf(o,"rigAng",t0,0);
+  });
+  RIG.name=(LANG==="ar"?"ريج · ":"Rig · ")+(sel.name||"");
+  renderAll(true);
+  toast((LANG==="ar"?"اتعمل الريج · ":"Rig built · ")+RIG.bones.length+(LANG==="ar"?" عظمة":" bones"));
+  return true;
+}
+function rigClear(){
+  if(!RIG.bones.length){ toast(LANG==="ar"?"مفيش ريج":"No rig"); return; }
+  pushHistory();
+  RIG.bones.forEach(b=>{ const o=getObj(b.id); if(o&&o.kf) delete o.kf.rigAng; });
+  RIG.bones=[]; RIG.world=null;
+  renderAll(true);
+  toast(LANG==="ar"?"اتمسح الريج":"Rig cleared");
+}
+function rigApply(time){
+  if(!RIG.bones.length) return;
+  const world=[];
+  RIG.bones.forEach((b,i)=>{
+    const o=getObj(b.id);
+    if(!o) return;
+    const own=(evalProp(o,"rigAng",time)||0)*Math.PI/180;
+    const p=b.parent>=0?RIG.bones[b.parent]:null;
+    let jp, wang;
+    if(p&&world[b.parent]){
+      wang=world[b.parent].ang+own;
+      const rel=rotPt({x:b.joint.x-p.joint.x, y:b.joint.y-p.joint.y}, world[b.parent].ang);
+      jp={x:world[b.parent].jp.x+rel.x, y:world[b.parent].jp.y+rel.y};
+    } else { wang=own; jp={x:b.joint.x, y:b.joint.y}; }
+    const off=rotPt({x:b.center.x-b.joint.x, y:b.center.y-b.joint.y}, wang);
+    const cx=jp.x+off.x, cy=jp.y+off.y;
+    world[i]={ang:wang, jp:jp, c:{x:cx,y:cy}, tip:{x:cx+off.x, y:cy+off.y}};
+    o.x=cx; o.y=cy; o.rot=(b.rot0||0)+wang*180/Math.PI;
+  });
+  RIG.world=world;
+}
+(function(){
+  const _ds=drawScene;
+  drawScene=function(){ try{ rigApply(arguments[3]); }catch(e){} return _ds.apply(null,arguments); };
+})();
+
+/* ---- skeleton overlay on the stage ---- */
+function drawRigOverlay(){
+  const wrap=$("#stageWrap"); if(!wrap) return;
+  const st=$("#stage"); if(!st) return;
+  let c=$("#rigLayer");
+  if(!c){ c=document.createElement("canvas"); c.id="rigLayer"; c.className="pathlayer"; wrap.appendChild(c); }
+  const r=st.getBoundingClientRect(), w=wrap.getBoundingClientRect();
+  c.style.left=(r.left-w.left)+"px"; c.style.top=(r.top-w.top)+"px";
+  c.style.width=r.width+"px"; c.style.height=r.height+"px";
+  const cw=Math.max(1,Math.round(r.width)), ch=Math.max(1,Math.round(r.height));
+  if(c.width!==cw) c.width=cw; if(c.height!==ch) c.height=ch;
+  const g=c.getContext("2d"); g.clearRect(0,0,cw,ch);
+  if(!RIG.bones.length||!RIG.world) return;
+  const k=cw/Math.max(1,S.proj.w);
+  RIG.world.forEach((wd,i)=>{
+    if(!wd) return;
+    g.strokeStyle="rgba(139,92,246,.95)"; g.lineWidth=2;
+    g.beginPath(); g.moveTo(wd.jp.x*k,wd.jp.y*k); g.lineTo(wd.c.x*k,wd.c.y*k); g.lineTo(wd.tip.x*k,wd.tip.y*k); g.stroke();
+    g.fillStyle="#8b5cf6"; g.beginPath(); g.arc(wd.jp.x*k,wd.jp.y*k,4,0,Math.PI*2); g.fill();
+    g.fillStyle="#22d3ee"; g.beginPath(); g.arc(wd.tip.x*k,wd.tip.y*k,3.4,0,Math.PI*2); g.fill();
+  });
+}
+(function(){
+  const _rs=renderStage;
+  renderStage=function(){ const r=_rs.apply(null,arguments); try{ drawRigOverlay(); }catch(e){} return r; };
+})();
+
+/* ---- two-bone IK ---- */
+function rigChainIdx(){
+  for(let i=0;i<RIG.bones.length;i++) if(RIG.bones[i].parent>=0) return i;
+  return -1;
+}
+function rigLink(a,b){
+  if(!RIG.bones.length){ toast(LANG==="ar"?"اعمل ريج الأول":"Build the rig first"); return; }
+  if(a===b||a==null||b==null){ toast(LANG==="ar"?"اختار عظمتين مختلفتين":"Pick two different bones"); return; }
+  if(RIG.bones[a].parent>=0||RIG.bones[b].parent>=0){ toast(LANG==="ar"?"العظمتين دول مربوطين بالفعل":"Already linked"); return; }
+  pushHistory();
+  RIG.bones[b].parent=a;
+  RIG.bones[b].joint={x:RIG.bones[b].joint.x, y:RIG.bones[b].joint.y};
+  renderAll(true);
+  toast(LANG==="ar"?"اتربطوا · IK جاهز":"Linked · IK ready");
+}
+function rigUnlink(){
+  const i=rigChainIdx();
+  if(i<0){ toast(LANG==="ar"?"مفيش ربط":"Nothing linked"); return; }
+  pushHistory(); RIG.bones[i].parent=-1; renderAll(true);
+  toast(LANG==="ar"?"اتفك الربط":"Unlinked");
+}
+function rigSolveIK(tx,ty,silent){
+  const ci=rigChainIdx();
+  if(ci<0){ if(!silent) toast(LANG==="ar"?"اربط عظمتين الأول (IK)":"Link two bones first"); return false; }
+  const B=RIG.bones[ci], A=RIG.bones[B.parent];
+  const oA=getObj(A.id), oB=getObj(B.id);
+  if(!oA||!oB) return false;
+  const L1=Math.hypot(B.joint.x-A.joint.x, B.joint.y-A.joint.y);
+  const L2=Math.hypot(B.center.x-B.joint.x, B.center.y-B.joint.y)*2;
+  const P=A.joint;
+  const dx=tx-P.x, dy=ty-P.y;
+  let d=Math.hypot(dx,dy);
+  d=clamp(d, Math.abs(L1-L2)+1, L1+L2-1);
+  if(L1<1||L2<1) return false;
+  const base=Math.atan2(dy,dx);
+  const a1=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
+  const a2=Math.acos(clamp((L1*L1+L2*L2-d*d)/(2*L1*L2),-1,1));
+  const sgn=RIG.ikSign||1;
+  const wA=base+sgn*a1;
+  const wB=wA+sgn*(Math.PI-a2);
+  const parentW=(A.parent>=0)?rigWorldAng(A.parent,S.time):0;
+  const ownA=wA-parentW;
+  addKf(oA,"rigAng",S.time,Math.round(ownA*180/Math.PI*10)/10);
+  addKf(oB,"rigAng",S.time,Math.round((wB-wA)*180/Math.PI*10)/10);
+  RIG.target={x:tx,y:ty};
+  return true;
+}
+
+/* ---- panel ---- */
+function rigPanelHTML(){
+  const has=RIG.bones.length>0;
+  let h='<h3><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 6v6M12 12l-5 8M12 12l5 8"/></svg>'+(LANG==="ar"?"الريج والـ IK":"Rig & IK")+'</h3><div class="mb">';
+  if(!has){
+    h+='<div class="mini">'+(LANG==="ar"?"اختار أي جزء من شخصية في الاستيج، وبعدين اضغط «اعمل ريج». كل أجزاء الشخصية هتتربط بمفاصل، وتقدر تحرّكها.":"Select any part of a character on the stage, then press Build rig. Every part is hinged on a joint and becomes animatable.")+'</div>'+
+      '<div class="row" style="margin-top:8px"><button class="tbtn primary" id="rigBuild">'+(LANG==="ar"?"اعمل ريج":"Build rig")+'</button></div>';
+  } else {
+    h+='<div class="mini">'+esc(RIG.name)+' · '+RIG.bones.length+(LANG==="ar"?" عظمة":" bones")+'</div>';
+    h+='<div class="rigbones">';
+    RIG.bones.forEach((b,i)=>{
+      const o=getObj(b.id); if(!o) return;
+      const v=Math.round(evalProp(o,"rigAng",S.time)||0);
+      h+='<div class="rigrow"><span class="nm">'+esc(b.name)+'</span>'+
+         '<input type="range" class="rigsl" data-i="'+i+'" min="-90" max="90" step="1" value="'+v+'">'+
+         '<span class="val rigv" dir="ltr" data-i="'+i+'">'+v+'°</span></div>';
+    });
+    h+='</div>';
+    const ci=rigChainIdx();
+    h+='<div class="sec-title" style="margin-top:10px">IK</div>';
+    if(ci<0){
+      h+='<div class="row"><span class="lbl">'+(LANG==="ar"?"اربط":"Link")+'</span>'+
+        '<select id="rigA" style="flex:1">'+RIG.bones.map((b,i)=>'<option value="'+i+'">'+esc(b.name)+'</option>').join("")+'</select>'+
+        '<select id="rigB" style="flex:1">'+RIG.bones.map((b,i)=>'<option value="'+i+'"'+(i===1?" selected":"")+'>'+esc(b.name)+'</option>').join("")+'</select></div>'+
+        '<div class="row"><button class="sbtn" id="rigLink">'+(LANG==="ar"?"اربط العظمتين":"Link two bones")+'</button></div>';
+    } else {
+      h+='<div class="mini">'+(LANG==="ar"?"اسحب المقبض: الذراع هتتحرك وتتسجل كي فريم في الوقت الحالي.":"Drag the handle: the chain follows and keyframes at the current time.")+'</div>'+
+        '<div class="ikpad" id="ikPad"><i class="ikdot" id="ikDot"></i></div>'+
+        '<div class="row"><button class="sbtn" id="rigSign">'+(LANG==="ar"?"اعكس اتجاه الكوع":"Flip elbow")+'</button>'+
+        '<button class="sbtn" id="rigUnlink">'+(LANG==="ar"?"فك الربط":"Unlink")+'</button></div>';
+    }
+    h+='<div class="row" style="margin-top:10px"><button class="sbtn" id="rigClear">'+(LANG==="ar"?"امسح الريج":"Clear rig")+'</button></div>';
+  }
+  h+='</div><div class="mf"><button class="sbtn" id="rigClose">'+(LANG==="ar"?"تم":"Done")+'</button></div>';
+  return h;
+}
+function openRig(){
+  const m=$("#modal"); m.classList.remove("scenewide");
+  m.innerHTML=rigPanelHTML();
+  $("#modalWrap").classList.add("on");
+  const wire=()=>{
+    const b=$("#rigBuild"); if(b) b.onclick=()=>{ if(rigBuild()) openRig(); };
+    const cl=$("#rigClear"); if(cl) cl.onclick=()=>{ rigClear(); openRig(); };
+    const lk=$("#rigLink"); if(lk) lk.onclick=()=>{ const a=+$("#rigA").value, bb=+$("#rigB").value; rigLink(a,bb); openRig(); };
+    const un=$("#rigUnlink"); if(un) un.onclick=()=>{ rigUnlink(); openRig(); };
+    const sg=$("#rigSign"); if(sg) sg.onclick=()=>{ RIG.ikSign=-(RIG.ikSign||1); toast(LANG==="ar"?"اتعكس اتجاه الكوع":"Elbow flipped"); };
+    const close=$("#rigClose"); if(close) close.onclick=()=>$("#modalWrap").classList.remove("on");
+    document.querySelectorAll(".rigsl").forEach(sl=>{
+      sl.oninput=()=>{
+        const i=+sl.dataset.i, b=RIG.bones[i]; const o=getObj(b.id); if(!o) return;
+        addKf(o,"rigAng",S.time,+sl.value);
+        const v=document.querySelector('.rigv[data-i="'+i+'"]'); if(v) v.textContent=sl.value+"°";
+        renderStage();
+      };
+      sl.onchange=()=>pushHistory();
+    });
+    const pad=$("#ikPad");
+    if(pad){
+      const dot=$("#ikDot");
+      const move=(ev)=>{
+        const r=pad.getBoundingClientRect();
+        const px=(ev.clientX-r.left)/r.width, py=(ev.clientY-r.top)/r.height;
+        const ci=rigChainIdx(); if(ci<0) return;
+        const A=RIG.bones[RIG.bones[ci].parent], B=RIG.bones[ci];
+        const L1=Math.hypot(B.joint.x-A.joint.x, B.joint.y-A.joint.y);
+        const L2=Math.hypot(B.center.x-B.joint.x, B.center.y-B.joint.y)*2;
+        const R=(L1+L2)*1.15;
+        const tx=A.joint.x+(px-0.5)*2*R, ty=A.joint.y+(py-0.5)*2*R;
+        if(dot){ dot.style.left=(px*100)+"%"; dot.style.top=(py*100)+"%"; }
+        rigSolveIK(tx,ty,true);
+        renderStage();
+        document.querySelectorAll(".rigsl").forEach(sl=>{
+          const o=getObj(RIG.bones[+sl.dataset.i].id);
+          if(o){ const v=Math.round(evalProp(o,"rigAng",S.time)||0); sl.value=v; const lb=document.querySelector('.rigv[data-i="'+sl.dataset.i+'"]'); if(lb) lb.textContent=v+"°"; }
+        });
+      };
+      let drag=false;
+      pad.addEventListener("pointerdown",e=>{ drag=true; pad.setPointerCapture(e.pointerId); move(e); });
+      pad.addEventListener("pointermove",e=>{ if(drag) move(e); });
+      pad.addEventListener("pointerup",e=>{ drag=false; pushHistory(); });
+    }
+  };
+  wire();
+}
+
+/* ---- library header button ---- */
+(function(){
+  const h=$("#btnDrawOpen"); if(!h||$("#btnRigOpen")) return;
+  const b=document.createElement("button");
+  b.className="tool"; b.id="btnRigOpen"; b.title=LANG==="ar"?"الريج والـ IK":"Rig & IK";
+  b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2"/><path d="M12 6v6M12 12l-5 8M12 12l5 8"/></svg>';
+  b.onclick=openRig;
+  h.parentNode.insertBefore(b,h.nextSibling);
+})();
+
+window.openRig=openRig;
+window.rigBuild=rigBuild;
+window.rigApply=rigApply;
+window.rigSolveIK=rigSolveIK;
+window.rigLink=rigLink;
+window.rigClear=rigClear;
+window.RIG=RIG;
 
 /* ============================== INSPECTOR ============================== */
 function setProp(o,prop,v){
@@ -5596,6 +6191,137 @@ function syncInspectorValues(){
   set("f_rot",r2(evalProp(o,"rot",S.time))); set("f_sx",r2(evalProp(o,"sx",S.time))); set("f_sy",r2(evalProp(o,"sy",S.time)));
   set("f_opacity",r2(evalProp(o,"opacity",S.time)));
 }
+/* ============================== MOTION PATHS ==============================
+   A path writes real x/y keyframes across the clip, so it stays editable, and
+   the same keyframes are drawn back on the stage as a dashed guide.
+   ======================================================================== */
+const PATH_SHAPES=[["arc","قوس"],["line","خط"],["circle","دايرة"],["wave","موجة"]];
+
+function pathOf(o){ if(!o.path) o.path={shape:"arc", amt:0.3}; return o.path; }
+function pathHas(o){ return !!(o&&o.kf&&((o.kf.x&&o.kf.x.length)||(o.kf.y&&o.kf.y.length))); }
+function pathPoints(o,n){
+  const N=n||28, pts=[];
+  for(let i=0;i<=N;i++){
+    const t=o.start+(o.end-o.start)*i/N;
+    pts.push({x:evalProp(o,"x",t), y:evalProp(o,"y",t)});
+  }
+  return pts;
+}
+function applyPath(){
+  const o=selObj();
+  if(!o){ toast(LANG==="ar"?"اختار عنصر الأول":"Select an item first"); return; }
+  const p=pathOf(o);
+  const t0=o.start, t1=o.end, dur=Math.max(0.2,t1-t0);
+  const x0=evalProp(o,"x",t0), y0=evalProp(o,"y",t0);
+  const R=Math.min(S.proj.w,S.proj.h)*p.amt;
+  const N=16, pts=[];
+  for(let i=0;i<=N;i++){
+    const u=i/N;
+    if(p.shape==="line") pts.push({x:x0+(u-0.5)*R*2, y:y0+(u-0.5)*R*0.6});
+    else if(p.shape==="circle"){ const a=u*Math.PI*2; pts.push({x:x0+Math.cos(a)*R, y:y0+Math.sin(a)*R}); }
+    else if(p.shape==="wave") pts.push({x:x0+(u-0.5)*R*2, y:y0+Math.sin(u*Math.PI*2)*R*0.5});
+    else pts.push({x:x0+(u-0.5)*R*2, y:y0-Math.sin(u*Math.PI)*R});
+  }
+  const kx=kfTrack(o,"x"), ky=kfTrack(o,"y");
+  kx.length=0; ky.length=0;
+  pts.forEach((pt,i)=>{
+    const t=r2(t0+dur*i/N);
+    kx.push({t:t,v:Math.round(pt.x),e:"inout"});
+    ky.push({t:t,v:Math.round(pt.y),e:"inout"});
+  });
+  pushHistory(); renderAll(true);
+  const lbl=(PATH_SHAPES.find(s=>s[0]===p.shape)||["","مسار"])[1];
+  toast((LANG==="ar"?"اتعمل المسار · ":"Path applied · ")+lbl+" · "+(N+1)+" نقطة");
+}
+function clearPath(){
+  const o=selObj();
+  if(!o){ toast(LANG==="ar"?"اختار عنصر الأول":"Select an item first"); return; }
+  if(o.kf){ o.kf.x=[]; o.kf.y=[]; }
+  pushHistory(); renderAll(true);
+  toast(LANG==="ar"?"اتمسح المسار":"Path cleared");
+}
+
+/* ---- guide drawn over the stage ---- */
+function ensurePathLayer(){
+  const wrap=$("#stageWrap"); if(!wrap) return null;
+  let c=$("#pathLayer");
+  if(!c){ c=document.createElement("canvas"); c.id="pathLayer"; c.className="pathlayer"; wrap.appendChild(c); }
+  const st=$("#stage");
+  if(st){
+    const r=st.getBoundingClientRect(), w=wrap.getBoundingClientRect();
+    c.style.left=(r.left-w.left)+"px"; c.style.top=(r.top-w.top)+"px";
+    c.style.width=r.width+"px"; c.style.height=r.height+"px";
+    const cw=Math.max(1,Math.round(r.width)), ch=Math.max(1,Math.round(r.height));
+    if(c.width!==cw) c.width=cw;
+    if(c.height!==ch) c.height=ch;
+  }
+  return c;
+}
+function drawPathOverlay(){
+  const c=ensurePathLayer(); if(!c) return;
+  const g=c.getContext("2d");
+  g.clearRect(0,0,c.width,c.height);
+  const o=selObj();
+  if(!o||!pathHas(o)) return;
+  const k=c.width/Math.max(1,S.proj.w);
+  const pts=pathPoints(o,28);
+  g.strokeStyle="rgba(34,211,238,.9)"; g.setLineDash([6,5]); g.lineWidth=2;
+  g.beginPath();
+  pts.forEach((p,i)=>{ const X=p.x*k, Y=p.y*k; i?g.lineTo(X,Y):g.moveTo(X,Y); });
+  g.stroke();
+  g.setLineDash([]); g.fillStyle="#22d3ee";
+  pts.forEach((p,i)=>{ if(i%7===0){ g.beginPath(); g.arc(p.x*k,p.y*k,3.2,0,Math.PI*2); g.fill(); } });
+}
+(function(){
+  if(typeof renderStage==="function"){
+    const _rs=renderStage;
+    renderStage=function(){ const r=_rs.apply(null,arguments); try{ drawPathOverlay(); }catch(e){} return r; };
+  }
+})();
+
+/* ---- inspector section ---- */
+function pathSectionHTML(o){
+  const p=pathOf(o);
+  const has=pathHas(o);
+  const n=has?Math.max((o.kf.x||[]).length,(o.kf.y||[]).length):0;
+  return '<div class="sec-title" style="margin-top:10px">مسار الحركة</div>'+
+    '<div class="row"><span class="lbl">الشكل</span><select id="pathShape" style="flex:1">'+
+      PATH_SHAPES.map(s=>'<option value="'+s[0]+'"'+(p.shape===s[0]?" selected":"")+'>'+esc(s[1])+'</option>').join("")+
+    '</select></div>'+
+    '<div class="row"><span class="lbl">المدى</span><input id="pathAmt" type="range" min="5" max="80" value="'+Math.round((p.amt||0.3)*100)+'" style="flex:1"></div>'+
+    '<div class="row" style="gap:6px"><button class="sbtn" id="pathApply">طبّق المسار</button>'+
+      '<button class="sbtn" id="pathClear">امسح</button></div>'+
+    '<div class="mini">'+(has?("المسار ظاهر على الاستيج · "+n+" نقطة"):"لسه مفيش مسار · اختار شكل واضغط طبّق")+'</div>';
+}
+(function(){
+  if(typeof renderInspector==="function"){
+    const _ri=renderInspector;
+    renderInspector=function(){
+      const r=_ri.apply(null,arguments);
+      const body=$("#inspBody"), o=selObj();
+      if(body&&o){
+        const wrap=document.createElement("div");
+        wrap.className="insp-extra";
+        wrap.innerHTML=pathSectionHTML(o);
+        body.appendChild(wrap);
+        const sh=$("#pathShape",wrap), am=$("#pathAmt",wrap);
+        if(sh) sh.onchange=()=>{ pathOf(o).shape=sh.value; };
+        if(am) am.oninput=()=>{ pathOf(o).amt=(+am.value)/100; };
+        const ap=$("#pathApply",wrap), cl=$("#pathClear",wrap);
+        if(ap) ap.onclick=applyPath;
+        if(cl) cl.onclick=clearPath;
+      }
+      try{ drawPathOverlay(); }catch(e){}
+      return r;
+    };
+  }
+})();
+
+window.applyPath=applyPath;
+window.clearPath=clearPath;
+window.pathHas=pathHas;
+window.pathPoints=pathPoints;
+window.drawPathOverlay=drawPathOverlay;
 
 /* ============================== TIMELINE ============================== */
 const ROW_H=32, KFROW_H=18;
@@ -6170,7 +6896,7 @@ function openExportModal(){
   const sizes=exportSizes();
   const mp4ok=mp4Supported();
   const hasAudio=!!(S.proj.audio&&AUD.ready);
-  const m=$("#modal");
+  const m=$("#modal"); m.classList.remove("scenewide");
   m.innerHTML='<h3><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>'+esc(t("exportTitle"))+'</h3>'+
    '<div class="mb">'+
      '<div class="row"><span class="lbl">'+esc(t("fmt"))+'</span><select id="exFmt" style="flex:1">'+
@@ -6434,6 +7160,667 @@ async function exportGIF(size,fps,setProg){
   toast(t("toastExported"));
   exBtn(false);
 }
+/* ============================== BEAT DETECTION ==============================
+   Onsets are found from the audio analysis frames that already exist, then
+   drawn on the ruler and the audio bar, and can be used to pulse a clip.
+   ========================================================================== */
+function beatList(){
+  if(!AUD.frames||!AUD.frames.length) return [];
+  const fps=AUD.fps||50, n=AUD.frames.length;
+  const e=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const f=AUD.frames[i]||{};
+    e[i]=(f.bass||0)*0.7+(f.mid||0)*0.3;
+  }
+  const flux=new Float32Array(n);
+  for(let i=1;i<n;i++){ const d=e[i]-e[i-1]; flux[i]=d>0?d:0; }
+  let mean=0; for(let i=0;i<n;i++) mean+=flux[i]; mean/=Math.max(1,n);
+  const W=Math.max(3,Math.round(fps*0.12));
+  const minGap=Math.max(2,Math.round(fps*0.16));
+  const out=[];
+  let last=-999;
+  for(let i=1;i<n-1;i++){
+    let s=0,c=0;
+    for(let j=Math.max(0,i-W);j<=Math.min(n-1,i+W);j++){ s+=flux[j]; c++; }
+    const thr=(s/Math.max(1,c))*1.55+mean*0.15;
+    if(flux[i]>thr && flux[i]>=flux[i-1] && flux[i]>=flux[i+1] && (i-last)>=minGap){
+      out.push(r2(i/fps)); last=i;
+    }
+  }
+  return out;
+}
+function beatBpm(beats){
+  if(!beats||beats.length<3) return 0;
+  const d=[];
+  for(let i=1;i<beats.length;i++){ const x=beats[i]-beats[i-1]; if(x>0.12) d.push(x); }
+  if(!d.length) return 0;
+  d.sort((a,b)=>a-b);
+  const med=d[Math.floor(d.length/2)];
+  let bpm=60/med;
+  while(bpm<70) bpm*=2;
+  while(bpm>180) bpm/=2;
+  return Math.round(bpm);
+}
+function detectBeats(){
+  if(!(S.proj.audio&&AUD.ready)){ toast(t("audioHintNo")); return; }
+  if(!AUD.frames||!AUD.frames.length){ toast(LANG==="ar"?"لسه بيتحلل الصوت · جرّب تاني":"Audio still analysing · try again"); return; }
+  const beats=beatList();
+  AUD.beats=beats; AUD.bpm=beatBpm(beats);
+  renderTimeline(); buildAudioPane();
+  if(!beats.length){ toast(LANG==="ar"?"مفيش إيقاع واضح في المقطع":"No clear beat found"); return; }
+  toast((LANG==="ar"?"لقيت ":"Found ")+beats.length+(LANG==="ar"?" بيت":" beats")+(AUD.bpm?" · "+AUD.bpm+" BPM":""));
+}
+function clearBeats(){
+  AUD.beats=null; AUD.bpm=0;
+  renderTimeline(); buildAudioPane();
+  toast(LANG==="ar"?"اتمسحت علامات البيت":"Beat markers cleared");
+}
+function pulseOnBeats(){
+  const o=selObj();
+  if(!o){ toast(LANG==="ar"?"اختار عنصر الأول":"Select an item first"); return; }
+  const beats=AUD.beats||[];
+  if(!beats.length){ toast(LANG==="ar"?"اكتشف الإيقاع الأول":"Detect the beat first"); return; }
+  const inClip=beats.filter(b=>b>o.start+0.02&&b<o.end-0.02);
+  if(!inClip.length){ toast(LANG==="ar"?"مفيش بيت جوه المقطع ده":"No beats inside this clip"); return; }
+  const base=+evalProp(o,"scale",o.start)||1;
+  const tr=kfTrack(o,"scale");
+  const keep=tr.filter(k=>!(inClip.some(b=>Math.abs(k.t-b)<0.05)||inClip.some(b=>Math.abs(k.t-(b+0.12))<0.05)));
+  const add=[];
+  inClip.forEach(b=>{
+    add.push({t:r2(b),v:+(base*1.16).toFixed(3),e:"out"});
+    add.push({t:r2(b+0.12),v:+base.toFixed(3),e:"inout"});
+  });
+  const merged=keep.concat(add).sort((a,b)=>a.t-b.t);
+  tr.length=0; merged.forEach(k=>tr.push(k));
+  pushHistory(); renderAll(true);
+  toast((LANG==="ar"?"اتعمل نبض على ":"Pulsed on ")+inClip.length+(LANG==="ar"?" بيت":" beats"));
+}
+
+/* ---- markers on the timeline ---- */
+(function(){
+  if(typeof renderTimeline==="function"){
+    const _rt=renderTimeline;
+    renderTimeline=function(){
+      const r=_rt.apply(null,arguments);
+      const beats=AUD.beats||[];
+      if(beats.length){
+        const ruler=$("#ruler");
+        if(ruler){
+          const frag=document.createDocumentFragment();
+          beats.forEach(b=>{
+            const i=document.createElement("i");
+            i.className="beatmk";
+            i.style.left=(b*S.tpps)+"px";
+            frag.appendChild(i);
+          });
+          ruler.appendChild(frag);
+        }
+        const bar=$("#audioBar");
+        if(bar){
+          const frag=document.createDocumentFragment();
+          const a=S.proj.audio||{start:0,inPoint:0};
+          beats.forEach(b=>{
+            const x=(b-a.start)*S.tpps;
+            if(x<0||x>bar.clientWidth) return;
+            const i=document.createElement("i");
+            i.className="beatln";
+            i.style.left=x+"px";
+            frag.appendChild(i);
+          });
+          bar.appendChild(frag);
+        }
+      }
+      return r;
+    };
+  }
+})();
+
+/* ---- audio pane section ---- */
+(function(){
+  if(typeof buildAudioPane==="function"){
+    const _bap=buildAudioPane;
+    buildAudioPane=function(){
+      const r=_bap.apply(null,arguments);
+      const p=$("#paneAudio");
+      if(p&&S.proj&&S.proj.audio&&AUD.ready){
+        const n=(AUD.beats||[]).length;
+        const box=document.createElement("div");
+        box.className="beatbox";
+        box.innerHTML='<div class="sec-title" style="margin-top:10px">الإيقاع</div>'+
+          '<div class="mini" id="beatInfo">'+(n?("لقيت "+n+" بيت"+(AUD.bpm?" · "+AUD.bpm+" BPM":"")):"اكتشف البيت عشان تزامن الحركة مع الموسيقى")+'</div>'+
+          '<div class="btns" style="margin-top:6px"><button class="sbtn" id="beatGo">اكتشف الإيقاع</button>'+
+          '<button class="sbtn" id="beatPulse">نبض على البيت</button></div>'+
+          (n?'<div class="btns" style="margin-top:6px"><button class="sbtn" id="beatClr">امسح العلامات</button></div>':"");
+        p.appendChild(box);
+        const g=$("#beatGo",box), pu=$("#beatPulse",box), cl=$("#beatClr",box);
+        if(g) g.onclick=detectBeats;
+        if(pu) pu.onclick=pulseOnBeats;
+        if(cl) cl.onclick=clearBeats;
+      }
+      return r;
+    };
+  }
+})();
+
+window.detectBeats=detectBeats;
+window.beatList=beatList;
+window.beatBpm=beatBpm;
+window.pulseOnBeats=pulseOnBeats;
+window.clearBeats=clearBeats;
+/* ============================== EXPORT OPTIONS ==============================
+   Adds range (from/to), quality (bitrate), and a single-frame PNG export on
+   top of the existing format / resolution / fps choices.
+   ========================================================================== */
+let EXR={from:0,to:null,q:1};
+function L2(ar,en){ return (typeof LANG!=="undefined"&&LANG==="en")?en:ar; }
+function exRangeEnd(){
+  const d=S.proj.duration;
+  const to=(EXR.to==null)?d:Math.min(d,EXR.to);
+  return Math.max(EXR.from+0.2,to);
+}
+const _rawDrawFrame=drawFrameTo;
+drawFrameTo=function(canvas,time){ return _rawDrawFrame(canvas,clamp(time+EXR.from,0,S.proj.duration)); };
+
+/* GIF: run the existing exporter inside the chosen range */
+(function(){
+  const _gif=exportGIF;
+  exportGIF=async function(size,fps,setProg){
+    const keep=S.proj.duration;
+    const end=exRangeEnd();
+    try{
+      S.proj.duration=end;
+      return await _gif(size,fps,setProg);
+    } finally {
+      S.proj.duration=keep;
+    }
+  };
+})();
+
+/* video: same recorder path, but trimmed and with a bitrate choice */
+async function exportVideoRec2(fmt,size,fps,setProg){
+  const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
+  const mime=pickMime(fmt,hasAudio);
+  if(!mime) throw new Error("no codec");
+  const dur=exRangeEnd();
+  const canvas=makeExportCanvas(size);
+  drawFrameTo(canvas,0);
+  const stream=canvas.captureStream(fps);
+  let audioNode=null, gainNode=null, srcNode=null;
+  const ctxA=actx();
+  if(ctxA.state==="suspended") await ctxA.resume();
+  if(hasAudio){
+    const a=S.proj.audio;
+    const dest=ctxA.createMediaStreamDestination();
+    srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf;
+    gainNode=ctxA.createGain(); gainNode.gain.value=a.vol;
+    srcNode.connect(gainNode); gainNode.connect(dest);
+    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  }
+  const base = size.h>=2160? 24e6 : size.h>=1080? 10e6 : 5e6;
+  const bitrate = Math.round(base*(EXR.q||1));
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
+  const chunks=[];
+  rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  const stopped=new Promise(r=>rec.onstop=r);
+  rec.start(250);
+  const t0=performance.now()/1000;
+  if(hasAudio){
+    const a=S.proj.audio;
+    const audioFrom=a.inPoint+EXR.from;
+    const audioLen=Math.max(0.1,Math.min(a.outPoint,a.inPoint+dur)-audioFrom);
+    try{ srcNode.start(0,audioFrom,audioLen); }catch(e){ try{ srcNode.start(); }catch(e2){} }
+  }
+  await new Promise(resolve=>{
+    const loop=()=>{
+      if(EXPORT.abort){ resolve(); return; }
+      const el=performance.now()/1000-t0;
+      const tt=Math.min(dur,el);
+      drawFrameTo(canvas,tt);
+      setProg(tt/dur,t("exporting")+" "+Math.round(tt/dur*100)+"%");
+      if(tt>=dur){ resolve(); return; }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  });
+  await new Promise(r=>setTimeout(r,320));
+  try{ rec.stop(); }catch(e){}
+  await stopped;
+  if(srcNode){ try{srcNode.stop();}catch(e){} }
+  stream.getTracks().forEach(tr=>tr.stop());
+  if(EXPORT.abort){ setProg(0,t("expCancel")); exBtn(false); return; }
+  const blob=new Blob(chunks,{type:rec.mimeType||mime});
+  const ext=fmt==="mp4"?"mp4":"webm";
+  const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"."+ext;
+  download(blob,name);
+  setProg(1,t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB");
+  toast(t("toastExported"));
+  exBtn(false);
+}
+
+/* one still frame, project resolution at 1080 by default */
+function exportFramePNG(){
+  const sizes=exportSizes();
+  const pick=(sizes.find(s=>s.k==="1080")||sizes[sizes.length-1]);
+  const c=document.createElement("canvas");
+  c.width=pick.w; c.height=pick.h;
+  _rawDrawFrame(c,S.time);
+  const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"-"+Math.round(S.time*100)/100+"s.png";
+  c.toBlob(b=>{ if(b) download(b,name); toast(L2("اتصدّر الإطار","Frame exported")); },"image/png");
+}
+
+function openExportModal(){
+  const sizes=exportSizes();
+  const mp4ok=mp4Supported();
+  const m=$("#modal");
+  m.classList.remove("scenewide");
+  const dur=S.proj.duration;
+  const from0=(EXR.from>0&&EXR.from<dur)?EXR.from:0;
+  const to0=(EXR.to!=null&&EXR.to<=dur)?EXR.to:dur;
+  m.innerHTML='<h3><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>'+esc(t("exportTitle"))+'</h3>'+
+   '<div class="mb">'+
+     '<div class="row"><span class="lbl">'+esc(t("fmt"))+'</span><select id="exFmt" style="flex:1">'+
+       (mp4ok?'<option value="mp4">MP4 (H.264)</option>':'')+
+       '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
+     '<div class="mini" id="exNote"></div>'+
+     '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
+       sizes.map(s=>'<option value="'+s.k+'"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
+     '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
+       '<option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></div>'+
+     '<div class="row"><span class="lbl">'+L2("النطاق","Range")+'</span>'+
+       '<span class="rng" dir="ltr">'+
+       '<input id="exFrom" type="number" min="0" max="'+dur+'" step="0.1" value="'+r2(from0)+'">'+
+       '<span class="mini">→</span>'+
+       '<input id="exTo" type="number" min="0" max="'+dur+'" step="0.1" value="'+r2(to0)+'">'+
+       '<button class="sbtn" id="exAll">'+L2("الكل","All")+'</button></span></div>'+
+     '<div class="row"><span class="lbl">'+L2("الجودة","Quality")+'</span><select id="exQ" style="flex:1">'+
+       '<option value="1.5">'+L2("عالية","High")+'</option><option value="1" selected>'+L2("عادية","Normal")+'</option>'+
+       '<option value="0.6">'+L2("خفيفة","Light")+'</option></select></div>'+
+     '<div class="row"><span class="lbl">'+esc(t("dur"))+'</span><span class="mini" id="exLen">'+r2(S.proj.duration)+L2(" ث","s")+'</span><span class="mini" id="exDur" dir="ltr">'+fmtT(0)+" → "+fmtT(S.proj.duration)+'</span></div>'+
+     '<div class="prog hide" id="exProgWrap"><i id="exProg"></i></div>'+
+     '<div class="mini hide" id="exStat"></div>'+
+   '</div>'+
+   '<div class="mf"><button class="sbtn" id="exPng">'+L2("إطار PNG","PNG frame")+'</button>'+
+   '<button class="sbtn" id="exCancel">'+esc(t("cancel"))+'</button>'+
+   '<button class="tbtn primary" id="exGo">'+esc(t("startExport"))+'</button></div>';
+  $("#modalWrap").classList.add("on");
+  const note=()=>{
+    const f=$("#exFmt").value;
+    $("#exNote").textContent = f==="gif"? t("gifNote") : f==="mp4"? t("mp4Note") : t("webmNote");
+    const gif=f==="gif";
+    $("#exResRow").style.display=gif?"none":"";
+    $("#exFpsRow").style.display=gif?"":"";
+  };
+  const syncDur=()=>{
+    const f=clamp(parseFloat($("#exFrom").value)||0,0,S.proj.duration);
+    let to=clamp(parseFloat($("#exTo").value)||0,0,S.proj.duration);
+    if(to<=f) to=Math.min(S.proj.duration,f+0.2);
+    $("#exDur").textContent=fmtT(f)+" → "+fmtT(to);
+    const len=$("#exLen"); if(len) len.textContent=r2(Math.max(0,to-f))+L2(" ث","s");
+  };
+  $("#exFmt").onchange=note; note();
+  $("#exFrom").oninput=syncDur; $("#exTo").oninput=syncDur; syncDur();
+  $("#exAll").onclick=()=>{ $("#exFrom").value=0; $("#exTo").value=r2(S.proj.duration); syncDur(); };
+  $("#exPng").onclick=()=>exportFramePNG();
+  $("#exCancel").onclick=()=>{ $("#modalWrap").classList.remove("on"); };
+  $("#exGo").onclick=()=>startExport();
+}
+
+async function startExport(){
+  const fmt=$("#exFmt").value;
+  const resK=$("#exRes").value, fps=+$("#exFps").value;
+  const size=exportSizes().find(s=>s.k===resK)||exportSizes()[1];
+  const f=clamp(parseFloat($("#exFrom").value)||0,0,S.proj.duration);
+  let to=clamp(parseFloat($("#exTo").value)||0,0,S.proj.duration);
+  if(!(to>f)) to=S.proj.duration;
+  EXR.from=f; EXR.to=to; EXR.q=+(($("#exQ")&&$("#exQ").value)||1);
+  exBtn(true);
+  $("#exCancel").textContent=t("close");
+  $("#exCancel").onclick=()=>{ EXPORT.abort=true; };
+  $("#exProgWrap").classList.remove("hide");
+  $("#exStat").classList.remove("hide");
+  $("#exStat").textContent=t("prepare");
+  const setProg=(p,txt)=>{ $("#exProg").style.width=Math.round(p*100)+"%"; if(txt) $("#exStat").textContent=txt; };
+  EXPORT={active:true,abort:false};
+  try{
+    if(fmt==="gif") await exportGIF(size,fps,setProg);
+    else await exportVideoRec2(fmt,size,fps,setProg);
+  }catch(e){
+    console.error(e);
+    setProg(0,t("expFail")+": "+(e&&e.message||e));
+    exBtn(false);
+  }
+  EXPORT.active=false;
+  EXR.from=0; EXR.to=null;
+}
+
+window.EXR=EXR;
+window.exportFramePNG=exportFramePNG;
+window.openExportModal=openExportModal;
+window.startExport=startExport;
+/* ============================ HANDOFF BUS (mogamal-handoff) ============================
+   Same-origin transfer between the site's pages through IndexedDB.
+   Every action writes one line of status. Nothing here is silent.
+   ==================================================================================== */
+const HO_DB="mogamal-handoff", HO_ST="media", HO_USED="mogamal.handoff.used.v1";
+let HO_db=null;
+let HO={realtime:false};
+
+function hoIdbOk(){ try{ return typeof indexedDB!=="undefined" && !!indexedDB; }catch(e){ return false; } }
+function hoOpen(){
+  return new Promise((res,rej)=>{
+    if(!hoIdbOk()){ rej(new Error("idb-unavailable")); return; }
+    if(HO_db) { res(HO_db); return; }
+    const r=indexedDB.open(HO_DB,1);
+    r.onupgradeneeded=()=>{
+      const db=r.result;
+      if(!db.objectStoreNames.contains(HO_ST)) db.createObjectStore(HO_ST,{keyPath:"id"});
+    };
+    r.onsuccess=()=>{ HO_db=r.result; res(HO_db); };
+    r.onerror=()=>rej(r.error||new Error("open-failed"));
+    r.onblocked=()=>rej(new Error("blocked"));
+  });
+}
+function hoNewId(){ return "h-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8); }
+function hoUsed(){ try{ const a=JSON.parse(localStorage.getItem(HO_USED)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function hoMarkUsed(id){
+  const u=hoUsed().filter(x=>x!==id);
+  u.push(id);
+  try{ localStorage.setItem(HO_USED, JSON.stringify(u.slice(-200))); }catch(e){}
+}
+function hoPut(rec){
+  return hoOpen().then(db=>new Promise((res,rej)=>{
+    const full=Object.assign({},rec,{id:hoNewId(),createdAt:Date.now()});
+    const tx=db.transaction(HO_ST,"readwrite");
+    tx.objectStore(HO_ST).put(full);
+    tx.oncomplete=()=>res(full);
+    tx.onerror=()=>rej(tx.error||new Error("put-failed"));
+  }));
+}
+function hoAll(){
+  return hoOpen().then(db=>new Promise((res,rej)=>{
+    const tx=db.transaction(HO_ST,"readonly");
+    const rq=tx.objectStore(HO_ST).getAll();
+    rq.onsuccess=()=>res(rq.result||[]);
+    rq.onerror=()=>rej(rq.error||new Error("get-failed"));
+  }));
+}
+function hoDelete(id){
+  return hoOpen().then(db=>new Promise((res,rej)=>{
+    const tx=db.transaction(HO_ST,"readwrite");
+    tx.objectStore(HO_ST).delete(id);
+    tx.oncomplete=()=>res(true);
+    tx.onerror=()=>rej(tx.error||new Error("del-failed"));
+  }));
+}
+function hoInbox(){
+  return hoAll().then(all=>{
+    const used=hoUsed();
+    return all.filter(r=>r.source!=="motion" && used.indexOf(r.id)<0)
+              .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  });
+}
+
+/* ---------------- status line ---------------- */
+function hoStatus(msg){
+  const el=$("#hoStatus");
+  if(el) el.textContent=msg;
+  if(typeof toast==="function") toast(msg);
+}
+
+/* ---------------- video clips (imported video plays on the stage) ---------------- */
+const VIDCACHE=new Map();
+function videoFor(assetId,src){
+  let v=VIDCACHE.get(assetId);
+  if(v) return v;
+  v=document.createElement("video");
+  v.src=src; v.muted=true; v.playsInline=true; v.preload="auto";
+  v.__ready=false;
+  v.addEventListener("loadeddata",()=>{ v.__ready=true; if(typeof renderStage==="function") renderStage(); });
+  v.addEventListener("seeked",()=>{ if(typeof renderStage==="function") renderStage(); });
+  VIDCACHE.set(assetId,v);
+  return v;
+}
+function drawVideoObj(ctx,o,st,time,a){
+  const v=videoFor(o.assetId,a.src);
+  if(!v.__ready){
+    ctx.save(); ctx.strokeStyle="rgba(139,92,246,.7)"; ctx.setLineDash([8,6]); ctx.lineWidth=2;
+    ctx.strokeRect(-st.w/2,-st.h/2,st.w,st.h); ctx.restore();
+    return;
+  }
+  const dur=v.duration||0;
+  let local=Math.max(0,time-o.start+(o.vOff||0));
+  if(dur) local=Math.min(local,Math.max(0,dur-0.04));
+  const live=S.playing||EXPORT.active||HO.realtime;
+  if(live){
+    if(v.paused){ try{ v.currentTime=local; v.play(); }catch(e){} }
+  }else{
+    if(!v.paused){ try{ v.pause(); }catch(e){} }
+    if(Math.abs(v.currentTime-local)>0.08){ try{ v.currentTime=local; }catch(e){} }
+  }
+  try{ ctx.drawImage(v,-st.w/2,-st.h/2,st.w,st.h); }catch(e){}
+}
+/* keep the original image/svg drawing, add the video branch */
+drawImageObj=function(ctx,o,st,time){
+  const a=ASSETS.get(o.assetId);
+  if(!a) return;
+  if(a.kind==="video"){ drawVideoObj(ctx,o,st,time==null?S.time:time,a); return; }
+  let src=a.src;
+  if(o.type==="svg" && a.svgText) src=svgURL(a.svgText,o.fill);
+  const im=imgFor(src);
+  if(!im.complete||!im.naturalWidth){
+    ctx.save(); ctx.strokeStyle="rgba(139,92,246,.7)"; ctx.setLineDash([8,6]); ctx.lineWidth=2;
+    ctx.strokeRect(-st.w/2,-st.h/2,st.w,st.h); ctx.restore();
+    return;
+  }
+  ctx.drawImage(im,-st.w/2,-st.h/2,st.w,st.h);
+};
+function hoProbeVideo(url){
+  return new Promise((res,rej)=>{
+    const v=document.createElement("video");
+    v.src=url; v.muted=true; v.preload="metadata";
+    v.onloadedmetadata=()=>res({dur:v.duration||3,w:v.videoWidth||1280,h:v.videoHeight||720});
+    v.onerror=()=>rej(new Error("video-decode-failed"));
+    setTimeout(()=>{ if(!v.videoWidth) rej(new Error("video-timeout")); },8000);
+  });
+}
+function addVideoObj(url,name,dur,vw,vh){
+  const id=uid("av");
+  ASSETS.set(id,{kind:"video",src:url});
+  videoFor(id,url);
+  const ar=(vw&&vh)?vw/vh:16/9;
+  let w=Math.round(S.proj.w*0.6), h=Math.round(w/ar);
+  if(h>S.proj.h*0.7){ h=Math.round(S.proj.h*0.7); w=Math.round(h*ar); }
+  const len=Math.max(0.4,Math.min(dur||3,S.proj.duration-(S.time||0)));
+  const o=baseObj("video",{name:(name||"فيديو").replace(/\.[a-z0-9]+$/i,"").slice(0,24),
+    assetId:id, w:w, h:h, x:S.proj.w/2, y:S.proj.h/2,
+    start:r2(S.time||0), end:r2((S.time||0)+len)});
+  return addObject(o,true);
+}
+
+/* ---------------- render the project to a blob (no download) ---------------- */
+async function hoRenderVideo(fmt,size,fps,onProg){
+  const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
+  const mime=pickMime(fmt,hasAudio);
+  if(!mime) throw new Error("no-codec");
+  const canvas=makeExportCanvas(size);
+  drawFrameTo(canvas,0);
+  const stream=canvas.captureStream(fps);
+  let srcNode=null;
+  const ctxA=actx();
+  if(ctxA.state==="suspended") await ctxA.resume();
+  if(hasAudio){
+    const a=S.proj.audio;
+    const dest=ctxA.createMediaStreamDestination();
+    srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf;
+    const g=ctxA.createGain(); g.gain.value=a.vol;
+    srcNode.connect(g); g.connect(dest);
+    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+  }
+  const bitrate=size.h>=2160?24e6:size.h>=1080?10e6:5e6;
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
+  const chunks=[];
+  rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  const stopped=new Promise(r=>rec.onstop=r);
+  rec.start(250);
+  HO.realtime=true;
+  const t0=performance.now()/1000;
+  if(hasAudio){ const a=S.proj.audio; srcNode.start(0,a.inPoint,Math.max(0.1,a.outPoint-a.inPoint)); }
+  await new Promise(resolve=>{
+    const loop=()=>{
+      if(EXPORT.abort){ resolve(); return; }
+      const el=performance.now()/1000-t0;
+      const tt=Math.min(S.proj.duration,el);
+      drawFrameTo(canvas,tt);
+      if(onProg) onProg(tt/S.proj.duration);
+      if(tt>=S.proj.duration){ resolve(); return; }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  });
+  await new Promise(r=>setTimeout(r,300));
+  try{ rec.stop(); }catch(e){}
+  await stopped;
+  HO.realtime=false;
+  if(srcNode){ try{ srcNode.stop(); }catch(e){} }
+  stream.getTracks().forEach(tr=>tr.stop());
+  return {blob:new Blob(chunks,{type:rec.mimeType||mime}), mime:rec.mimeType||mime};
+}
+function hoStillBlob(size){
+  const canvas=makeExportCanvas(size);
+  drawFrameTo(canvas,S.time||0);
+  return new Promise(res=>canvas.toBlob(b=>res(b),"image/png"));
+}
+
+/* ---------------- panel ---------------- */
+const HO_KIND={image:"صورة",audio:"صوت",video:"فيديو",project:"مشروع مونتاج"};
+const HO_SRC={image:"استوديو الصور",montage:"المونتاج",motion:"الموشن",voices:"الأصوات"};
+function hoSize(b){ if(!b) return "0"; const k=b/1024; return k<1024?Math.round(k)+" KB":(k/1024).toFixed(1)+" MB"; }
+function hoWhen(ts){ try{ const d=new Date(ts); return d.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
+function hoItemHTML(r){
+  const canOpen=r.kind==="image"||r.kind==="video"||r.kind==="audio";
+  return '<div class="hoitem" data-id="'+esc(r.id)+'">'+
+    '<div class="homid"><b>'+esc(r.name||"بدون اسم")+'</b>'+
+    '<span>'+esc(HO_KIND[r.kind]||r.kind)+' · من '+(HO_SRC[r.source]||r.source)+' · '+hoSize(r.blob&&r.blob.size)+' · '+hoWhen(r.createdAt)+'</span></div>'+
+    '<div class="hobtns">'+
+      '<button class="sbtn" data-ho="open" title="'+(canOpen?"":"يفتح في المونتاج بس")+'">'+(canOpen?"افتح":"مش هنا")+'</button>'+
+      '<button class="sbtn" data-ho="del">احذف</button>'+
+    '</div></div>';
+}
+async function hoRefresh(){
+  const box=$("#hoList"); if(!box) return;
+  if(!hoIdbOk()){
+    box.innerHTML='<div class="mini" style="color:#fb7185">المتصفح مش بيسمح بالنقل هنا · IndexedDB مش متاح</div>';
+    return;
+  }
+  box.innerHTML='<div class="mini">بندوّر على الملفات…</div>';
+  try{
+    const items=await hoInbox();
+    box.innerHTML = items.length? items.map(hoItemHTML).join("") :
+      '<div class="mini">مفيش حاجة مستنية · ابعث من صفحة تانية وارجع هنا</div>';
+    box.querySelectorAll(".hoitem").forEach(row=>{
+      const id=row.dataset.id;
+      const rec=items.find(x=>x.id===id);
+      row.querySelector('[data-ho="open"]').onclick=()=>{ if(rec) hoImport(rec); };
+      row.querySelector('[data-ho="del"]').onclick=()=>{ hoDelete(id).then(()=>{ hoStatus("اتحذف من الشبكة · "+(rec&&rec.name||"")); hoRefresh(); }).catch(e=>hoStatus("مش قادر أحذف · "+e.message)); };
+    });
+  }catch(e){
+    box.innerHTML='<div class="mini" style="color:#fb7185">'+(e.message==="idb-unavailable"?"المتصفح مش بيسمح بالنقل هنا":"مش قادر أقرا الشبكة · "+e.message)+'</div>';
+  }
+}
+async function hoImport(rec){
+  try{
+    if(rec.kind==="image"){
+      addImageObj(URL.createObjectURL(rec.blob), rec.name||"صورة");
+      hoMarkUsed(rec.id); hoStatus("اتفتحت الصورة · "+(rec.name||"")); hoRefresh();
+    }else if(rec.kind==="video"){
+      const url=URL.createObjectURL(rec.blob);
+      const meta=await hoProbeVideo(url);
+      addVideoObj(url, rec.name||"فيديو", meta.dur, meta.w, meta.h);
+      hoMarkUsed(rec.id);
+      hoStatus("اتفتح الفيديو · "+(rec.name||"")+" · "+meta.dur.toFixed(1)+"ث · من غير صوته");
+      hoRefresh();
+    }else if(rec.kind==="audio"){
+      if(typeof importAudioFile!=="function"){ hoStatus("الصوت مش مدعوم في الصفحة دي"); return; }
+      const f=new File([rec.blob], rec.name||"audio.webm", {type:rec.blob.type||"audio/webm"});
+      await importAudioFile(f);
+      hoMarkUsed(rec.id); hoStatus("اتحمّل الصوت · "+(rec.name||"")); hoRefresh();
+    }else{
+      hoStatus("ده ملف مونتاج · يتفتح في المونتاج بس");
+    }
+  }catch(e){
+    hoStatus("فشل الفتح · "+(e&&e.message||e));
+  }
+}
+async function hoSendVideo(){
+  if(!hoIdbOk()){ hoStatus("المتصفح مش بيسمح بالنقل هنا"); return; }
+  const btn=$("#hoSendVid"); if(btn) btn.disabled=true;
+  try{
+    const size=exportSizes().find(s=>s.k==="720")||exportSizes()[0];
+    hoStatus("بنسجّل الفيديو…");
+    const out=await hoRenderVideo("mp4",size,30,p=>{ const el=$("#hoStatus"); if(el) el.textContent="بنسجّل الفيديو · "+Math.round(p*100)+"%"; });
+    const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_");
+    await hoPut({kind:"video",name:name+".mp4",mime:out.mime,blob:out.blob,source:"motion",note:"720p"});
+    hoStatus("اتبعت الفيديو · "+hoSize(out.blob.size));
+  }catch(e){ hoStatus("الفيديو مابعتهوش · "+(e&&e.message||e)); }
+  if(btn) btn.disabled=false;
+}
+async function hoSendStill(){
+  if(!hoIdbOk()){ hoStatus("المتصفح مش بيسمح بالنقل هنا"); return; }
+  const btn=$("#hoSendImg"); if(btn) btn.disabled=true;
+  try{
+    const size=exportSizes().find(s=>s.k==="1080")||exportSizes()[1]||exportSizes()[0];
+    const blob=await hoStillBlob(size);
+    const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_");
+    await hoPut({kind:"image",name:name+".png",mime:"image/png",blob:blob,source:"motion",note:"still"});
+    hoStatus("اتبعثت الصورة · "+hoSize(blob.size));
+  }catch(e){ hoStatus("الصورة مابعتهاش · "+(e&&e.message||e)); }
+  if(btn) btn.disabled=false;
+}
+function openHandoff(){
+  const m=$("#modal"); if(!m) return;
+  m.classList.remove("scenewide");
+  m.innerHTML=
+    '<h3><svg class="ico" viewBox="0 0 24 24"><path d="M4 12h13"/><path d="M13 6l6 6-6 6"/><path d="M4 5v14"/></svg>النقل بين الصفحات</h3>'+
+    '<div class="mb">'+
+      '<div class="mini" id="hoStatus">جاهز · اختار ابعث أو استلم</div>'+
+      '<div class="sec-title" style="margin-top:8px">ابعث من الموشن</div>'+
+      '<div class="row" style="gap:6px;flex-wrap:wrap">'+
+        '<button class="tbtn" id="hoSendVid">ابعث الفيديو</button>'+
+        '<button class="tbtn" id="hoSendImg">ابعث صورة PNG</button>'+
+      '</div>'+
+      '<div class="mini">الفيديو بيتسجّل 720p بصوت المشروع لو موجود، وبيتخزن في شبكة الصفحات.</div>'+
+      '<div class="sec-title" style="margin-top:10px">استلام من الصفحات التانية</div>'+
+      '<div id="hoList"></div>'+
+    '</div>'+
+    '<div class="mf"><button class="sbtn" id="hoClose">إغلاق</button><button class="tbtn" id="hoReload">حدّث</button></div>';
+  $("#modalWrap").classList.add("on");
+  $("#hoClose").onclick=()=>{ $("#modalWrap").classList.remove("on"); };
+  $("#hoReload").onclick=()=>{ hoStatus("بيحدّث القائمة…"); hoRefresh(); };
+  $("#hoSendVid").onclick=hoSendVideo;
+  $("#hoSendImg").onclick=hoSendStill;
+  if(!hoIdbOk()){
+    $("#hoList").innerHTML='<div class="mini" style="color:#fb7185">المتصفح مش بيسمح بالنقل هنا · IndexedDB مش متاح</div>';
+    $("#hoStatus").textContent="المتصفح مش بيسمح بالنقل هنا";
+    return;
+  }
+  hoRefresh();
+}
+
+/* ---------------- top bar button ---------------- */
+(function(){
+  const bar=$("#topbar"); if(!bar||$("#btnHandoff")) return;
+  const b=document.createElement("button");
+  b.className="tbtn"; b.id="btnHandoff"; b.title="النقل بين الصفحات";
+  b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h13"/><path d="M13 6l6 6-6 6"/><path d="M4 5v14"/></svg><span>النقل</span>';
+  b.onclick=openHandoff;
+  const prev=$("#btnPreview");
+  if(prev) bar.insertBefore(b,prev); else bar.appendChild(b);
+})();
+
+/* test/debug surface */
+window.HO={open:openHandoff,put:hoPut,list:hoAll,inbox:hoInbox,del:hoDelete,imp:hoImport,
+  sendVideo:hoSendVideo,sendStill:hoSendStill,refresh:hoRefresh,idbOk:hoIdbOk,addVideoObj:addVideoObj,
+  used:hoUsed,markUsed:hoMarkUsed,probeVideo:hoProbeVideo,status:hoStatus,VIDCACHE:VIDCACHE};
 
 /* ============================== RENDER ALL ============================== */
 let lastInspSel=null, lastFxSel=null;
@@ -6792,7 +8179,9 @@ function wireEvents(){
 window.__motion={get S(){return S;},ASSETS,AUD,addGL3D,GL3D,objFlatCanvas,draw3dLayer,project3d,objState,ADDONS,addAddon,artSVG,buildAddonsPane,addTextObj,addShapeObj,addSvgObj,addVizObj,addImageObj,
   renderStage,renderAll,drawScene,startPreview,openExportModal,exportVideoRec,exportGIF,gifBytes,
   pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
-  evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount};
+  evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount,
+  detectBeats,beatList,beatBpm,pulseOnBeats,clearBeats,startExport,exportFramePNG,applyPath,clearPath,pathHas,pathPoints,renderTimeline,buildAudioPane,
+  get EXR(){return EXR;},get LANG(){return LANG;},get LAYOUT(){return LAYOUT;},setLayoutMode,cycleLayout,layoutNow,applyLayout};
 
 /* ============================== INIT ============================== */
 async function init(){
