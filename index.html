@@ -661,4 +661,47 @@ react-dom/cjs/react-dom.production.min.js:
    * LICENSE file in the root directory of this source tree.
    *)
 */
-</script></body></html>
+</script><script>
+(function(){
+  var W='https://misty-king-9910.gemyfelfel.workers.dev';
+  var OWNER='gemyfelfel@gmail.com';
+  function ls(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+  function put(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function b64(buf){var a=new Uint8Array(buf),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
+  function rnd(){var a=crypto.getRandomValues(new Uint8Array(16)),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s)}
+  async function derive(pw,salt,iter){var k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);var s=atob(salt),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);var bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:u,iterations:iter,hash:'SHA-256'},k,256);return b64(bits)}
+  function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+  function build(){
+    if(!ls('ais.token.v1')||ls('ais.acct.v1'))return;
+    if(document.getElementById('aist-activate'))return;
+    if(!document.body)return;
+    var box=el('div','aist-panel');box.id='aist-activate';
+    box.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:99999;max-width:420px;width:calc(100% - 32px);padding:14px 16px;border-radius:14px;background:#141a24;border:1px solid #2a3446;color:#e7eefc;font-family:inherit;direction:rtl;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+    var h=el('div',null,'حدد كلمة سر لحسابك');h.style.cssText='font-weight:700;font-size:15px;margin-bottom:4px';
+    var sub=el('div',null,OWNER);sub.style.cssText='font-size:12px;opacity:.7;margin-bottom:8px;direction:ltr;text-align:right';
+    var inp=document.createElement('input');inp.type='password';inp.placeholder='كلمة السر الجديدة (٨ حروف على الأقل)';inp.style.cssText='width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #2a3446;background:#0e131c;color:#e7eefc;font-size:14px;margin-bottom:8px';
+    var btn=el('button',null,'احفظ وادخل');btn.style.cssText='width:100%;padding:10px;border-radius:10px;border:0;background:linear-gradient(90deg,#4f7cff,#8b5cf6);color:#fff;font-size:14px;font-weight:700;cursor:pointer';
+    var msg=el('div',null,'');msg.style.cssText='font-size:12px;margin-top:8px;min-height:16px;opacity:.85';
+    btn.onclick=async function(){
+      var pw=inp.value||'';
+      if(pw.length<8){msg.textContent='كلمة السر لازم ٨ حروف على الأقل.';return}
+      btn.disabled=true;msg.textContent='بنجهّز الحساب…';
+      try{
+        var salt=rnd(),iter=210000,ver=await derive(pw,salt,iter);
+        var r=await fetch(W+'/api/account/setpass',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+ls('ais.token.v1')},body:JSON.stringify({email:OWNER,salt:salt,iter:iter,verifier:ver})});
+        var j=await r.json().catch(function(){return null});
+        if(r.ok&&j&&j.token){put('ais.acct.v1',j.token);msg.textContent='تمام، بندخلك…';location.reload();return}
+        if(r.status===409){msg.textContent='الحساب ده عليه كلمة سر بالفعل. استخدم خانة الدخول.'}
+        else if(r.status===401){msg.textContent='انتهت الجلسة. اكتب كلمة سر الموقع تاني.'}
+        else{msg.textContent='ماحصلش، جرّب تاني.'}
+      }catch(e){msg.textContent='مشكلة في الاتصال، جرّب تاني.'}
+      btn.disabled=false;
+    };
+    box.appendChild(h);box.appendChild(sub);box.appendChild(inp);box.appendChild(btn);box.appendChild(msg);
+    document.body.appendChild(box);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+  setInterval(build,1500);
+})();
+</script>
+</body></html>
