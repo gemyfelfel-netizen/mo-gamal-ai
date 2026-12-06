@@ -5599,17 +5599,37 @@ function rigBuild(){
   const info=parts.map(o=>{ const st=objState(o,t0); return {o:o, st:st, area:st.w*st.h}; })
                   .sort((a,b)=>b.area-a.area);
   const root=info[0];
-  const rc={x:root.st.x, y:root.st.y};
+  const rect=i=>({x:i.st.x, y:i.st.y, w:i.st.w, h:i.st.h});
+  const nearPt=(a,b)=>({x:clamp(b.x, a.x-a.w/2, a.x+a.w/2), y:clamp(b.y, a.y-a.h/2, a.y+a.h/2)});
+  const rdist=(a,b)=>{ const p=nearPt(a,b), q=nearPt(b,a); return Math.hypot(p.x-q.x, p.y-q.y); };
   pushHistory();
   RIG.bones=[];
+  /* the body is the root bone; every other part hangs off the nearest bigger part,
+     so a hand is parented to its arm and the head to the spine, and the whole
+     chain follows when the root turns */
   RIG.bones.push({id:root.o.id, joint:{x:root.st.x, y:root.st.y+root.st.h/2},
-                  center:{x:root.st.x,y:root.st.y}, rot0:root.st.rot||0, parent:-1, name:root.o.name});
+                  center:{x:root.st.x,y:root.st.y}, rot0:root.st.rot||0, parent:-1,
+                  name:root.o.name, kind:"body", side:0});
+  const done=[root];
+  const br=rect(root);
   info.slice(1).forEach(it=>{
-    const st=it.st;
-    const jx=clamp(rc.x, st.x-st.w/2, st.x+st.w/2);
-    const jy=clamp(rc.y, st.y-st.h/2, st.y+st.h/2);
-    RIG.bones.push({id:it.o.id, joint:{x:jx,y:jy}, center:{x:st.x,y:st.y},
-                    rot0:st.rot||0, parent:-1, name:it.o.name});
+    const st=it.st, r=rect(it);
+    let best=done[0], bestD=1e9;
+    done.forEach(d=>{ const dd=rdist(r, rect(d)); if(dd<bestD){ bestD=dd; best=d; } });
+    const pi=RIG.bones.findIndex(b=>b.id===best.o.id);
+    const joint=nearPt(r, best.st);
+    const pkind=RIG.bones[pi>=0?pi:0].kind;
+    let kind="other", side=0;
+    if(st.h < st.w*0.42) kind="shadow";
+    else if(pkind==="arm") kind="hand";
+    else if(st.y < br.y-br.h/2) kind="head";
+    else if(st.y > br.y+br.h/2) kind="leg";
+    else if(st.x < br.x-2) kind="arm";
+    else if(st.x > br.x+2) kind="arm";
+    if(kind==="arm"||kind==="leg"||kind==="hand") side = st.x<br.x?-1:1;
+    RIG.bones.push({id:it.o.id, joint:joint, center:{x:st.x,y:st.y},
+                    rot0:st.rot||0, parent:(pi>=0?pi:0), name:it.o.name, kind:kind, side:side});
+    done.push(it);
   });
   RIG.bones.forEach(b=>{
     const o=getObj(b.id);
@@ -5642,7 +5662,7 @@ function rigApply(time){
       wang=world[b.parent].ang+own;
       const rel=rotPt({x:b.joint.x-p.joint.x, y:b.joint.y-p.joint.y}, world[b.parent].ang);
       jp={x:world[b.parent].jp.x+rel.x, y:world[b.parent].jp.y+rel.y};
-    } else { wang=own; jp={x:b.joint.x, y:b.joint.y}; }
+    } else { wang=own; jp={x:b.joint.x, y:b.joint.y + (evalProp(o,"rigBob",time)||0)}; }
     const off=rotPt({x:b.center.x-b.joint.x, y:b.center.y-b.joint.y}, wang);
     const cx=jp.x+off.x, cy=jp.y+off.y;
     world[i]={ang:wang, jp:jp, c:{x:cx,y:cy}, tip:{x:cx+off.x, y:cy+off.y}};
@@ -5728,6 +5748,58 @@ function rigSolveIK(tx,ty,silent){
   return true;
 }
 
+/* ---- walk cycle ---------------------------------------------------------- */
+function rigWalk(){
+  if(!RIG.bones.length){ toast(LANG==="ar"?"اعمل ريج الأول":"Build the rig first"); return; }
+  const legs=RIG.bones.filter(b=>b.kind==="leg");
+  const arms=RIG.bones.filter(b=>b.kind==="arm");
+  if(!legs.length){ toast(LANG==="ar"?"مفيش أرجل متعرّفة في الريج ده":"No legs detected in this rig"); return; }
+  const T=clamp(parseFloat(($("#walkT")||{}).value)||1.0, 0.4, 3);
+  const A=clamp(parseFloat(($("#walkA")||{}).value)||22, 4, 60);
+  const dur=S.proj.duration;
+  pushHistory();
+  const sample=(bone,fn)=>{
+    const o=getObj(bone.id); if(!o) return;
+    const tr=kfTrack(o,"rigAng"); tr.length=0;
+    const step=T/12;
+    for(let t=0;t<=dur+0.001;t+=step){
+      tr.push({t:r2(t), v:Math.round(fn(t)*10)/10, e:"inout"});
+    }
+    if(!tr.length) tr.push({t:0,v:0,e:"inout"});
+  };
+  legs.forEach(b=>sample(b, t=> A*Math.sin(2*Math.PI*t/T + (b.side<0?0:Math.PI))));
+  arms.forEach(b=>sample(b, t=> -A*0.65*Math.sin(2*Math.PI*t/T + (b.side<0?0:Math.PI))));
+  const body=RIG.bones.find(b=>b.kind==="body");
+  if(body){
+    const ob=getObj(body.id);
+    if(ob){
+      const bob=Math.max(4, body.center.y*0.02 + 4);
+      const tr=kfTrack(ob,"rigBob"); tr.length=0;
+      const step=T/12;
+      for(let t=0;t<=dur+0.001;t+=step){
+        tr.push({t:r2(t), v:Math.round(-bob*(0.5-0.5*Math.cos(4*Math.PI*t/T))*10)/10, e:"inout"});
+      }
+      const tro=kfTrack(ob,"rigAng"); tro.length=0;
+      for(let t=0;t<=dur+0.001;t+=step){
+        tro.push({t:r2(t), v:Math.round(2.6*Math.sin(2*Math.PI*t/T)*10)/10, e:"inout"});
+      }
+    }
+  }
+  const head=RIG.bones.find(b=>b.kind==="head");
+  if(head) sample(head, t=> -1.2*Math.sin(2*Math.PI*t/T));
+  renderAll(true);
+  toast((LANG==="ar"?"اتعملت مشية · ":"Walk cycle · ")+r2(T)+(LANG==="ar"?" ث للخطوة · بتتكرر على المشروع":"s per cycle · loops across the project"));
+}
+function rigWalkClear(){
+  pushHistory();
+  RIG.bones.forEach(b=>{
+    const o=getObj(b.id); if(!o||!o.kf) return;
+    delete o.kf.rigAng; delete o.kf.rigBob;
+  });
+  renderAll(true);
+  toast(LANG==="ar"?"اتمسحت المشية":"Walk cleared");
+}
+
 /* ---- docked panel (lives in the inspector column) ---- */
 function rigDockHTML(){
   const has=RIG.bones.length>0;
@@ -5762,7 +5834,13 @@ function rigDockHTML(){
          '<span class="val rigv" dir="ltr" data-i="'+i+'">'+v+'°</span></div>';
     });
     h+='</div>';
-    h+='<div class="row" style="margin-top:8px"><button class="sbtn" id="rigClear">'+(LANG==="ar"?"امسح الريج":"Clear rig")+'</button></div>';
+    h+='<div class="sec-title" style="margin-top:8px">'+(LANG==="ar"?"المشية":"Walk")+'</div>'+
+      '<div class="row"><span class="lbl">'+(LANG==="ar"?"الخطوة":"Cycle")+'</span><input type="range" id="walkT" min="0.5" max="2" step="0.1" value="1"><span class="val" id="walkTV" dir="ltr">1.0s</span></div>'+
+      '<div class="row"><span class="lbl">'+(LANG==="ar"?"المقدار":"Swing")+'</span><input type="range" id="walkA" min="6" max="45" step="1" value="22"><span class="val" id="walkAV" dir="ltr">22°</span></div>'+
+      '<div class="row"><button class="sbtn" id="rigWalk">'+(LANG==="ar"?"اعمل مشية":"Walk cycle")+'</button>'+
+      '<button class="sbtn" id="rigWalkClr">'+(LANG==="ar"?"امسح المشية":"Clear walk")+'</button></div>'+
+      '<div class="mini">'+(LANG==="ar"?"الأرجل بتبدل والأيد بتعكس والجسم بيتنطط — كله كي فريمات ناعمة.":"Legs alternate, arms counter-swing, body bobs - all smooth keyframes.")+'</div>'+
+      '<div class="row" style="margin-top:8px"><button class="sbtn" id="rigClear">'+(LANG==="ar"?"امسح الريج":"Clear rig")+'</button></div>';
   }
   h+='</div></details>';
   return h;
@@ -5784,6 +5862,10 @@ function rigWire(box){
   const lk=$("#rigLink",box); if(lk) lk.onclick=()=>rigLink(+$("#rigA",box).value, +$("#rigB",box).value);
   const un=$("#rigUnlink",box); if(un) un.onclick=()=>rigUnlink();
   const sg=$("#rigSign",box); if(sg) sg.onclick=()=>{ RIG.ikSign=-(RIG.ikSign||1); toast(LANG==="ar"?"اتعكس اتجاه الكوع":"Elbow flipped"); };
+  const wk=$("#rigWalk",box); if(wk) wk.onclick=()=>rigWalk();
+  const wc=$("#rigWalkClr",box); if(wc) wc.onclick=()=>rigWalkClear();
+  const wt=$("#walkT",box); if(wt) wt.oninput=()=>{ const v=$("#walkTV",box); if(v) v.textContent=(+wt.value).toFixed(1)+"s"; };
+  const wa=$("#walkA",box); if(wa) wa.oninput=()=>{ const v=$("#walkAV",box); if(v) v.textContent=wa.value+"°"; };
   box.querySelectorAll(".rigsl").forEach(sl=>{
     sl.oninput=()=>{
       const i=+sl.dataset.i, bo=RIG.bones[i]; const o=getObj(bo.id); if(!o) return;
@@ -5863,6 +5945,8 @@ window.rigSolveIK=rigSolveIK;
 window.rigLink=rigLink;
 window.rigClear=rigClear;
 window.rigDockHTML=rigDockHTML;
+window.rigWalk=rigWalk;
+window.rigWalkClear=rigWalkClear;
 window.RIG=RIG;
 
 /* ============================== INSPECTOR ============================== */

@@ -1919,7 +1919,8 @@ function applyEffects(ctx, c, t, W, H){
   for(const e of fx){
     const k=clamp(e.intensity==null?0.6:e.intensity,0,1);
     if(typeof PLUGIN_FX!=='undefined' && PLUGIN_FX[e.id]){
-      try{ PLUGIN_FX[e.id].draw(ctx, {W:W, H:H, t:t, local:local, clip:c, intensity:k, project:P}); }catch(err){}
+      try{ const pf=PLUGIN_FX[e.id], pr={}; (pf.params||[]).forEach(q=>{ pr[q.id]=(e.params&&e.params[q.id]!=null)?e.params[q.id]:(q.value!=null?q.value:0); });
+      pf.draw(ctx, {W:W, H:H, t:t, local:local, clip:c, intensity:k, params:pr, project:P}); }catch(err){}
       continue;
     }
     if(e.id==='glow'){
@@ -2339,9 +2340,12 @@ function stage2Sections(c, m){
   );
   const fx=c.effects||[];
   h+=grp('المؤثرات ('+fx.length+')',
-    (fx.length? fx.map((e,i)=>'<div class="row"><label>'+esc((EFFECTS[e.id]||{label:e.id}).label)+'</label><div class="ctl">'+
+    (fx.length? fx.map((e,i)=>{ const pf=(typeof PLUGIN_FX!=='undefined'&&PLUGIN_FX[e.id])?PLUGIN_FX[e.id]:null;
+      return '<div class="row"><label>'+esc(pf?pf.name:(EFFECTS[e.id]||{label:e.id}).label)+'</label><div class="ctl">'+
         '<input type="range" data-fxk="'+i+'" value="'+(e.intensity==null?0.6:e.intensity)+'" min="0" max="1" step="0.01">'+
-        '<button class="mini" data-fxdel="'+i+'" style="padding:2px 6px">✕</button></div></div>').join('')
+        '<button class="mini" data-fxdel="'+i+'" style="padding:2px 6px">✕</button></div></div>'+
+        ((pf&&Array.isArray(pf.params))?pf.params.map(q=>{ const v=(e.params&&e.params[q.id]!=null)?e.params[q.id]:(q.value!=null?q.value:0);
+          return '<div class="row"><label style="font-size:10.5px;color:var(--muted)">'+esc(q.label||q.id)+'</label><div class="ctl"><input type="range" data-fxp="'+i+'|'+esc(q.id)+'" value="'+v+'" min="'+(q.min!=null?q.min:0)+'" max="'+(q.max!=null?q.max:100)+'" step="'+(q.step||1)+'"></div></div>'; }).join(''):''); }).join('')
       : '<div style="font-size:11px;color:var(--muted2);padding:2px 0">لا مؤثرات على هذا العنصر — أضفها من تبويب «المؤثرات»</div>'), true
   );
   const tw=c.transitionOut;
@@ -2385,6 +2389,11 @@ function bindStage2(c){
   $$('[data-fxk]').forEach(el=>{
     el.addEventListener('pointerdown',beginInspEdit);
     el.addEventListener('input',()=>{ beginInspEdit(); const i=+el.dataset.fxk; if(c.effects[i]){ c.effects[i].intensity=parseFloat(el.value); mark(); } });
+    el.addEventListener('change',endInspEdit);
+  });
+  $$('[data-fxp]').forEach(el=>{
+    el.addEventListener('pointerdown',beginInspEdit);
+    el.addEventListener('input',()=>{ beginInspEdit(); const [i,pid]=el.dataset.fxp.split('|'); const e=c.effects[+i]; if(e){ e.params=e.params||{}; e.params[pid]=parseFloat(el.value); mark(); } });
     el.addEventListener('change',endInspEdit);
   });
   $$('[data-fxdel]').forEach(b=>b.onclick=()=>{ pushHistory('حذف مؤثر'); c.effects.splice(+b.dataset.fxdel,1); renderInspector(); renderTimeline(); mark(); });
@@ -7261,6 +7270,10 @@ async function stabilizeClip(c){
 const PLUGIN_STORE='plugins';
 const PLUGIN_FX={}, PLUGIN_TR={}, PLUGIN_PANELS=[], PLUGIN_EXPORT=[];
 let PLUGINS=[];
+const PLUGIN_LS='mogamal.studio.plugins.v1';
+function pluginLSRead(){ try{ const r=JSON.parse(localStorage.getItem(PLUGIN_LS)||'[]'); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
+function pluginLSWrite(){ try{ localStorage.setItem(PLUGIN_LS, JSON.stringify(PLUGINS)); }catch(e){} }
+async function pluginSave(p){ pluginLSWrite(); try{ await idbPut(PLUGIN_STORE,p); }catch(e){} }
 function pluginAPI(meta){
   const seen=[];
   const api={
@@ -7351,7 +7364,10 @@ function pluginPresetExec(meta){
 }
 async function pluginLoadAll(){
   let all=[]; try{ all=await idbAll(PLUGIN_STORE); }catch(e){ all=[]; }
-  PLUGINS.length=0; if(Array.isArray(all)) for(const x of all) PLUGINS.push(x);
+  PLUGINS.length=0; const seenIds=new Set();
+  if(Array.isArray(all)) for(const x of all){ if(x&&x.id&&!seenIds.has(x.id)){ seenIds.add(x.id); PLUGINS.push(x); } }
+  for(const x of pluginLSRead()){ if(x&&x.id&&!seenIds.has(x.id)){ seenIds.add(x.id); PLUGINS.push(x); } }
+  pluginLSWrite();
   pluginClearAll();
   for(const p of PLUGINS){
     if(!p.enabled) continue;
@@ -7374,14 +7390,14 @@ async function pluginInstall(file){
   const r=isJSON?pluginPresetExec(meta):pluginExec(meta);
   if(!r.ok){ return {ok:false, err:r.err}; }
   PLUGINS.push(meta);
-  try{ await idbPut(PLUGIN_STORE, meta); }catch(e){}
+  await pluginSave(meta);
   pluginRefreshUI();
   return {ok:true, meta:meta};
 }
 async function pluginSetEnabled(id, on){
   const p=PLUGINS.find(x=>x.id===id); if(!p) return;
   p.enabled=!!on;
-  try{ await idbPut(PLUGIN_STORE, p); }catch(e){}
+  await pluginSave(p);
   await pluginLoadAll();
   pluginRefreshUI();
 }
@@ -7389,6 +7405,7 @@ async function pluginRemove(id){
   const i=PLUGINS.findIndex(x=>x.id===id); if(i<0) return;
   const p=PLUGINS[i];
   PLUGINS.splice(i,1);
+  pluginLSWrite();
   try{ await idbDel(PLUGIN_STORE, id); }catch(e){}
   // drop the library entries this plugin added
   if(p.types){ /* items stay in LIB only while the plugin is loaded */ }
@@ -7496,11 +7513,11 @@ function pluginDemoSource(){
     "window.STUDIO_PLUGIN = {",
     "  id: 'demo-pack', name: 'حزمة تجريبية', version: '1.0', author: 'MO GAMAL STUDIO',",
     "  register(api){",
-    "    api.addEffect({ id:'fx-pl-scan', name:'خطوط سكان', tags:'scanlines تجريبي',",
+    "    api.addEffect({ id:'fx-pl-scan', name:'خطوط سكان', tags:'scanlines تجريبي', params:[{id:'gap',label:'المسافة بين الخطوط',min:2,max:12,step:1,value:3}],",
     "      draw(ctx, env){",
     "        const k=env.intensity==null?0.6:env.intensity;",
     "        ctx.save(); ctx.globalAlpha=0.18*k; ctx.fillStyle='#000';",
-    "        for(let y=0;y<env.H;y+=3) ctx.fillRect(0,y,env.W,1);",
+    "        for(let y=0;y<env.H;y+=Math.max(2,env.params.gap||3)) ctx.fillRect(0,y,env.W,1);",
     "        ctx.globalAlpha=0.10*k; ctx.fillStyle='#38bdf8';",
     "        const off=(env.t*90)%env.H; ctx.fillRect(0,off,env.W,2);",
     "        ctx.restore();",
