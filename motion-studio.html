@@ -533,6 +533,27 @@ svg{display:block}
 .rigdock .body{padding:6px 7px 8px}
 .rigdock .ikpad{height:150px}
 .rigdock summary{cursor:pointer}
+/* plugins: windows menu + dialog */
+.wmenu{position:fixed;z-index:9999;min-width:212px;background:#161d27;border:1px solid #2b3644;border-radius:6px;box-shadow:0 12px 34px rgba(0,0,0,.55);padding:4px}
+.wmi{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:0;color:var(--txt);font:inherit;font-size:12px;text-align:start;border-radius:4px;cursor:pointer}
+.wmi:hover{background:#1f6feb;color:#fff}
+.wmi.info{color:var(--muted);font-size:11px;cursor:default}
+.wmi.info:hover{background:transparent;color:var(--muted)}
+.wmsep{height:1px;background:#2b3644;margin:4px 2px}
+#modal.wdlg{width:min(560px,94vw);max-width:min(560px,94vw);padding:0;border-radius:6px;overflow:hidden;background:#121820;border:1px solid #2b3644}
+.wtitle{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#182130;border-bottom:1px solid #2b3644;font-size:12.5px;font-weight:700}
+.wx{background:transparent;border:0;color:var(--muted);font-size:14px;cursor:pointer;padding:2px 7px;border-radius:3px}
+.wx:hover{background:#e11d48;color:#fff}
+.wbody{padding:10px 12px;overflow:auto}
+.wfoot{display:flex;justify-content:flex-end;gap:8px;padding:8px 12px;border-top:1px solid #2b3644;background:#0f151d}
+.wrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pluglist{display:flex;flex-direction:column;gap:6px;margin-top:4px;max-height:190px;overflow:auto}
+.plugrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #232d3a;border-radius:5px;background:#151c25}
+.plugmeta{flex:1;display:flex;flex-direction:column;min-width:0}
+.plugmeta b{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plugerr{display:none;margin-top:8px;padding:7px 9px;border-radius:5px;background:rgba(225,29,72,.12);border:1px solid rgba(225,29,72,.45);color:#fecdd3;font-size:11.5px;line-height:1.5}
+.plugcode{font-size:10.5px;line-height:1.55;background:#0b1017;border:1px solid #232d3a;border-radius:5px;padding:8px;overflow:auto;max-height:190px;direction:ltr;text-align:left;white-space:pre;margin:0}
+
 /* rig panel */
 .rigbones{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
 .rigrow{display:flex;align-items:center;gap:6px}
@@ -7534,6 +7555,423 @@ window.EXR=EXR;
 window.exportFramePNG=exportFramePNG;
 window.openExportModal=openExportModal;
 window.startExport=startExport;
+/* ============================== PLUGINS ==============================
+   Honest browser plugin model: a plugin is a file the user picks from their
+   device. A .js plugin is executed once, inside this page, against the small
+   documented API below; a .json file adds keyframe presets. Nothing native can
+   run in a web page, and the dialog says so plainly.
+   ==================================================================== */
+const PLUG={list:[],fx:{},presets:[],shapes:[],err:""};
+const PLUG_KEY="mogamal.plugins.v1";
+const PLUG_API_VERSION=1;
+
+function plugId(s){
+  s=String(s||"plug").toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"");
+  return s||"plug";
+}
+function plugCollector(meta){
+  const got={fx:[],presets:[],shapes:[]};
+  const api={
+    apiVersion:PLUG_API_VERSION,
+    plugin:function(def){
+      def=def||{};
+      if(def.id) got.id=def.id;
+      if(def.name) got.name=def.name;
+      if(def.version) got.version=def.version;
+      if(def.author) got.author=def.author;
+      (def.effects||[]).forEach(e=>{
+        if(!e||!e.id||typeof e.apply!=="function") throw new Error("effect needs id and apply()");
+        got.fx.push({id:plugId(meta.id+"."+e.id), name:e.name||e.id, params:e.params||[], apply:e.apply});
+      });
+      (def.presets||[]).forEach(p=>{
+        if(!p||!p.name||!p.keys) throw new Error("preset needs name and keys");
+        got.presets.push({id:plugId(meta.id+"."+(p.id||p.name)), name:p.name, keys:p.keys});
+      });
+      (def.shapes||[]).forEach(s=>{
+        if(!s||!s.svg) throw new Error("shape needs svg");
+        got.shapes.push({id:plugId(meta.id+"."+(s.id||s.name||"shape")), name:s.name||"شكل", svg:s.svg});
+      });
+    }
+  };
+  return {api:api, got:got};
+}
+
+/* install one plugin from its source text; returns {ok, error} */
+function installPluginSource(src, meta){
+  meta=meta||{};
+  const text=String(src||"").trim();
+  if(!text) return {ok:false, error:(LANG==="ar"?"الملف فاضي.":"The file is empty.")};
+  const head=text.slice(0,200).replace(/^\uFEFF/,"").trim();
+  let kind="js";
+  if(head.startsWith("{")){
+    kind="json";
+    let obj=null;
+    try{ obj=JSON.parse(text); }catch(e){ return {ok:false, error:(LANG==="ar"?"ملف JSON فيه غلط في الصيغة: ":"Invalid JSON: ")+e.message}; }
+    if(!obj||obj.type!=="mogamal-preset")
+      return {ok:false, error:(LANG==="ar"?"ملف JSON مش من نوع mogamal-preset.":"Not a mogamal-preset JSON file.")};
+    const presets=(obj.presets||[]).filter(p=>p&&p.name&&Array.isArray(p.keys)&&p.keys.length);
+    if(!presets.length) return {ok:false, error:(LANG==="ar"?"الملف مفيهوش أي برست فيه keys.":"No preset with keys in this file.")};
+    const id=plugId(meta.id||obj.id||obj.name||("json-"+Date.now()));
+    PLUG.list=PLUG.list.filter(p=>p.id!==id);
+    PLUG.list.push({id:id, name:obj.name||meta.filename||"Preset pack", version:obj.version||"1.0",
+      author:obj.author||"", kind:"json", source:text, enabled:true});
+    rebuildPluginRegistry();
+    savePlugins();
+    return {ok:true, kind:kind, count:presets.length};
+  }
+  const col=plugCollector({id:meta.id||("js-"+Date.now())});
+  try{
+    const fn=new Function("MOGAMAL","console",text);
+    fn(col.api, window.console);
+  }catch(e){
+    return {ok:false, error:(LANG==="ar"?"الملف مش بلجن صالح — الكود وقع: ":"Not a valid plugin - it threw: ")+(e&&e.message||e)};
+  }
+  const n=col.got.fx.length+col.got.presets.length+col.got.shapes.length;
+  if(!n) return {ok:false, error:(LANG==="ar"?"الملف اشتغل بس ماسجّلش حاجة. لازم ينادي MOGAMAL.plugin({...}).":"It ran but registered nothing. It must call MOGAMAL.plugin({...}).")};
+  const id=plugId(meta.id||col.got.id||meta.filename||("js-"+Date.now()));
+  PLUG.list=PLUG.list.filter(p=>p.id!==id);
+  PLUG.list.push({id:id, name:col.got.name||meta.name||meta.filename||"Plugin", version:col.got.version||meta.version||"1.0",
+    author:col.got.author||meta.author||"", kind:"js", source:text, enabled:true,
+    counts:{fx:col.got.fx.length, presets:col.got.presets.length, shapes:col.got.shapes.length}});
+  rebuildPluginRegistry();
+  savePlugins();
+  return {ok:true, kind:kind, count:n};
+}
+
+/* re-run every enabled plugin and rebuild the registries */
+function rebuildPluginRegistry(){
+  PLUG.fx={}; PLUG.presets=[]; PLUG.shapes=[];
+  PLUG.list.forEach(p=>{
+    if(!p.enabled) return;
+    if(p.kind==="json"){
+      try{
+        const obj=JSON.parse(p.source);
+        (obj.presets||[]).forEach(pr=>{
+          if(pr&&pr.name&&Array.isArray(pr.keys)) PLUG.presets.push({id:plugId(p.id+"."+pr.name), name:pr.name, keys:pr.keys, from:p.name});
+        });
+      }catch(e){}
+      return;
+    }
+    const col=plugCollector({id:p.id});
+    try{
+      const fn=new Function("MOGAMAL","console",p.source);
+      fn(col.api, window.console);
+      col.got.fx.forEach(e=>{ PLUG.fx[e.id]=e; });
+      col.got.presets.forEach(e=>{ e.from=p.name; PLUG.presets.push(e); });
+      col.got.shapes.forEach(e=>{ e.from=p.name; PLUG.shapes.push(e); });
+    }catch(e){ p.broken=(e&&e.message)||"error"; }
+  });
+  try{ buildFxPane&&buildFxPane(); }catch(e){}
+  try{ refreshPluginShapes(); }catch(e){}
+  try{ refreshPluginPresets(); }catch(e){}
+}
+
+/* ---------- storage ---------- */
+async function savePlugins(){
+  try{
+    const data=PLUG.list.map(p=>({id:p.id,name:p.name,version:p.version,author:p.author,kind:p.kind,source:p.source,enabled:p.enabled}));
+    await idbPut(PLUG_KEY, JSON.stringify(data));
+  }catch(e){}
+}
+async function loadPlugins(){
+  try{
+    const raw=await idbGet(PLUG_KEY);
+    if(!raw) return;
+    const data=JSON.parse(raw);
+    if(!Array.isArray(data)||!data.length) return;
+    PLUG.list=data;
+    rebuildPluginRegistry();
+    const n=PLUG.list.filter(p=>p.enabled).length;
+    if(n) toast((LANG==="ar"?"اتحمّل ":"Loaded ")+n+(LANG==="ar"?" بلجن":" plugins"));
+  }catch(e){}
+}
+
+/* ---------- plugin effects run inside objState ---------- */
+(function(){
+  const _os=objState;
+  objState=function(o,time){
+    const st=_os.apply(null,arguments);
+    if(o&&o.fx){
+      for(const k in o.fx){
+        if(k.slice(0,2)!=="p:") continue;
+        const def=PLUG.fx[k.slice(2)];
+        const s=o.fx[k];
+        if(!def||!s||!s.on) continue;
+        try{ def.apply(st, time, s); }catch(e){}
+      }
+    }
+    return st;
+  };
+})();
+
+/* ---------- plugin effects in the effects pane ---------- */
+(function(){
+  const _bf=buildFxPane;
+  buildFxPane=function(){
+    const r=_bf.apply(null,arguments);
+    const p=$("#paneEffects"), o=selObj();
+    if(!p||!o) return r;
+    const ids=Object.keys(PLUG.fx);
+    if(!ids.length) return r;
+    let h='<div class="sec-title" style="margin-top:10px">'+(LANG==="ar"?"مؤثرات البلجن":"Plugin effects")+'</div>';
+    ids.forEach(id=>{
+      const def=PLUG.fx[id];
+      const st=o.fx["p:"+id]||{on:false};
+      h+='<div class="grp"><div class="body" style="border:0;gap:6px">'+
+        '<div class="row"><span style="font-size:11.5px;font-weight:700;flex:1">'+esc(def.name)+'</span>'+
+        '<div class="switch '+(st.on?"on":"")+'" data-pfx="'+id+'"></div></div>';
+      if(st.on){
+        (def.params||[]).forEach(pr=>{
+          h+='<div class="row"><span class="lbl">'+esc(pr.label||pr.key)+'</span>'+
+            '<input type="range" data-pfxp="'+pr.key+'" data-pfx="'+id+'" min="'+(pr.min!==undefined?pr.min:0)+'" max="'+(pr.max!==undefined?pr.max:1)+'" step="'+(pr.step||0.01)+'" value="'+(st[pr.key]!==undefined?st[pr.key]:(pr.def!==undefined?pr.def:0))+'">'+
+            '<span class="val">'+(st[pr.key]!==undefined?r2(st[pr.key]):(pr.def!==undefined?r2(pr.def):0))+'</span></div>';
+        });
+      }
+      h+='</div></div>';
+    });
+    p.insertAdjacentHTML("beforeend",h);
+    p.querySelectorAll("[data-pfx]").forEach(el=>{
+      if(el.classList.contains("switch")){
+        el.onclick=()=>{
+          const id=el.dataset.pfx, k="p:"+id;
+          if(!o.fx[k]) o.fx[k]={on:true};
+          else o.fx[k].on=!o.fx[k].on;
+          pushHistory(); buildFxPane(); renderStage();
+        };
+      } else if(el.dataset.pfxp){
+        el.oninput=()=>{
+          const id=el.dataset.pfx, k="p:"+id;
+          if(!o.fx[k]) o.fx[k]={on:true};
+          o.fx[k][el.dataset.pfxp]=+el.value;
+          const v=el.parentElement.querySelector(".val"); if(v) v.textContent=r2(+el.value);
+          renderStage();
+        };
+        el.onchange=()=>pushHistory();
+      }
+    });
+    return r;
+  };
+})();
+
+/* ---------- plugin shapes in the add-ons pane ---------- */
+function refreshPluginShapes(){
+  const pa=$("#paneAddons");
+  if(!pa) return;
+  const old=$("#plugShapes"); if(old) old.remove();
+  if(!PLUG.shapes.length) return;
+  const box=document.createElement("div");
+  box.id="plugShapes";
+  box.innerHTML='<div class="sec-title" style="margin-top:10px">'+(LANG==="ar"?"أشكال البلجن":"Plugin shapes")+'</div>'+
+    '<div class="grid3" id="plugShapeGrid"></div>';
+  pa.appendChild(box);
+  const g=$("#plugShapeGrid",box);
+  PLUG.shapes.forEach(s=>{
+    const b=document.createElement("button");
+    b.className="card"; b.title=s.name;
+    b.innerHTML='<div style="width:100%;height:38px;display:grid;place-items:center">'+
+      s.svg.replace(/^[\s\S]*?<svg/i,'<svg').replace(/width="[^"]*"/i,'width="34"').replace(/height="[^"]*"/i,'height="34"')+'</div>'+
+      '<span>'+esc(s.name)+'</span>';
+    b.onclick=()=>{ addSvgObj(s.svg, s.name, "#22d3ee"); };
+    g.appendChild(b);
+  });
+}
+
+/* ---------- plugin presets in the templates pane ---------- */
+function refreshPluginPresets(){
+  const pt=$("#paneTemplates");
+  if(!pt) return;
+  const old=$("#plugPresets"); if(old) old.remove();
+  if(!PLUG.presets.length) return;
+  const box=document.createElement("div");
+  box.id="plugPresets";
+  box.innerHTML='<div class="sec-title" style="margin-top:10px">'+(LANG==="ar"?"برستات البلجن":"Plugin presets")+'</div><div class="grid2" id="plugPresetGrid"></div>';
+  pt.appendChild(box);
+  const g=$("#plugPresetGrid",box);
+  PLUG.presets.forEach(pr=>{
+    const b=document.createElement("button");
+    b.className="card"; b.style.padding="10px 6px";
+    b.innerHTML='<div style="width:100%;height:38px;border-radius:6px;background:linear-gradient(135deg,#8b5cf6,#22d3ee);opacity:.8"></div>'+
+      '<span>'+esc(pr.name)+'</span><span class="mini">'+esc(pr.from||"")+'</span>';
+    b.onclick=()=>applyPluginPreset(pr);
+    g.appendChild(b);
+  });
+}
+function applyPluginPreset(pr){
+  const o=selObj();
+  if(!o){ toast(LANG==="ar"?"اختار عنصر الأول":"Select an item first"); return; }
+  pushHistory();
+  (pr.keys||[]).forEach(k=>{
+    if(!k||!k.prop) return;
+    const t=r2((o.start||0)+(k.t||0));
+    const tr=kfTrack(o,k.prop);
+    const i=tr.findIndex(x=>Math.abs(x.t-t)<0.02);
+    if(i>=0){ tr[i].v=k.v; tr[i].e=k.e||"inout"; }
+    else { tr.push({t:t,v:k.v,e:k.e||"inout"}); tr.sort((a,b)=>a.t-b.t); }
+  });
+  renderAll(true);
+  toast((LANG==="ar"?"اتطبّق · ":"Applied · ")+pr.name);
+}
+
+/* ---------- top-bar Windows menu ---------- */
+function winMenuHTML(){
+  return '<div class="wmenu" id="winMenu">'+
+    '<button class="wmi" data-wcmd="props">'+
+      '<svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'+
+      '<span>'+(LANG==="ar"?"الخصائص…":"Properties…")+'</span></button>'+
+    '<div class="wmsep"></div>'+
+    '<div class="wmi info">'+(LANG==="ar"?"بلجنات مثبتة: ":"Plugins installed: ")+PLUG.list.length+'</div>'+
+  '</div>';
+}
+function openWinMenu(anchor){
+  closeWinMenu();
+  const b=anchor||$("#btnWinMenu");
+  if(!b) return;
+  const wrap=document.createElement("div");
+  wrap.innerHTML=winMenuHTML();
+  const menu=wrap.firstChild;
+  document.body.appendChild(menu);
+  const r=b.getBoundingClientRect();
+  const w=menu.offsetWidth||200, h=menu.offsetHeight||80;
+  let left=Math.min(r.left, innerWidth-w-8);
+  let top=r.bottom+6;
+  if(top+h>innerHeight-8) top=Math.max(8,r.top-h-6);
+  menu.style.left=Math.max(8,left)+"px";
+  menu.style.top=top+"px";
+  menu.querySelectorAll("[data-wcmd]").forEach(el=>{
+    el.onclick=()=>{ const c=el.dataset.wcmd; closeWinMenu(); if(c==="props") openProps(); };
+  });
+  setTimeout(()=>document.addEventListener("pointerdown",winMenuOutside,true),0);
+}
+function closeWinMenu(){
+  const m=$("#winMenu"); if(m) m.remove();
+  document.removeEventListener("pointerdown",winMenuOutside,true);
+}
+function winMenuOutside(e){
+  const m=$("#winMenu");
+  if(m&&!m.contains(e.target)) closeWinMenu();
+}
+
+/* ---------- Windows-style properties dialog ---------- */
+function openProps(){
+  const m=$("#modal");
+  m.className="wdlg";
+  m.innerHTML=
+   '<div class="wtitle"><span>'+(LANG==="ar"?"الخصائص — البلجنات":"Properties - Plugins")+'</span>'+
+     '<button class="wx" id="wClose" title="'+(LANG==="ar"?"إغلاق":"Close")+'">✕</button></div>'+
+   '<div class="wbody">'+
+     '<div class="mini">'+(LANG==="ar"
+        ?"البلجن هنا ملف بتختاره من جهازك، وبيشتغل جوه الصفحة زي أي كود تاني فيها — مش برنامج ويندوز. نزّل بس ملفات تثق فيها."
+        :"A plugin here is a file you pick from your device and it runs inside this page like any other code - it is not a Windows program. Only load files you trust.")+'</div>'+
+     '<div class="sec-title" style="margin-top:8px">'+(LANG==="ar"?"المثبت":"Installed")+'</div>'+
+     '<div class="pluglist" id="plugList"></div>'+
+     '<div class="wrow"><button class="sbtn" id="plugAdd">'+(LANG==="ar"?"أضف بلجن من الجهاز…":"Add plugin from device…")+'</button>'+
+       '<button class="sbtn" id="plugTpl">'+(LANG==="ar"?"نزّل مثال":"Download example")+'</button></div>'+
+     '<div class="plugerr" id="plugErr"></div>'+
+     '<details class="grp" style="margin-top:8px"><summary><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span>'+(LANG==="ar"?"إزاي أكتب بلجن":"How to write a plugin")+'</span></summary>'+
+       '<div class="body"><pre class="plugcode">MOGAMAL.plugin({\n  id: "my-pack",\n  name: "حزمة تجريبية",\n  version: "1.0",\n  effects: [{\n    id: "swing", name: "تمايل",\n    params: [{key:"amt", label:"المقدار", min:0, max:45, step:1, def:12}],\n    apply: function(st, time, s){ st.rot += Math.sin(time*3)*s.amt; }\n  }],\n  presets: [{ name:"نبضة", keys:[{prop:"sx",t:0,v:0.6},{prop:"sx",t:0.4,v:1.1},{prop:"sx",t:0.8,v:1}] }],\n  shapes:  [{ name:"نجمة", svg:"<svg viewBox=\\"0 0 100 100\\"><path d=\\"M50 5 61 38 96 38 68 58 79 92 50 71 21 92 32 58 4 38 39 38Z\\"/></svg>" }]\n});</pre>'+
+       '<div class="mini">'+(LANG==="ar"?"أو ملف JSON:":"Or a JSON file:")+' <code>{ "type":"mogamal-preset", "name":"…", "presets":[{"name":"…","keys":[{"prop":"sx","t":0,"v":1}]}] }</code></div>'+
+       '</div></details>'+
+   '</div>'+
+   '<div class="wfoot"><button class="sbtn" id="wOk">'+(LANG==="ar"?"موافق":"OK")+'</button></div>';
+  m.querySelector(".wbody").style.maxHeight="min(70vh,520px)";
+  $("#modalWrap").classList.add("on");
+  $("#wClose").onclick=closeProps;
+  $("#wOk").onclick=closeProps;
+  $("#plugAdd").onclick=()=>{
+    const inp=document.createElement("input");
+    inp.type="file"; inp.accept=".js,.json,text/javascript,application/json";
+    inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) addPluginFile(f); };
+    inp.click();
+  };
+  $("#plugTpl").onclick=downloadPluginTemplate;
+  paintPluginList();
+}
+function closeProps(){ $("#modalWrap").classList.remove("on"); const m=$("#modal"); if(m) m.className=""; }
+function paintPluginList(){
+  const box=$("#plugList"); if(!box) return;
+  if(!PLUG.list.length){
+    box.innerHTML='<div class="mini" style="padding:8px 2px">'+(LANG==="ar"?"مفيش بلجنات لسه.":"No plugins yet.")+'</div>';
+    return;
+  }
+  box.innerHTML=PLUG.list.map(p=>
+    '<div class="plugrow">'+
+      '<label class="plugchk"><input type="checkbox" data-pen="'+p.id+'"'+(p.enabled?" checked":"")+'></label>'+
+      '<div class="plugmeta"><b>'+esc(p.name)+'</b>'+
+        '<span class="mini">v'+esc(p.version||"1.0")+(p.author?" · "+esc(p.author):"")+' · '+(p.kind==="json"?(LANG==="ar"?"برستات":"presets"):(LANG==="ar"?"كود":"code"))+
+        (p.counts?(" · "+p.counts.fx+" fx · "+p.counts.presets+" preset · "+p.counts.shapes+" shape"):"")+'</span></div>'+
+      '<button class="sbtn warn" data-pdel="'+p.id+'">'+(LANG==="ar"?"إزالة":"Remove")+'</button>'+
+    '</div>').join("");
+  box.querySelectorAll("[data-pen]").forEach(cb=>{
+    cb.onchange=()=>{
+      const p=PLUG.list.find(x=>x.id===cb.dataset.pen); if(!p) return;
+      p.enabled=cb.checked;
+      rebuildPluginRegistry(); savePlugins();
+      toast(p.enabled?(LANG==="ar"?"اتفعّل":"Enabled"):(LANG==="ar"?"اتوقف":"Disabled"));
+    };
+  });
+  box.querySelectorAll("[data-pdel]").forEach(b=>{
+    b.onclick=()=>{
+      PLUG.list=PLUG.list.filter(x=>x.id!==b.dataset.pdel);
+      rebuildPluginRegistry(); savePlugins(); paintPluginList();
+      toast(LANG==="ar"?"اتشال البلجن":"Plugin removed");
+    };
+  });
+}
+function plugErr(msg){
+  const e=$("#plugErr"); if(!e) return;
+  e.textContent=msg||"";
+  e.style.display=msg?"block":"none";
+}
+async function addPluginFile(file){
+  plugErr("");
+  try{
+    const text=await file.text();
+    const res=installPluginSource(text,{filename:file.name.replace(/\.(js|json)$/i,"")});
+    if(!res.ok){ plugErr(res.error); return; }
+    paintPluginList();
+    toast((LANG==="ar"?"اتضاف: ":"Added: ")+file.name);
+  }catch(e){
+    plugErr((LANG==="ar"?"مش قادر أقرا الملف: ":"Could not read the file: ")+(e&&e.message||e));
+  }
+}
+function downloadPluginTemplate(){
+  const src='/* MO GAMAL Motion Studio - example plugin\n   Save this file and load it from الخصائص → أضف بلجن من الجهاز.\n   A plugin runs inside the page, so only load files you trust. */\n'+
+'// For a quick test, edit the "تمايل" effect amount in the effects pane after loading.\n'+
+'MOGAMAL.plugin({\n  id: "example-pack",\n  name: "حزمة مثال",\n  version: "1.0",\n  author: "MO GAMAL",\n  effects: [{\n    id: "swing",\n    name: "تمايل",\n    params: [{key:"amt", label:"المقدار", min:0, max:45, step:1, def:12},\n             {key:"speed", label:"السرعة", min:0.2, max:6, step:0.1, def:3}],\n    apply: function(st, time, s){\n      var a=(s.amt===undefined?12:s.amt), sp=(s.speed===undefined?3:s.speed);\n      st.rot += Math.sin(time*sp)*a;\n    }\n  }],\n  presets: [{\n    name: "نبضة سريعة",\n    keys: [{prop:"sx",t:0,v:0.6,e:"back"},{prop:"sx",t:0.35,v:1.12,e:"out"},{prop:"sx",t:0.7,v:1,e:"inout"},\n           {prop:"sy",t:0,v:0.6,e:"back"},{prop:"sy",t:0.35,v:1.12,e:"out"},{prop:"sy",t:0.7,v:1,e:"inout"}]\n  }],\n  shapes: [{\n    name: "نجمة",\n    svg: \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 5 61 38 96 38 68 58 79 92 50 71 21 92 32 58 4 38 39 38Z" fill="#22d3ee"/></svg>\'\n  }]\n});\n';
+  download(new Blob([src],{type:"text/javascript"}),"mogamal-plugin-example.js");
+  toast(LANG==="ar"?"نزّل الملف · عدّله وارجع حمّله":"Example downloaded - edit it and load it back");
+}
+
+/* ---------- top-bar entry ---------- */
+(function(){
+  const tb=$("#topbar"); if(!tb||$("#btnWinMenu")) return;
+  const b=document.createElement("button");
+  b.className="tbtn ghost"; b.id="btnWinMenu";
+  b.style.cssText="padding:0 10px;font-weight:700";
+  b.textContent=LANG==="ar"?"ويندوز":"Windows";
+  b.title=LANG==="ar"?"قائمة ويندوز":"Windows menu";
+  b.onclick=e=>{ e.stopPropagation(); const m=$("#winMenu"); if(m){ closeWinMenu(); } else { openWinMenu(b); } };
+  const anchor=$("#btnNew")||tb.lastElementChild;
+  anchor.parentNode.insertBefore(b, anchor);
+})();
+
+/* boot: restore installed plugins after the studio is ready */
+(function(){
+  let tries=0;
+  const t=setInterval(()=>{
+    tries++;
+    if((typeof S!=="undefined"&&S&&S.proj)||tries>80){ clearInterval(t); loadPlugins(); }
+  },150);
+})();
+
+window.PLUG=PLUG;
+window.installPluginSource=installPluginSource;
+window.openProps=openProps;
+window.openWinMenu=openWinMenu;
+window.closeWinMenu=closeWinMenu;
+window.savePlugins=savePlugins;
+window.loadPlugins=loadPlugins;
+window.rebuildPluginRegistry=rebuildPluginRegistry;
 /* ============================ HANDOFF BUS (mogamal-handoff) ============================
    Same-origin transfer between the site's pages through IndexedDB.
    Every action writes one line of status. Nothing here is silent.
