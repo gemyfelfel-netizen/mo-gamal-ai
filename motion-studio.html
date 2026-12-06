@@ -3773,6 +3773,172 @@ ART7.forEach(a=>{
   if(p) p.dataset.built="";
   if(typeof buildAddonsPane==="function") buildAddonsPane();
 })();
+/* ===================== إضافات : FLAT VECTOR SET 8 ===================== */
+const ART8=[
+
+ {id:"student",ar:"طالب",en:"Student",cat:"people",an:"rise",parts:[
+   shadowPart(44),
+   {n:"الرجلين",en:"Legs",c:"slateD",b:[40,64,20,26],s:[["r",40,64,8,26,3],["r",52,64,8,26,3]]},
+   {n:"القميص",en:"Shirt",c:"blue",b:[32,36,36,30],s:[["p","M50 34 c11 0 18 5 18 5 v27 h-36 v-27 c0 0 7 -5 18 -5 z"]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[40,16,20,22],s:[["c",50,27,10]]},
+   {n:"الشعر",en:"Hair",c:"slateD",b:[38,13,24,12],s:[["p","M50 13 c8 0 12 5 12 10 c-4 -4 -7 -5 -12 -5 c-5 0 -8 1 -12 5 c0 -5 4 -10 12 -10 z"]]},
+   {n:"الكتاب",en:"Book",c:"yellow",b:[58,52,26,14],s:[["r",58,52,26,14,3]]},
+   {n:"كف",en:"Hand",c:"cream",b:[20,58,14,14],s:[["c",26,64,4.5]]}]},
+
+ {id:"chef",ar:"شيف",en:"Chef",cat:"people",an:"rise",parts:[
+   shadowPart(44),
+   {n:"الرجلين",en:"Legs",c:"slateD",b:[40,64,20,26],s:[["r",40,64,8,26,3],["r",52,64,8,26,3]]},
+   {n:"البالطو",en:"Coat",c:"blueL",b:[32,38,36,28],s:[["p","M50 36 c11 0 18 5 18 5 v25 h-36 v-25 c0 0 7 -5 18 -5 z"]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[41,22,18,18],s:[["c",50,31,9]]},
+   {n:"الطاقية",en:"Hat",c:"cream",b:[34,10,32,16],s:[["p","M38 26 v-6 c0 -6 4 -10 12 -10 c8 0 12 4 12 10 v6 z"]]},
+   {n:"شريط الطاقية",en:"Hat band",c:"pink",b:[36,20,28,6],s:[["r",36,20,28,6,3]]},
+   {n:"المريلة",en:"Apron",c:"pink",b:[42,46,16,18],s:[["r",42,46,16,18,3]]},
+   {n:"كف يمين",en:"Hand",c:"cream",b:[22,62,14,14],s:[["c",28,68,4.5]]},
+   {n:"كف شمال",en:"Hand",c:"cream",b:[64,62,14,14],s:[["c",71,68,4.5]]}]},
+
+ {id:"grandpa",ar:"جد",en:"Grandfather",cat:"people",an:"rise",parts:[
+   shadowPart(46),
+   {n:"الرجلين",en:"Legs",c:"slateD",b:[40,66,20,24],s:[["r",40,66,8,24,3],["r",52,66,8,24,3]]},
+   {n:"الجسم",en:"Body",c:"slate",b:[32,38,36,32],s:[["p","M50 36 c11 0 18 5 18 5 v29 h-36 v-29 c0 0 7 -5 18 -5 z"]]},
+   {n:"الرأس",en:"Head",c:"cream",b:[41,18,18,20],s:[["c",50,28,9]]},
+   {n:"اللحية",en:"Beard",c:"white",b:[42,28,16,14],s:[["p","M42 30 h16 v6 c0 4 -4 6 -8 6 c-4 0 -8 -2 -8 -6 z"]]},
+   {n:"العصاية",en:"Cane",c:"gold",b:[68,44,10,46],s:[["r",70,44,5,46,2.5],["p","M70 44 a5 5 0 0 1 8 -4 l-2 4 z"]]},
+   {n:"كف",en:"Hand",c:"cream",b:[22,60,14,14],s:[["c",28,66,4.5]]}]},
+
+ {id:"bridge",ar:"كوبري",en:"Bridge",cat:"places",an:"pop",parts:[
+   shadowPart(88),
+   {n:"الطريق",en:"Deck",c:"slate",b:[6,52,88,12],s:[["r",6,52,88,10,3]]},
+   {n:"العمود ١",en:"Pier",c:"slateD",b:[24,62,10,26],s:[["r",24,62,10,26,2]]},
+   {n:"العمود ٢",en:"Pier",c:"slateD",b:[66,62,10,26],s:[["r",66,62,10,26,2]]},
+   {n:"الكابل ١",en:"Cable",c:"yellow",b:[14,30,60,24],s:[["p","M14 52 c14 -22 44 -22 58 0 l-6 2 c-12 -18 -34 -18 -46 0 z"]]},
+   {n:"البرج",en:"Tower",c:"cream",b:[44,24,12,30],s:[["r",44,26,12,28,2]]},
+   {n:"المياه",en:"Water",c:"blueL",b:[6,86,88,10],s:[["r",6,88,88,8,3]]}]},
+
+ {id:"stadium",ar:"استاد",en:"Stadium",cat:"places",an:"pop",parts:[
+   shadowPart(88),
+   {n:"المدرج",en:"Stand",c:"cream",b:[6,36,88,44],s:[["p","M6 80 c0 -26 18 -44 44 -44 c26 0 44 18 44 44 z"]]},
+   {n:"الملعب",en:"Field",c:"green",b:[20,56,60,24],s:[["e",50,68,28,12]]},
+   {n:"الخط",en:"Line",c:"white",b:[44,58,12,20],s:[["r",48,60,4,16,1]]},
+   {n:"عمود ١",en:"Post",c:"slateD",b:[15,26,5,28],s:[["r",15,26,5,28,2]]},
+   {n:"الكشاف ١",en:"Floodlight",c:"yellow",b:[10,14,20,14],s:[["r",12,16,16,10,3]]},
+   {n:"عمود ٢",en:"Post",c:"slateD",b:[80,26,5,28],s:[["r",80,26,5,28,2]]},
+   {n:"الكشاف ٢",en:"Floodlight",c:"yellow",b:[70,14,20,14],s:[["r",72,16,16,10,3]]}]},
+
+ {id:"petrol",ar:"بنزينة",en:"Petrol station",cat:"places",an:"pop",parts:[
+   shadowPart(80),
+   {n:"المظلة",en:"Canopy",c:"yellow",b:[10,24,80,16],s:[["r",10,26,80,12,4]]},
+   {n:"العمود",en:"Pillar",c:"cream",b:[22,40,10,44],s:[["r",22,40,10,44,3]]},
+   {n:"الماكينة",en:"Pump",c:"slate",b:[52,48,22,36],s:[["r",52,48,22,36,4]]},
+   {n:"الشاشة",en:"Screen",c:"blueL",b:[56,54,14,12],s:[["r",56,54,14,12,2]]},
+   {n:"الخرطوم",en:"Hose",c:"slateD",b:[72,58,12,20],s:[["p","M76 58 c8 2 8 12 2 18 l-4 -3 c5 -5 5 -11 -1 -12 z"]]}]},
+
+ {id:"money",ar:"فلوس",en:"Money",cat:"things",an:"pop",parts:[
+   shadowPart(58),
+   {n:"الورقة",en:"Note",c:"green",b:[14,34,72,36],s:[["r",14,34,72,36,5]]},
+   {n:"الإطار",en:"Frame",c:"cream",b:[20,40,60,24],s:[["r",20,40,60,24,3]]},
+   {n:"الدائرة",en:"Circle",c:"green",b:[40,44,20,16],s:[["e",50,52,10,8]]},
+   {n:"الخط",en:"Line",c:"cream",b:[46,48,8,10],s:[["r",48,48,4,8,2]]}]},
+
+ {id:"calendar",ar:"تقويم",en:"Calendar",cat:"things",an:"pop",parts:[
+   shadowPart(58),
+   {n:"الجسم",en:"Body",c:"cream",b:[16,26,68,58],s:[["r",16,26,68,58,5]]},
+   {n:"الرأس",en:"Header",c:"pink",b:[16,26,68,16],s:[["r",16,26,68,16,5]]},
+   {n:"الحلقة ١",en:"Ring",c:"slate",b:[30,18,8,14],s:[["r",30,18,6,14,3]]},
+   {n:"الحلقة ٢",en:"Ring",c:"slate",b:[62,18,8,14],s:[["r",62,18,6,14,3]]},
+   {n:"الأيام",en:"Days",c:"slateL",b:[26,50,48,26],s:[["r",26,50,8,6,2],["r",40,50,8,6,2],["r",54,50,8,6,2],["r",68,50,8,6,2],["r",26,62,8,6,2],["r",40,62,8,6,2],["r",54,62,8,6,2],["r",68,62,8,6,2]]},
+   {n:"اليوم",en:"Today",c:"yellow",b:[40,50,8,6],s:[["r",40,50,8,6,2]]}]},
+
+ {id:"email",ar:"إيميل",en:"Email",cat:"things",an:"pop",parts:[
+   shadowPart(58),
+   {n:"المظروف",en:"Envelope",c:"blueL",b:[12,32,76,44],s:[["r",12,32,76,44,5]]},
+   {n:"الطية",en:"Flap",c:"cream",b:[16,34,68,34],s:[["p","M14 34 l36 26 l36 -26 l2 5 l-38 28 l-38 -28 z"]]},
+   {n:"الخط",en:"Line",c:"blue",b:[20,64,40,4],s:[["r",20,66,32,4,2]]}]},
+
+ {id:"wifi",ar:"واي فاي",en:"Wi-Fi",cat:"things",an:"pop",parts:[
+   shadowPart(46),
+   {n:"الموجة ١",en:"Arc",c:"blueL",b:[10,18,80,40],s:[["p","M10 40 c22 -22 58 -22 80 0 l-9 9 c-17 -17 -45 -17 -62 0 z"]]},
+   {n:"الموجة ٢",en:"Arc",c:"blueL",b:[24,34,52,28],s:[["p","M24 50 c14 -14 38 -14 52 0 l-9 9 c-9 -9 -25 -9 -34 0 z"]]},
+   {n:"النقطة",en:"Dot",c:"yellow",b:[40,58,20,20],s:[["c",50,68,9]]}]}
+];
+
+ART8.forEach(a=>{
+  const i=ADDONS.findIndex(x=>x.id===a.id);
+  if(i>=0) ADDONS[i]=a; else ADDONS.push(a);
+});
+
+(function(){
+  const p=$("#paneAddons");
+  if(p) p.dataset.built="";
+  if(typeof buildAddonsPane==="function") buildAddonsPane();
+})();
+/* ===================== إضافات : FLAT VECTOR SET 9 (more nature) ===================== */
+const ART9=[
+
+ {id:"rain",ar:"مطر",en:"Rain",cat:"nature",an:"none",parts:[
+   shadowPart(58),
+   {n:"السحابة",en:"Cloud",c:"slate",b:[16,14,68,26],s:[["c",32,30,12],["c",50,24,15],["c",66,30,12],["r",26,28,44,12,6]]},
+   {n:"قطرة ١",en:"Drop",c:"blueL",b:[24,44,8,16],s:[["p","M28 44 l4 10 l-8 0 z"]]},
+   {n:"قطرة ٢",en:"Drop",c:"blueL",b:[40,52,8,16],s:[["p","M44 52 l4 10 l-8 0 z"]]},
+   {n:"قطرة ٣",en:"Drop",c:"blueL",b:[56,44,8,16],s:[["p","M60 44 l4 10 l-8 0 z"]]},
+   {n:"قطرة ٤",en:"Drop",c:"blueL",b:[70,52,8,16],s:[["p","M74 52 l4 10 l-8 0 z"]]}]},
+
+ {id:"snow",ar:"تلج",en:"Snow",cat:"nature",an:"sway",parts:[
+   shadowPart(54),
+   {n:"الندفة",en:"Flake",c:"blueL",b:[24,24,52,52],s:[["r",48,24,4,52,2],["r",24,48,52,4,2],["p","M32 32 l6 -2 l30 36 l-6 2 z"],["p","M68 32 l-6 -2 l-30 36 l6 2 z"]]},
+   {n:"المركز",en:"Centre",c:"cream",b:[42,42,16,16],s:[["c",50,50,8]]}]},
+
+ {id:"fire",ar:"نار",en:"Fire",cat:"nature",an:"pulse",parts:[
+   shadowPart(40),
+   {n:"اللهب",en:"Flame",c:"pink",b:[26,20,48,60],s:[["p","M50 20 c10 14 24 22 24 38 c0 12 -10 22 -24 22 c-14 0 -24 -10 -24 -22 c0 -16 14 -24 24 -38 z"]]},
+   {n:"اللهب الداخلي",en:"Inner",c:"yellow",b:[36,40,28,36],s:[["p","M50 40 c6 8 14 14 14 24 c0 7 -6 12 -14 12 c-8 0 -14 -5 -14 -12 c0 -10 8 -16 14 -24 z"]]}]},
+
+ {id:"flower",ar:"وردة",en:"Flower",cat:"nature",an:"pop",parts:[
+   shadowPart(34),
+   {n:"الساق",en:"Stem",c:"green",b:[46,54,8,32],s:[["r",47,54,6,32,3]]},
+   {n:"الورقة",en:"Leaf",c:"green",b:[52,64,20,14],s:[["p","M54 66 c8 -6 14 -2 16 6 c-8 4 -14 0 -16 -6 z"]]},
+   {n:"البتلة ١",en:"Petal",c:"pink",b:[38,20,24,24],s:[["c",50,32,12]]},
+   {n:"البتلة ٢",en:"Petal",c:"pink",b:[28,32,22,22],s:[["c",39,43,11]]},
+   {n:"البتلة ٣",en:"Petal",c:"pink",b:[50,32,22,22],s:[["c",61,43,11]]},
+   {n:"القلب",en:"Centre",c:"yellow",b:[43,37,14,14],s:[["c",50,44,7]]}]},
+
+ {id:"cactus",ar:"صبار",en:"Cactus",cat:"nature",an:"pop",parts:[
+   shadowPart(40),
+   {n:"الجسم",en:"Body",c:"green",b:[40,24,20,60],s:[["r",40,24,20,60,10]]},
+   {n:"ذراع يمين",en:"Arm",c:"green",b:[60,42,16,10],s:[["r",60,42,16,9,4.5],["r",68,30,9,16,4.5]]},
+   {n:"ذراع شمال",en:"Arm",c:"green",b:[24,50,16,10],s:[["r",24,50,16,9,4.5],["r",24,40,9,14,4.5]]},
+   {n:"شوك",en:"Spines",c:"cream",b:[44,34,12,40],s:[["r",48,34,2,40,1]]},
+   {n:"زهرة",en:"Bloom",c:"pink",b:[44,16,12,12],s:[["c",50,21,6]]}]},
+
+ {id:"mountain",ar:"جبل",en:"Mountain",cat:"nature",an:"rise",parts:[
+   shadowPart(84),
+   {n:"الجبل الخلفي",en:"Back peak",c:"slate",b:[40,26,56,60],s:[["p","M40 86 l28 -60 l28 60 z"]]},
+   {n:"الجبل الأمامي",en:"Front peak",c:"blueD",b:[4,38,60,48],s:[["p","M4 86 l30 -48 l30 48 z"]]},
+   {n:"الثلج",en:"Snow cap",c:"cream",b:[18,38,34,16],s:[["p","M34 38 l8 12 l-6 0 l-2 -4 l-4 6 l-4 -6 l-2 4 l-6 0 z"]]}]},
+
+ {id:"rainbow",ar:"قوس قزح",en:"Rainbow",cat:"nature",an:"rise",parts:[
+   shadowPart(76),
+   {n:"القوس الأحمر",en:"Red arc",c:"pink",b:[10,22,80,46],s:[["p","M10 68 a40 40 0 0 1 80 0 h-10 a30 30 0 0 0 -60 0 z"]]},
+   {n:"القوس الأصفر",en:"Yellow arc",c:"yellow",b:[20,32,60,36],s:[["p","M20 68 a30 30 0 0 1 60 0 h-10 a20 20 0 0 0 -40 0 z"]]},
+   {n:"القوس الأزرق",en:"Blue arc",c:"blueL",b:[30,42,40,26],s:[["p","M30 68 a20 20 0 0 1 40 0 h-10 a10 10 0 0 0 -20 0 z"]]}]},
+
+ {id:"grass",ar:"عشب",en:"Grass",cat:"nature",an:"sway",parts:[
+   shadowPart(56),
+   {n:"الأرض",en:"Ground",c:"green",b:[10,74,80,12],s:[["r",10,74,80,12,6]]},
+   {n:"نبتة ١",en:"Blade",c:"green",b:[20,44,10,32],s:[["p","M24 76 c-4 -14 0 -24 4 -32 c4 10 4 20 0 32 z"]]},
+   {n:"نبتة ٢",en:"Blade",c:"green",b:[40,32,12,44],s:[["p","M46 76 c-6 -18 0 -34 4 -44 c6 14 6 30 0 44 z"]]},
+   {n:"نبتة ٣",en:"Blade",c:"green",b:[62,48,10,28],s:[["p","M66 76 c-4 -12 0 -22 4 -28 c4 8 4 18 0 28 z"]]}]}
+];
+
+ART9.forEach(a=>{
+  const i=ADDONS.findIndex(x=>x.id===a.id);
+  if(i>=0) ADDONS[i]=a; else ADDONS.push(a);
+});
+
+(function(){
+  const p=$("#paneAddons");
+  if(p) p.dataset.built="";
+  if(typeof buildAddonsPane==="function") buildAddonsPane();
+})();
 
 /* ===================== WORKSPACES + DRAW STUDIO ===================== */
 Object.assign(STR.ar,{
