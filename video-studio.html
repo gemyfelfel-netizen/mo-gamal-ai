@@ -88,7 +88,7 @@ select{cursor:pointer;appearance:none;padding-inline-end:22px;
 #saveState.err .dot{background:var(--bad)}
 
 /* ---- Main row ---- */
-#main{flex:1 1 auto;display:flex;min-height:0;min-width:0}
+#main{flex:1 1 auto;display:flex;flex-direction:row-reverse;min-height:0;min-width:0}  /* RTL: library on the left, properties on the right (CapCut order) */
 .vsplit{flex:0 0 5px;cursor:col-resize;background:var(--line);position:relative}
 .vsplit:hover,.vsplit.drag{background:var(--sky-dim)}
 .vsplit::after{content:"";position:absolute;inset:0 -3px}
@@ -373,6 +373,10 @@ kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;background:
     <div class="spacer"></div>
     <div id="saveState"><span class="dot"></span><span id="saveText">جاهز</span></div>
     <div class="topsep"></div>
+    <button class="tbtn" id="btnLibrary" title="المكتبة — انتقالات ومؤثرات وأصوات وأيقونات">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="15" width="7" height="7" rx="1"/><rect x="14" y="15" width="7" height="7" rx="1"/></svg>
+      المكتبة
+    </button>
     <button class="tbtn" id="btnHandoff" title="النقل بين الاستوديوهات — ابعث واستلم">
       <svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/></svg>
       النقل
@@ -2034,6 +2038,7 @@ function drawClipContent(ctx, c, t, W, H){
   const tf0=c.transform||{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false};
   const local=t-c.start;
   const tf = hasKeyframes(c) ? clipTransformAt(c, local) : tf0;
+  if(c.kind==='icon'){ if(typeof drawLibIcon==='function') drawLibIcon(ctx, c, t, W, H); return; }
   if(c.kind==='text' || (!m && c.text)){ drawTextClip(ctx, c, t, W, H); return; }
   if(!m) return;
   const el=pool.get(c.id); if(!el) return;
@@ -2439,6 +2444,9 @@ function applyTransitionToSelected(type){
 }
 function renderLibAlt(tab){
   const host=$('#libAlt'); if(!host) return;
+  if(tab==='effects'||tab==='transitions'||tab==='stickers'||tab==='audio'){
+    if(typeof renderLibPanel==='function'){ renderLibPanel(host, tab==='stickers'?'icons':(tab==='audio'?'sfx':tab)); return; }
+  }
   const c=selectedClip();
   if(tab==='caps'){
     host.innerHTML=capPanelHTML();
@@ -4472,6 +4480,395 @@ function razorCut(){
   toast('تم القص عند '+fmtTC(t));
 }
 
+/* =======================================================================
+   MO GAMAL LIBRARY — one registry, one panel, grows by one object at a time
+   -----------------------------------------------------------------------
+   TO ADD AN ITEM: append one object to LIB below. That is the whole step.
+     {id:'uniq', cat:'transitions'|'effects'|'sfx'|'icons', name:'الاسم',
+      tags:'كلمات للبحث', type:'...' (for transitions/effects/icons/sfx recipe)}
+   Then run: node tools/none — nothing else. The panel picks it up, the search
+   indexes it, the count updates, and the JSON export carries it to the motion
+   studio. No other file changes.
+   ======================================================================= */
+const LIB_VERSION=1;
+const LIB_CATS=[
+  {id:'transitions', label:'الانتقالات'},
+  {id:'effects',     label:'المؤثرات البصرية'},
+  {id:'sfx',         label:'المؤثرات الصوتية'},
+  {id:'icons',       label:'أيقونات متحركة'}
+];
+const LIB=[
+  /* ---- transitions (mapped to the renderer's transition types) ---- */
+  {id:'tr-fade',     cat:'transitions', name:'تلاشي',            tags:'fade تلاشي ناعم', type:'fade', dur:0.6},
+  {id:'tr-dissolve', cat:'transitions', name:'دوبان',            tags:'dissolve blur دوبان', type:'dissolve', dur:0.7},
+  {id:'tr-zoomIn',   cat:'transitions', name:'زوم للداخل',       tags:'zoom in زوم', type:'zoomIn', dur:0.7},
+  {id:'tr-zoomOut',  cat:'transitions', name:'زوم للخارج',       tags:'zoom out زوم', type:'zoomOut', dur:0.7},
+  {id:'tr-slideL',   cat:'transitions', name:'سحب لليسار',       tags:'slide left سحب', type:'slideLeft', dur:0.5},
+  {id:'tr-slideR',   cat:'transitions', name:'سحب لليمين',       tags:'slide right سحب', type:'slideRight', dur:0.5},
+  {id:'tr-wipe',     cat:'transitions', name:'مسح',              tags:'wipe مسح', type:'wipe', dur:0.5},
+  {id:'tr-blur',     cat:'transitions', name:'ضبابية',           tags:'blur ضبابية', type:'blur', dur:0.8},
+  {id:'tr-flash',    cat:'transitions', name:'وميض',             tags:'flash وميض', type:'flash', dur:0.35},
+  {id:'tr-spin',     cat:'transitions', name:'دوران',            tags:'spin rotate دوران', type:'spin', dur:0.7},
+  {id:'tr-glitch',   cat:'transitions', name:'خلل رقمي',         tags:'glitch خلل', type:'glitch', dur:0.6},
+
+  /* ---- visual effects ---- */
+  {id:'fx-glow',     cat:'effects', name:'توهج',        tags:'glow توهج', type:'glow'},
+  {id:'fx-vhs',      cat:'effects', name:'VHS',         tags:'vhs قديم تلفزيون', type:'vhs'},
+  {id:'fx-glitch',   cat:'effects', name:'خلل رقمي',    tags:'glitch خلل', type:'glitch'},
+  {id:'fx-grain',    cat:'effects', name:'حبيبات',      tags:'grain فيلم حبيبات', type:'grain'},
+  {id:'fx-lightleak',cat:'effects', name:'تسريب ضوء',   tags:'light leak ضوء', type:'lightleak'},
+  {id:'fx-flash',    cat:'effects', name:'وميض',        tags:'flash وميض', type:'flash'},
+  {id:'fx-shake',    cat:'effects', name:'اهتزاز',      tags:'shake اهتزاز', type:'shake'},
+  {id:'fx-rgbsplit', cat:'effects', name:'انفصال RGB',  tags:'rgb split انفصال', type:'rgbsplit'},
+  {id:'fx-vignette', cat:'effects', name:'تظليل',       tags:'vignette تظليل', type:'vignette'},
+  {id:'fx-noise',    cat:'effects', name:'تشويش',       tags:'noise تشويش', type:'noise'},
+
+  /* ---- sound effects (generated in the browser, no external files) ---- */
+  {id:'sfx-whoosh',  cat:'sfx', name:'ووش انتقال',   tags:'whoosh swoosh انتقال', type:'whoosh', dur:0.6},
+  {id:'sfx-pop',     cat:'sfx', name:'بوب',          tags:'pop بوب نقر', type:'pop', dur:0.3},
+  {id:'sfx-click',   cat:'sfx', name:'كليك',         tags:'click كليك نقر', type:'click', dur:0.15},
+  {id:'sfx-riser',   cat:'sfx', name:'رايزر',        tags:'riser تصعيد', type:'riser', dur:1.4},
+  {id:'sfx-ding',    cat:'sfx', name:'دينج',         tags:'ding جرس اشعار', type:'ding', dur:0.9},
+  {id:'sfx-shutter', cat:'sfx', name:'صوت كاميرا',   tags:'shutter camera كاميرا', type:'shutter', dur:0.25},
+  {id:'sfx-swoosh2', cat:'sfx', name:'سحب سريع',     tags:'swish سحب', type:'swish', dur:0.4},
+  {id:'sfx-bass',    cat:'sfx', name:'ضربة بيس',     tags:'bass hit ضربة', type:'bass', dur:0.7},
+
+  /* ---- animated flat-vector icons (YouTube notifications) ---- */
+  {id:'ic-like',      cat:'icons', name:'لايك',        tags:'like thumb لايك', type:'like'},
+  {id:'ic-subscribe', cat:'icons', name:'اشترك',       tags:'subscribe اشترك', type:'subscribe'},
+  {id:'ic-bell',      cat:'icons', name:'جرس',         tags:'bell notification جرس تنبيه', type:'bell'},
+  {id:'ic-comment',   cat:'icons', name:'تعليق',       tags:'comment تعليق', type:'comment'},
+  {id:'ic-share',     cat:'icons', name:'مشاركة',      tags:'share مشاركة', type:'share'},
+  {id:'ic-heart',     cat:'icons', name:'قلب',         tags:'heart love قلب', type:'heart'},
+  {id:'ic-star',      cat:'icons', name:'نجمة',        tags:'star نجمة', type:'star'},
+  {id:'ic-play',      cat:'icons', name:'تشغيل',       tags:'play تشغيل', type:'play'}
+];
+function libById(id){ return LIB.find(x=>x.id===id)||null; }
+function libAdd(item){ if(!item||!item.id) return false; if(libById(item.id)) return false; LIB.push(item); return true; }
+function libByCat(cat){ return LIB.filter(x=>x.cat===cat); }
+function libQuery(q){
+  const s=String(q||'').trim().toLowerCase();
+  if(!s) return LIB.slice();
+  return LIB.filter(x=>((x.name||'')+' '+(x.tags||'')+' '+(x.id||'')).toLowerCase().indexOf(s)>=0);
+}
+
+/* ---------- icon drawing (flat vector, animated) ---------- */
+function drawLibIcon(ctx, c, t, W, H){
+  const item=libById(c.libId); if(!item) return;
+  const local=Math.max(0, t-c.start);
+  const tf = (typeof hasKeyframes==='function' && hasKeyframes(c)) ? clipTransformAt(c, local) : (c.transform||{x:0,y:0,scale:1,rotation:0,opacity:1});
+  const pop=Math.min(1, local/0.28);
+  const ease=1-Math.pow(1-pop,3);
+  const base=Math.min(W,H)*0.22*(c.iconScale||1);
+  const cx=W/2+(tf.x||0), cy=H/2+(tf.y||0);
+  const col=c.iconColor||'#ff2d55';
+  ctx.save();
+  ctx.globalAlpha=clamp((tf.opacity==null?1:tf.opacity)*Math.min(1,pop*2.2),0,1);
+  ctx.translate(cx,cy);
+  ctx.rotate((tf.rotation||0)*Math.PI/180);
+  const s=(tf.scale==null?1:tf.scale)*ease;
+  ctx.scale(s,s);
+  const R=base, lw=Math.max(2,R*0.11);
+  ctx.lineWidth=lw; ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineJoin='round'; ctx.lineCap='round';
+  const bounce=Math.sin(Math.min(1,(local-0.28)/0.5)*Math.PI)*0.08*(local>0.28?1:0);
+  ctx.scale(1+bounce,1+bounce);
+  const ty=item.type;
+  if(ty==='like'){
+    ctx.beginPath();
+    ctx.moveTo(-R*0.75,R*0.15); ctx.lineTo(-R*0.75,-R*0.35); ctx.lineTo(-R*0.45,-R*0.35); ctx.lineTo(-R*0.45,R*0.15); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-R*0.32,R*0.15); ctx.lineTo(-R*0.32,-R*0.5); ctx.lineTo(-R*0.05,-R*0.9);
+    ctx.quadraticCurveTo(R*0.18,-R*0.9,R*0.12,-R*0.55);
+    ctx.lineTo(R*0.62,-R*0.55); ctx.quadraticCurveTo(R*0.82,-R*0.55,R*0.78,-R*0.3);
+    ctx.lineTo(R*0.66,R*0.15); ctx.closePath(); ctx.fill();
+  } else if(ty==='subscribe'){
+    ctx.beginPath(); ctx.roundRect? ctx.roundRect(-R*0.9,-R*0.35,R*1.8,R*0.7,R*0.18) : ctx.rect(-R*0.9,-R*0.35,R*1.8,R*0.7); ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.moveTo(-R*0.18,-R*0.18); ctx.lineTo(R*0.28,0); ctx.lineTo(-R*0.18,R*0.18); ctx.closePath(); ctx.fill();
+  } else if(ty==='bell'){
+    const swing=Math.sin(local*7)*0.18*Math.max(0,1-local/1.6);
+    ctx.rotate(swing);
+    ctx.beginPath();
+    ctx.moveTo(-R*0.6,R*0.35);
+    ctx.quadraticCurveTo(-R*0.5,-R*0.75,R*0,R*0.8-0.8*R*0.8);
+    ctx.quadraticCurveTo(R*0.5,-R*0.75,R*0.6,R*0.35);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0,R*0.55,R*0.16,0,Math.PI*2); ctx.fill();
+  } else if(ty==='comment'){
+    ctx.beginPath();
+    if(ctx.roundRect){ ctx.roundRect(-R*0.85,-R*0.6,R*1.7,R*1.05,R*0.22); } else { ctx.rect(-R*0.85,-R*0.6,R*1.7,R*1.05); }
+    ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-R*0.35,R*0.45); ctx.lineTo(-R*0.55,R*0.85); ctx.lineTo(R*0.02,R*0.45); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#fff';
+    for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.arc(i*R*0.38,-R*0.06,R*0.11,0,Math.PI*2); ctx.fill(); }
+  } else if(ty==='share'){
+    ctx.beginPath(); ctx.arc(-R*0.55,-R*0.35,R*0.26,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(R*0.6,0,R*0.26,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-R*0.55,R*0.45,R*0.26,0,Math.PI*2); ctx.fill();
+    ctx.lineWidth=lw*0.9;
+    ctx.beginPath(); ctx.moveTo(-R*0.32,-R*0.22); ctx.lineTo(R*0.36,-R*0.02); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-R*0.32,R*0.32); ctx.lineTo(R*0.36,R*0.02); ctx.stroke();
+  } else if(ty==='heart'){
+    const beat=1+0.12*Math.max(0,Math.sin(local*6));
+    ctx.scale(beat,beat);
+    ctx.beginPath();
+    ctx.moveTo(0,R*0.75);
+    ctx.bezierCurveTo(-R*1.1,R*0.05,-R*0.75,-R*0.85,0,-R*0.3);
+    ctx.bezierCurveTo(R*0.75,-R*0.85,R*1.1,R*0.05,0,R*0.75);
+    ctx.fill();
+  } else if(ty==='star'){
+    ctx.beginPath();
+    for(let i=0;i<10;i++){ const ang=-Math.PI/2+i*Math.PI/5; const rr=i%2?R*0.42:R*0.9;
+      const x=Math.cos(ang)*rr, y=Math.sin(ang)*rr; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+    ctx.closePath(); ctx.fill();
+  } else if(ty==='play'){
+    ctx.beginPath(); ctx.arc(0,0,R*0.9,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath();
+    ctx.moveTo(-R*0.25,-R*0.4); ctx.lineTo(R*0.45,0); ctx.lineTo(-R*0.25,R*0.4); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------- add library items to the timeline ---------- */
+function libAddIcon(item){
+  const tr=P.tracks.find(t=>t.kind==='text');
+  if(!tr){ toast('لا يوجد مسار نصوص','err'); return null; }
+  pushHistory('أيقونة من المكتبة');
+  const c={ id:uid('c'), kind:'icon', libId:item.id, mediaId:null, trackId:tr.id,
+            start:cur, duration:2.2, inPoint:0, speed:1, volume:1, muted:false, fadeIn:0, fadeOut:0,
+            transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
+            iconColor:'#ff2d55', iconScale:1,
+            name:item.name, filter:{id:'none',intensity:1}, adjust:{}, effects:[] };
+  P.clips.push(c); sel.clipId=c.id;
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('تمت إضافة «'+item.name+'» إلى التايم لاين','ok');
+  return c;
+}
+function libApplyTransition(item){
+  const c=selectedClip();
+  if(!c){ toast('اختر مقطعًا أولًا','err'); return false; }
+  pushHistory('انتقال من المكتبة');
+  c.transition={type:item.type, duration:item.dur||0.6};
+  renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true;
+  toast('انتقال «'+item.name+'» على المقطع','ok');
+  return true;
+}
+function libApplyEffect(item){
+  const c=selectedClip();
+  if(!c){ toast('اختر مقطعًا أولًا','err'); return false; }
+  pushHistory('مؤثر من المكتبة');
+  c.effects=c.effects||[];
+  if(!c.effects.some(e=>e.id===item.type)) c.effects.push({id:item.type, intensity:0.7});
+  renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true;
+  toast('مؤثر «'+item.name+'» على المقطع','ok');
+  return true;
+}
+/* sound effects are synthesised here, so there is no external audio file and no licence to carry */
+async function libRenderSfx(item){
+  const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!AC){ toast('المتصفح لا يدعم توليد الصوت','err'); return null; }
+  const sr=44100, dur=Math.max(0.1,item.dur||0.5);
+  const ac=new AC(2, Math.ceil(sr*dur), sr);
+  const master=ac.createGain(); master.gain.value=0.9; master.connect(ac.destination);
+  const noise=()=>{ const b=ac.createBuffer(1, ac.length, sr); const d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; const s=ac.createBufferSource(); s.buffer=b; return s; };
+  const t=item.type;
+  if(t==='whoosh'||t==='swish'){
+    const n=noise(); const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.2;
+    bp.frequency.setValueAtTime(t==='swish'?1800:300, 0);
+    bp.frequency.exponentialRampToValueAtTime(t==='swish'?400:2600, dur);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,0); g.gain.exponentialRampToValueAtTime(0.9, dur*0.45);
+    g.gain.exponentialRampToValueAtTime(0.0001, dur);
+    n.connect(bp); bp.connect(g); g.connect(master); n.start(0); n.stop(dur);
+  } else if(t==='pop'){
+    const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(900,0);
+    o.frequency.exponentialRampToValueAtTime(220, dur*0.5);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.9,0); g.gain.exponentialRampToValueAtTime(0.001,dur);
+    o.connect(g); g.connect(master); o.start(0); o.stop(dur);
+  } else if(t==='click'){
+    const o=ac.createOscillator(); o.type='square'; o.frequency.value=1800;
+    const g=ac.createGain(); g.gain.setValueAtTime(0.5,0); g.gain.exponentialRampToValueAtTime(0.001,0.06);
+    o.connect(g); g.connect(master); o.start(0); o.stop(0.08);
+  } else if(t==='riser'){
+    const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(120,0);
+    o.frequency.exponentialRampToValueAtTime(1400,dur);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,0); g.gain.linearRampToValueAtTime(0.5,dur*0.9);
+    g.gain.exponentialRampToValueAtTime(0.001,dur);
+    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(600,0); lp.frequency.exponentialRampToValueAtTime(6000,dur);
+    o.connect(lp); lp.connect(g); g.connect(master); o.start(0); o.stop(dur);
+  } else if(t==='ding'){
+    [880,1320,1760].forEach((f,i)=>{ const o=ac.createOscillator(); o.type='sine'; o.frequency.value=f;
+      const g=ac.createGain(); g.gain.setValueAtTime(0.0001,0); g.gain.linearRampToValueAtTime(0.5/(i+1),0.01);
+      g.gain.exponentialRampToValueAtTime(0.0005,dur);
+      o.connect(g); g.connect(master); o.start(0); o.stop(dur); });
+  } else if(t==='shutter'){
+    const n=noise(); const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1500;
+    const g=ac.createGain(); g.gain.setValueAtTime(0.0001,0); g.gain.linearRampToValueAtTime(0.8,0.005);
+    g.gain.exponentialRampToValueAtTime(0.001,0.12); g.gain.linearRampToValueAtTime(0.6,0.14);
+    g.gain.exponentialRampToValueAtTime(0.001,0.24);
+    n.connect(hp); hp.connect(g); g.connect(master); n.start(0); n.stop(dur);
+  } else if(t==='bass'){
+    const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(140,0);
+    o.frequency.exponentialRampToValueAtTime(45,dur);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.9,0); g.gain.exponentialRampToValueAtTime(0.001,dur);
+    o.connect(g); g.connect(master); o.start(0); o.stop(dur);
+  } else {
+    const o=ac.createOscillator(); o.type='sine'; o.frequency.value=440;
+    const g=ac.createGain(); g.gain.setValueAtTime(0.4,0); g.gain.exponentialRampToValueAtTime(0.001,dur);
+    o.connect(g); g.connect(master); o.start(0); o.stop(dur);
+  }
+  const buf=await ac.startRendering();
+  const wav=encodeWav(buf);
+  return {blob:wav, dur:buf.duration};
+}
+async function libAddSfx(item){
+  toast('توليد «'+item.name+'»…');
+  const r=await libRenderSfx(item);
+  if(!r){ return null; }
+  pushHistory('مؤثر صوتي من المكتبة');
+  const base=(String(P.name||'').replace(/[^A-Za-z0-9\-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,20))||'project';
+  const name='sfx-'+item.id+'-'+base+'.wav';
+  const file=new File([r.blob], name, {type:'audio/wav'});
+  const md={ id:uid('md'), name:name, kind:'audio', mime:'audio/wav', size:r.blob.size,
+             duration:r.dur||item.dur||0.5, w:0,h:0,thumb:null,addedAt:Date.now(),missing:false };
+  P.media.push(md); blobs.set(md.id,file);
+  try{ urls.set(md.id, URL.createObjectURL(file)); }catch(e){}
+  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:'audio/wav'}); }catch(e){}
+  const tr=freeAudioTrack();
+  const c={ id:uid('c'), kind:'audio', mediaId:md.id, trackId:tr.id, start:cur, duration:md.duration,
+            inPoint:0, speed:1, volume:1, muted:false, fadeIn:0, fadeOut:0,
+            transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false}, name:name };
+  P.clips.push(c); sel.clipId=c.id;
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('تمت إضافة «'+item.name+'» على '+tr.name,'ok');
+  return c;
+}
+
+/* ---------- the panel ---------- */
+let LIB_TAB='transitions', LIB_Q='';
+function libItemThumb(item){
+  if(item.cat==='icons'){
+    const cv=document.createElement('canvas'); cv.width=64; cv.height=64;
+    const g=cv.getContext('2d');
+    const fake={libId:item.id, start:0, transform:{x:0,y:0,scale:1,rotation:0,opacity:1}, iconColor:'#ff2d55', iconScale:1};
+    drawLibIcon(g, fake, 1.2, 64, 64);
+    return cv;
+  }
+  if(item.cat==='sfx'){
+    const d=document.createElement('div'); d.className='libwave';
+    d.innerHTML='<span>▶</span>';
+    return d;
+  }
+  const d=document.createElement('div'); d.className='libmini';
+  return d;
+}
+function libPanel(){
+  const tabs=LIB_CATS.map(c=>'<button class="libtab'+(LIB_TAB===c.id?' on':'')+'" data-libtab="'+c.id+'">'+esc(c.label)+' <b>'+libByCat(c.id).length+'</b></button>').join('');
+  openModal({title:'المكتبة', wide:true, body:
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+tabs+
+        '<input id="libFind" placeholder="بحث…" value="'+esc(LIB_Q)+'" style="flex:1;min-width:140px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 10px;font-size:12px">'+
+      '</div>'+
+      '<div id="libGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:56vh;overflow:auto;padding:2px"></div>'+
+      '<div style="font-size:11px;color:var(--muted2);line-height:1.8">'+LIB.length+' عنصر في المكتبة — إضافة عنصر جديد سطر واحد في قائمة المكتبة. الأصوات هنا مولّدة داخل المتصفح، مفيش ملفات خارجية ولا حقوق.</div>'+
+    '</div>',
+    footer:[
+      {label:'داونلود ملف المكتبة', onClick:()=>libExportJSON()},
+      {label:'ابعث للموشن', onClick:()=>libSendToMotion()},
+      {label:'إغلاق', primary:true, onClick:c=>c()}
+    ],
+    onOpen:()=>{
+      const render=()=>{
+        const grid=$('#libGrid'); if(!grid) return;
+        const rows=libQuery(LIB_Q).filter(x=>x.cat===LIB_TAB);
+        grid.innerHTML='';
+        if(!rows.length){ grid.innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;padding:20px">مفيش نتائج</div>'; return; }
+        for(const it of rows){
+          const card=document.createElement('div');
+          card.style.cssText='border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:8px;display:flex;flex-direction:column;gap:6px';
+          const th=libItemThumb(it); th.style.cssText=(th.style.cssText||'')+';height:64px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.03);border-radius:8px;overflow:hidden';
+          card.appendChild(th);
+          const nm=document.createElement('div'); nm.textContent=it.name; nm.style.cssText='font-size:12px;color:var(--text);text-align:center';
+          card.appendChild(nm);
+          const b=document.createElement('button'); b.className='tbtn primary'; b.style.fontSize='11px';
+          b.textContent = it.cat==='icons' ? 'أضف للتايم لاين' : (it.cat==='sfx' ? 'أضف الصوت' : (it.cat==='transitions' ? 'طبّق الانتقال' : 'طبّق المؤثر'));
+          b.onclick=async ()=>{
+            if(it.cat==='icons') libAddIcon(it);
+            else if(it.cat==='sfx'){ b.disabled=true; await libAddSfx(it); b.disabled=false; }
+            else if(it.cat==='transitions') libApplyTransition(it);
+            else libApplyEffect(it);
+          };
+          card.appendChild(b);
+          grid.appendChild(card);
+        }
+      };
+      $$('[data-libtab]').forEach(b=>{ b.onclick=()=>{ LIB_TAB=b.getAttribute('data-libtab');
+        $$('[data-libtab]').forEach(x=>x.classList.toggle('on', x.getAttribute('data-libtab')===LIB_TAB)); render(); }; });
+      const s=$('#libFind');
+      if(s) s.oninput=()=>{ LIB_Q=s.value; render(); };
+      render();
+    }});
+}
+function libExportJSON(){
+  const blob=new Blob([JSON.stringify({kind:'mogamal-library', v:LIB_VERSION, at:Date.now(), items:LIB},null,1)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='mogamal-library.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+  toast('تم داونلود ملف المكتبة ('+LIB.length+' عنصر)','ok');
+}
+async function libSendToMotion(){
+  const blob=new Blob([JSON.stringify({kind:'mogamal-library', v:LIB_VERSION, at:Date.now(), items:LIB})],{type:'application/json'});
+  const ok=await hoSend('project','mogamal-library.json','application/json',blob,'مكتبة المونتاج المشتركة — نفس العناصر تستخدمها إضافات الموشن');
+  if(ok){ toast('تم إرسال المكتبة إلى الموشن','ok'); sentModal('تم الإرسال','mogamal-library.json','motion'); }
+}
+
+/* ---------- the library as it appears in the top-left tab strip ---------- */
+function libActionLabel(it){
+  if(it.cat==='icons') return 'أضف للتايم لاين';
+  if(it.cat==='sfx') return 'أضف الصوت';
+  return it.cat==='transitions' ? 'طبّق الانتقال' : 'طبّق المؤثر';
+}
+async function libRunItem(it, btn){
+  if(it.cat==='icons') libAddIcon(it);
+  else if(it.cat==='sfx'){ if(btn) btn.disabled=true; await libAddSfx(it); if(btn) btn.disabled=false; }
+  else if(it.cat==='transitions') libApplyTransition(it);
+  else libApplyEffect(it);
+}
+function libCardEl(it){
+  const card=document.createElement('div');
+  card.style.cssText='border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:6px;display:flex;flex-direction:column;gap:5px';
+  const th=libItemThumb(it);
+  th.style.cssText=(th.style.cssText||'')+';height:46px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.03);border-radius:6px;overflow:hidden';
+  card.appendChild(th);
+  const nm=document.createElement('div'); nm.textContent=it.name;
+  nm.style.cssText='font-size:11px;text-align:center;color:var(--text)';
+  card.appendChild(nm);
+  const b=document.createElement('button'); b.className='tbtn primary'; b.style.fontSize='10.5px';
+  b.textContent=libActionLabel(it);
+  b.onclick=()=>libRunItem(it,b);
+  card.appendChild(b);
+  return card;
+}
+function renderLibPanel(host, cat){
+  host.innerHTML='';
+  const bar=document.createElement('div'); bar.className='lib-toolbar'; bar.style.border='0';
+  const inp=document.createElement('input'); inp.type='search'; inp.placeholder='بحث…'; inp.id='libFind2';
+  inp.style.cssText='flex:1;height:26px;font-size:11.5px';
+  bar.appendChild(inp); host.appendChild(bar);
+  const grid=document.createElement('div');
+  grid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;overflow:auto;align-content:start';
+  host.appendChild(grid);
+  const paint=()=>{
+    grid.innerHTML='';
+    const rows=libQuery(inp.value).filter(x=>x.cat===cat);
+    if(!rows.length){ grid.innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--muted);font-size:11.5px;padding:16px">مفيش نتائج</div>'; return; }
+    rows.forEach(it=>grid.appendChild(libCardEl(it)));
+  };
+  inp.oninput=paint; paint();
+}
+
 /* ---------------- inspector ---------------- */
 let inspHist=false;
 function beginInspEdit(){ if(!inspHist){ pushHistory('تعديل خصائص'); inspHist=true; } }
@@ -4994,6 +5391,7 @@ function renderAll(){
   $('#toolSplit').onclick=()=>{ splitAtPlayhead(); };
   const bsa=$('#btnSplitAll'); if(bsa) bsa.onclick=splitAllUnderPlayhead;
   const bh=$('#btnHandoff'); if(bh) bh.onclick=handoffPanel;
+  const bl=$('#btnLibrary'); if(bl) bl.onclick=libPanel;
   const brz=$('#btnRazor'); if(brz){ brz.onclick=()=>razorShow(!RAZOR.on); brz.classList.toggle('active', RAZOR.on); }
   $('#btnCutHead').onclick=trimHeadAtPlayhead;
   $('#btnDup').onclick=duplicateSelected;
@@ -5168,6 +5566,13 @@ window.STUDIO = {
   handoffImport(rec){ return importHandoffRecord(rec); },
   handoffConsumed(){ return hoConsumed(); },
   handoffDest(){ return HO_DEST; },
+  library(){ return {count:LIB.length, cats:LIB_CATS.map(c=>({id:c.id,label:c.label,n:libByCat(c.id).length}))}; },
+  libPanel(){ libPanel(); },
+  libAddItem(item){ return libAdd(item); },
+  libAddIconById(id){ const it=libById(id); return it?libAddIcon(it):null; },
+  libAddSfxById(id){ const it=libById(id); return it?libAddSfx(it):null; },
+  libApplyTr(id){ const it=libById(id); return it?libApplyTransition(it):false; },
+  libApplyFx(id){ const it=libById(id); return it?libApplyEffect(it):false; },
   razorTime(){ return RAZOR.t; },
   razorSet(t,snap){ razorSet(t, snap!==false); return RAZOR.t; },
   razorCut(){ razorCut(); },
