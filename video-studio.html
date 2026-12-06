@@ -6227,6 +6227,8 @@ function cropGroupHTML(c){
       '<button class="mini'+(c.reversed?' on':'')+'" id="crRev">'+(c.reversed?'العكس مفعّل':'عكس المقطع')+'</button>'+
       '<button class="mini" id="crFreeze">تجميد الإطار هنا</button>'+
     '</div>'+
+    '<div class="btnrow" style="margin-top:6px"><button class="mini'+(c.stab&&c.stab.on?' on':'')+'" id="crStab">'+(c.stab&&c.stab.on?'إعادة تثبيت الاهتزاز':'تثبيت الاهتزاز')+'</button></div>'+
+    (c.stab&&c.stab.on?'<div style="font-size:10.5px;color:var(--muted2);line-height:1.8">مثبَّت بتحليل حركة محلي: '+c.stab.samples+' نقطة، حركة '+c.stab.shake+'px، تكبير '+(Math.round((((c.transform||{}).scale||1)-1)*1000)/10)+'%.</div>':'')+
     '<div style="font-size:10.5px;color:var(--muted2);line-height:1.8">اسحب زوايا الإطار على المعاينة للقص. العكس يعيد تشغيل المقطع من آخره، والتجميد يحوّل الإطار الحالي إلى صورة ثابتة على التايم لاين.</div>', true);
 }
 function bindCropGroup(c){
@@ -6251,6 +6253,8 @@ function bindCropGroup(c){
     toast(c.reversed?'المقطع معكوس — يشغّل من آخره لأوله':'رجع المقطع للاتجاه الطبيعي','ok'); };
   const fz=$('#crFreeze');
   if(fz) fz.onclick=()=>freezeFrame();
+  const st=$('#crStab');
+  if(st) st.onclick=async ()=>{ st.disabled=true; try{ await stabilizeClip(c); } finally { st.disabled=false; } };
 }
 async function freezeFrame(){
   const c=selectedClip();
@@ -7118,6 +7122,113 @@ function layoutMenu(){
   };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
+/* ============================================================
+   STABILISATION — local motion analysis, no model, no service.
+   Samples the clip on a small canvas, estimates the frame-to-frame
+   offset, smooths that path, then writes the inverse offset as
+   transform keyframes with a small scale-up so edges never show.
+   ============================================================ */
+function stabSeek(v, t){
+  return new Promise(res=>{
+    let done=false;
+    const fin=()=>{ if(done) return; done=true; res(); };
+    try{ v.addEventListener('seeked', fin, {once:true}); v.currentTime=Math.max(0,t); }catch(e){ fin(); }
+    setTimeout(fin, 1600);
+  });
+}
+function stabGray(d, W, H){
+  const g=new Float32Array(W*H);
+  for(let i=0,p=0;p<W*H;i+=4,p++) g[p]=d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114;
+  return g;
+}
+function stabShift(a, b, W, H, maxS){
+  let bx=0, by=0, best=Infinity;
+  for(let dy=-maxS; dy<=maxS; dy++){
+    for(let dx=-maxS; dx<=maxS; dx++){
+      let s=0, n=0;
+      for(let y=maxS; y<H-maxS; y+=2){
+        const row=y*W;
+        for(let x=maxS; x<W-maxS; x+=2){
+          s+=Math.abs(a[row+x]-b[(y+dy)*W+(x+dx)]); n++;
+        }
+      }
+      const sc=s/n;
+      if(sc<best){ best=sc; bx=dx; by=dy; }
+    }
+  }
+  return {dx:bx, dy:by, score:best};
+}
+function stabSmooth(arr, win){
+  const out=new Array(arr.length);
+  const half=Math.max(1, Math.floor(win/2));
+  for(let i=0;i<arr.length;i++){
+    let s=0, n=0;
+    for(let k=-half;k<=half;k++){ const j=i+k; if(j<0||j>=arr.length) continue; s+=arr[j]; n++; }
+    out[i]=s/n;
+  }
+  return out;
+}
+async function stabilizeClip(c){
+  if(!c){ toast('اختر مقطعًا أولًا','err'); return; }
+  const m=mediaById(c.mediaId);
+  if(!m || m.kind!=='video'){ toast('تثبيت الاهتزاز للمقاطع الفيديو فقط','err'); return; }
+  const blob=await blobForMedia(m);
+  const url=blob?URL.createObjectURL(blob):urls.get(m.id);
+  if(!url){ toast('ملف المقطع غير متاح','err'); return; }
+  const v=document.createElement('video');
+  v.src=url; v.muted=true; v.playsInline=true; v.preload='auto';
+  try{
+    await new Promise((res,rej)=>{ v.onloadeddata=res; v.onerror=()=>rej(new Error('load')); setTimeout(res,6000); });
+  }catch(e){ toast('تعذر قراءة المقطع','err'); return; }
+  const SW=320, SH=Math.max(90, Math.round(SW*((m.h||9)/(m.w||16))));
+  const cv=document.createElement('canvas'); cv.width=SW; cv.height=SH;
+  const cx=cv.getContext('2d',{willReadFrequently:true});
+  const dur=Math.max(0.4, Math.min(c.duration, (v.duration||c.duration)-(c.inPoint||0)));
+  const maxS=9;
+  const n=Math.min(48, Math.max(8, Math.round(dur*12)));
+  const step=dur/n;
+  const frames=[];
+  for(let i=0;i<=n;i++){
+    await stabSeek(v, (c.inPoint||0)+i*step);
+    cx.drawImage(v,0,0,SW,SH);
+    let d; try{ d=cx.getImageData(0,0,SW,SH).data; }catch(e){ continue; }
+    frames.push({t:Math.min(dur,i*step), g:stabGray(d,SW,SH)});
+  }
+  if(frames.length<3){ toast('مش قادر أقرأ إطارات كفاية','err'); return; }
+  // per-frame shake, then the running path
+  const rawX=[0], rawY=[0];
+  let scoreSum=0;
+  for(let i=1;i<frames.length;i++){
+    const s=stabShift(frames[i-1].g, frames[i].g, SW, SH, maxS);
+    rawX.push(rawX[i-1]+s.dx); rawY.push(rawY[i-1]+s.dy); scoreSum+=s.score;
+  }
+  const win=Math.max(5, Math.round(frames.length/4)*2+1);
+  const smX=stabSmooth(rawX, win), smY=stabSmooth(rawY, win);
+  const pxPerSample=P.width/SW;
+  const lim=Math.max(8, P.width*0.07);   // never ask for more than a 7% crop shift
+  let maxCorr=0;
+  const corr=frames.map((f,i)=>{
+    let dx=(smX[i]-rawX[i])*pxPerSample, dy=(smY[i]-rawY[i])*pxPerSample;
+    dx=Math.max(-lim, Math.min(lim, dx)); dy=Math.max(-lim, Math.min(lim, dy));
+    maxCorr=Math.max(maxCorr, Math.abs(dx), Math.abs(dy));
+    return {t:f.t, dx:dx, dy:dy};
+  });
+  const shakePx=Math.round(Math.max(...rawX.map((x,i)=>Math.abs(x-rawX[0])), ...rawY.map((y,i)=>Math.abs(y-rawY[0]))));
+  if(maxCorr<0.5){ toast('المقطع ثابت أصلًا — مفيش اهتزاز يستاهل التثبيت','ok'); if(blob) try{ URL.revokeObjectURL(url); }catch(e){} return; }
+  pushHistory('تثبيت الاهتزاز');
+  c.keyframes=c.keyframes||{};
+  c.keyframes.x=corr.map(k=>({t:Math.round(k.t*100)/100, v:Math.round(k.dx*1000)/1000, ease:'easeInOut'}));
+  c.keyframes.y=corr.map(k=>({t:Math.round(k.t*100)/100, v:Math.round(k.dy*1000)/1000, ease:'easeInOut'}));
+  // scale up just enough to hide the exposed edge, with a small safety margin
+  const need=1+Math.min(0.16, (maxCorr*2)/Math.max(1,Math.min(P.width,P.height)))+0.02;
+  c.transform=c.transform||{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false};
+  if((c.transform.scale||1)<need) c.transform.scale=Math.round(need*1000)/1000;
+  c.stab={on:true, samples:frames.length, shake:shakePx, corr:Math.round(maxCorr), at:Date.now()};
+  sel.clipId=c.id;
+  renderTimeline(); renderInspector(); dirty=true; scheduleAutosave();
+  if(blob) try{ URL.revokeObjectURL(url); }catch(e){}
+  toast('تم التثبيت: '+frames.length+' نقطة، حركة '+shakePx+'px اتصلّحت، وتكبير '+(Math.round((c.transform.scale-1)*1000)/10)+'%','ok');
+}
 
 /* ---------------- inspector ---------------- */
 let inspHist=false;
