@@ -256,6 +256,22 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 #emphModes{margin-top:6px}
 #emphColors{margin-top:7px}
 #emphColors .sw.on{outline:2px solid #fff;outline-offset:1px}
+
+/* ---------- مقارنة الأربعة ---------- */
+.modal .cmpCard{width:min(94vw,980px);max-width:min(94vw,980px);max-height:92vh;overflow:auto}
+.cmpGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.cmpTile{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:#0b0d17}
+.cmpTile canvas{display:block;width:100%;height:auto}
+.cmpTile span{position:absolute;inset-inline-start:6px;bottom:5px;font-size:11px;font-weight:800;color:#fff;
+  background:rgba(0,0,0,.6);padding:2px 7px;border-radius:6px}
+.cmpTile:hover{border-color:var(--line2)}
+.cmpTile.on{border-color:var(--acc);box-shadow:0 0 0 2px rgba(109,93,252,.35)}
+@media (max-width:640px){.cmpGrid{gap:6px}.modal .cmpCard{padding:12px;width:100%;max-width:100%}}
+@media (max-width:480px){.cmpGrid{grid-template-columns:1fr}}
+@media (max-width:480px){
+  .hbtns{flex-wrap:wrap}
+  header .hbtn{flex:1 1 calc(50% - 4px)}
+}
 </style>
 </head>
 <body>
@@ -358,6 +374,8 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> معاينة 336 بكسل</button>
     <button class="hbtn" id="btnSafe" title="المناطق اللي يوتيوب بيغطيها">
       <svg viewBox="0 0 24 24"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6"/></svg> المناطق الآمنة</button>
+    <button class="hbtn" id="btnCompare" title="شوف الأربع ستايلات جنب بعض">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg> قارن</button>
     <button class="hbtn primary" id="btnExport">
       <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg> تصدير الصورة</button>
     </div>
@@ -1837,6 +1855,52 @@ document.addEventListener('DOMContentLoaded', boot);
     if (r) r.disabled = !redoStack.length;
   }
 
+  /* ---------- مقارنة الأربعة جنب بعض ---------- */
+  function buildCompareModal() {
+    if (document.getElementById('cmpModal')) return;
+    const d = document.createElement('div');
+    d.className = 'modal';
+    d.id = 'cmpModal';
+    d.innerHTML =
+      '<div class="card cmpCard">' +
+      '<h2>الأربعة جنب بعض</h2>' +
+      '<p>نفس النص ونفس الصورة، أربع ستايلات بحجم واضح. اضغط أي واحد يتحول للمسرح.</p>' +
+      '<div class="cmpGrid" id="cmpGrid"></div>' +
+      '<div class="row"><button class="btn" id="cmpClose" style="flex:1;height:36px">قفل</button></div>' +
+      '</div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', e => { if (e.target === d) closeCompare(); });
+    d.querySelector('#cmpClose').onclick = () => closeCompare();
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCompare(); });
+  }
+
+  function closeCompare() { const m = q('#cmpModal'); if (m) m.classList.remove('show'); }
+
+  function openCompare() {
+    buildCompareModal();
+    const grid = q('#cmpGrid');
+    grid.innerHTML = '';
+    (S.variants || []).forEach((v, i) => {
+      const tile = document.createElement('div');
+      tile.className = 'cmpTile' + (i === S.variant ? ' on' : '');
+      const cv = document.createElement('canvas');
+      cv.width = 640; cv.height = 360;
+      tile.appendChild(cv);
+      const sp = document.createElement('span'); sp.textContent = v.label; tile.appendChild(sp);
+      grid.appendChild(tile);
+      const st = window.styleById ? window.styleById(v.styleId) : null;
+      const temp = { styleId: v.styleId, bgId: v.bgId, accent: v.accent, pos: v.pos };
+      if (st) { temp.fontId = st.font; temp.color = st.color; temp.grad = st.grad; temp.stroke = st.stroke; temp.strokeColor = st.strokeColor; temp.glow = st.glow; temp.shadow = st.shadow; temp.tilt = st.tilt; temp.rot = st.tilt; }
+      window.withTemp(temp, () => {
+        const keep = Object.assign({}, S.metrics);
+        window.drawScene(cv.getContext('2d'), cv.width, cv.height, { noFx: true });
+        S.metrics = keep;
+      });
+      tile.onclick = () => { window.applyVariant(i); closeCompare(); };
+    });
+    q('#cmpModal').classList.add('show');
+  }
+
   /* ---------- تشغيل ---------- */
   function init() {
     if (!window.__thumb || !window.__thumb.S) { setTimeout(init, 80); return; }
@@ -1867,6 +1931,9 @@ document.addEventListener('DOMContentLoaded', boot);
       setTimeout(() => { const b = q('#emphWords'); if (b) b.scrollIntoView({ block: 'center' }); }, 60);
     };
 
+    const cmp = q('#btnCompare');
+    if (cmp) cmp.onclick = () => openCompare();
+
     q('#btnUndo') && (q('#btnUndo').onclick = () => undo());
     q('#btnRedo') && (q('#btnRedo').onclick = () => redo());
 
@@ -1886,6 +1953,7 @@ document.addEventListener('DOMContentLoaded', boot);
     }, true);
 
     paintBtns();
+    T.compare = openCompare;
     T.emph = { setWord: w => { S.emphWord = w; buildEmphChips(); T.renderAll(); }, undo, redo, drawEmph };
   }
 
