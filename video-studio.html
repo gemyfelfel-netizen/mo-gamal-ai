@@ -3136,7 +3136,7 @@ function exportDialog(){
     '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
       RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
       '</select></div></div>'+
-    '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps">'+
+    '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps" dir="ltr">'+
       [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
     '<div class="row"><label>الجودة</label><div class="ctl"><select id="exQ">'+
       '<option value="2500000">منخفضة</option><option value="6000000" selected>متوسطة</option><option value="12000000">عالية</option><option value="custom">مخصص (بتريت)</option></select></div></div>'+
@@ -5804,7 +5804,7 @@ function exportDialog(){
       '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
         RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
         '</select></div></div>'+
-      '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps">'+
+      '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps" dir="ltr">'+
         [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
       '<div class="row"><label>الجودة</label><div class="ctl"><select id="exQ">'+
         '<option value="2500000">منخفضة</option><option value="6000000" selected>متوسطة</option><option value="12000000">عالية</option><option value="24000000">الأفضل</option><option value="custom">مخصص (بتريت)</option></select></div></div>'+
@@ -5813,7 +5813,7 @@ function exportDialog(){
         '<div class="row"><label>إعداد من إضافة</label><div class="ctl"><select id="exPreset"><option value="">— اختار إعداد —</option>'+
         PLUGIN_EXPORT.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join('')+'</select></div></div>':'')+
     '</div>'+
-    '<div class="row" id="exAudRow"><label>بتريت الصوت</label><div class="ctl"><select id="exABit">'+
+    '<div class="row" id="exAudRow"><label>بتريت الصوت</label><div class="ctl"><select id="exABit" dir="ltr">'+
       '<option value="96000">96 kbps</option><option value="128000" selected>128 kbps</option><option value="192000">192 kbps</option><option value="256000">256 kbps</option>'+
     '</select></div></div>'+
     '<div class="row"><label>اسم الملف</label><div class="ctl"><input type="text" id="exName" value="'+esc(exportBaseName())+'" spellcheck="false"></div></div>'+
