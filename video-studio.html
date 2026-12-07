@@ -2233,7 +2233,9 @@ function renderClipToLayer(ctx, c, t){
 const TRANSITIONS={
   fade:'تلاشي', dissolve:'ذوبان', zoomIn:'تكبير داخل', zoomOut:'تكبير خارج',
   slideLeft:'انزلاق يسار', slideRight:'انزلاق يمين', wipe:'مسح',
-  blur:'ضبابية', flash:'وميض', spin:'دوران', glitch:'خلل'
+  blur:'ضبابية', flash:'وميض', spin:'دوران', glitch:'خلل',
+  pushUp:'دفع لفوق', pushDown:'دفع لتحت', zoomBlur:'تكبير بضبابية',
+  clockWipe:'مسح ساعة', iris:'دايرة بتتوسّع', lightLeak:'تسريب ضوء'
 };
 function transitionWindow(c){
   const tr=c.transitionOut; if(!tr || !tr.type) return null;
@@ -2289,6 +2291,29 @@ function drawTransition(ctx, A, B, p, type, k){
     }
     ctx.globalAlpha=0.3*Math.sin(Math.PI*e); ctx.globalCompositeOperation='screen';
     ctx.drawImage(B, (Math.random()-0.5)*30, 0, W, H); ctx.globalCompositeOperation='source-over';
+  } else if(type==='pushUp'||type==='pushDown'){
+    const dir = type==='pushUp'? -1: 1;
+    ctx.drawImage(A, 0, dir*e*H, W, H);
+    ctx.drawImage(B, 0, -dir*(1-e)*H, W, H);
+  } else if(type==='zoomBlur'){
+    const zA=1+0.45*e, zB=0.55+0.45*e;
+    ctx.filter='blur('+(18*e).toFixed(1)+'px)'; ctx.globalAlpha=1;
+    ctx.drawImage(A, W/2-W*zA/2, H/2-H*zA/2, W*zA, H*zA);
+    ctx.filter='blur('+(18*(1-e)).toFixed(1)+'px)'; ctx.globalAlpha=e;
+    ctx.drawImage(B, W/2-W*zB/2, H/2-H*zB/2, W*zB, H*zB);
+    ctx.filter='none';
+  } else if(type==='clockWipe'){
+    ctx.drawImage(A,0,0,W,H);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(W/2,H/2); ctx.arc(W/2,H/2, Math.hypot(W,H), -Math.PI/2, -Math.PI/2+e*Math.PI*2); ctx.closePath(); ctx.clip(); ctx.drawImage(B,0,0,W,H); ctx.restore();
+  } else if(type==='iris'){
+    ctx.drawImage(A,0,0,W,H);
+    ctx.save(); ctx.beginPath(); ctx.arc(W/2,H/2, Math.max(0.01,e)*Math.hypot(W,H)*0.55, 0, Math.PI*2); ctx.clip(); ctx.drawImage(B,0,0,W,H); ctx.restore();
+  } else if(type==='lightLeak'){
+    ctx.drawImage(A,0,0,W,H);
+    const gr=ctx.createLinearGradient(0,0,W,H);
+    gr.addColorStop(0,'rgba(255,170,60,0)'); gr.addColorStop(Math.max(0.01,Math.min(0.99,e)),'rgba(255,190,90,'+(0.95*Math.sin(Math.PI*e)).toFixed(3)+')'); gr.addColorStop(1,'rgba(255,120,40,0)');
+    ctx.globalCompositeOperation='screen'; ctx.fillStyle=gr; ctx.fillRect(0,0,W,H); ctx.globalCompositeOperation='source-over';
+    ctx.globalAlpha=e; ctx.drawImage(B,0,0,W,H);
   } else {
     ctx.globalAlpha=1-e; ctx.drawImage(A,0,0,W,H); ctx.globalAlpha=e; ctx.drawImage(B,0,0,W,H);
   }
@@ -2325,7 +2350,8 @@ function renderScene(t){
       if(tw && t>=tw.from && t<tw.to){
         const next=trackClips.find(x=>x!==c && Math.abs(x.start-(c.start+c.duration))<0.06);
         if(next){
-          const p=(t-tw.from)/tw.d;
+          let p=(t-tw.from)/tw.d;
+          const spd=tw.tr.speed||1; if(spd!==1) p=Math.min(1,Math.max(0,p*spd));
           renderClipToLayer(ctxA, c, t);
           renderClipToLayer(ctxB, next, Math.max(next.start, Math.min(t, next.start+next.duration-0.001)));
           ctx.save(); ctx.globalAlpha=clamp((tr.opacity==null?1:1),0,1);
@@ -2420,6 +2446,9 @@ function stage2Sections(c, m){
       Object.keys(TRANSITIONS).map(k=>'<option value="'+k+'"'+((tw&&tw.type===k)?' selected':'')+'>'+TRANSITIONS[k]+'</option>').join('')+
     '</select></div></div>'+
     rangeRow('المدة (ث)','s2TrDur', (tw&&tw.duration)||0.6, 0.1, 3, 0.05, '')+
+    '<div class="row"><label>السرعة</label><div class="ctl"><select id="s2TrSpd" dir="ltr">'+
+      [0.5,1,1.5,2,3].map(v=>'<option value="'+v+'"'+(((tw&&tw.speed)||1)===v?' selected':'')+'>'+v+'x</option>').join('')+
+    '</select></div></div>'+
     '<div style="font-size:10.5px;color:var(--muted2)">يُطبّق فقط إذا كان هناك مقطع ملاصق بعد هذا العنصر على نفس المسار.</div>', true
   );
   return h + stage3Sections(c);
@@ -2463,7 +2492,9 @@ function bindStage2(c){
   });
   $$('[data-fxdel]').forEach(b=>b.onclick=()=>{ pushHistory('حذف مؤثر'); c.effects.splice(+b.dataset.fxdel,1); renderInspector(); renderTimeline(); mark(); });
   const tt=$('#s2TrType');
-  if(tt) tt.onchange=()=>{ pushHistory('انتقال'); if(!tt.value){ delete c.transitionOut; } else { c.transitionOut={type:tt.value, duration:(c.transitionOut&&c.transitionOut.duration)||0.6, intensity:1}; } renderInspector(); mark(); };
+  if(tt) tt.onchange=()=>{ pushHistory('انتقال'); if(!tt.value){ delete c.transitionOut; } else { c.transitionOut={type:tt.value, duration:(c.transitionOut&&c.transitionOut.duration)||0.6, intensity:1, speed:(c.transitionOut&&c.transitionOut.speed)||1}; } renderInspector(); mark(); };
+  const tsp=$('#s2TrSpd');
+  if(tsp) tsp.onchange=()=>{ if(!c.transitionOut) return; pushHistory('سرعة الانتقال'); c.transitionOut.speed=parseFloat(tsp.value)||1; mark(); toast('سرعة الانتقال '+tsp.value+'x','ok'); };
   const td=$('#s2TrDur');
   if(td){ td.addEventListener('pointerdown',beginInspEdit);
     td.addEventListener('input',()=>{ beginInspEdit(); if(c.transitionOut) c.transitionOut.duration=parseFloat(td.value); const o=$('#s2TrDurv'); if(o) o.textContent=td.value+'ث'; mark(); });
@@ -7826,18 +7857,25 @@ function fxAddProc(type){
 function fxSetBlend(c,b){ pushHistory('وضع الدمج'); c.blend=b; renderAll(); scheduleAutosave(); dirty=true; }
 /* ---- transition at the cut ---- */
 function fxCutTarget(){
-  const c=selectedClip(); const vt=P.clips.filter(x=>x.kind!=='proc'&&x.kind!=='text'&&x.kind!=='icon'&&x.mediaId);
-  if(c && c.mediaId){ return c; }
-  let best=null,bd=1e9; for(const a of vt){ const e=a.start+a.duration; const d=Math.abs(e-cur); if(d<bd && vt.some(b=>b!==a&&b.trackId===a.trackId&&Math.abs(b.start-e)<0.08)){ bd=d; best=a; } }
+  const vt=P.clips.filter(x=>x.kind!=='proc'&&x.kind!=='text'&&x.kind!=='icon'&&x.mediaId);
+  const hasNext=a=>vt.some(b=>b!==a && b.trackId===a.trackId && Math.abs(b.start-(a.start+a.duration))<0.08);
+  // 1) the cut nearest the playhead wins: stand on a cut and click, no selection needed
+  let best=null,bd=1e9;
+  for(const a of vt){ if(!hasNext(a)) continue; const d=Math.abs((a.start+a.duration)-cur); if(d<bd){ bd=d; best=a; } }
+  if(best && bd<=1.5) return best;
+  // 2) the selected clip, if it has a neighbour after it
+  const c=selectedClip();
+  if(c && c.mediaId && hasNext(c)) return c;
   return best;
 }
 function fxApplyTransition(type,dur,soundId){
   const c=fxCutTarget(); if(!c){ toast('اختر مقطعًا (أو قف قرب نقطة قطع بين مقطعين)','err'); return false; }
   const nxt=P.clips.find(b=>b!==c&&b.trackId===c.trackId&&Math.abs(b.start-(c.start+c.duration))<0.08);
   if(!nxt){ toast('المقطع مفيش بعده مقطع ملاصق — الانتقال محتاج نقطة قطع','err'); return false; }
-  pushHistory('انتقال على القطع'); c.transitionOut={type:type,duration:dur||0.6,intensity:1};
-  if(soundId) fxAddSoundAt(soundId, nxt.start-(dur||0.6)/2);
-  renderAll(); scheduleAutosave(); dirty=true; toast('الانتقال على نقطة القطع عند '+fmtTC(c.start+c.duration),'ok'); return true;
+  const dd=Math.max(0.1,Math.min(5,dur||0.6));
+  pushHistory('انتقال على القطع'); c.transitionOut={type:type,duration:dd,intensity:1,speed:(FX_SPD||1)};
+  if(soundId) fxAddSoundAt(soundId, nxt.start-dd/2);
+  renderAll(); scheduleAutosave(); dirty=true; toast('«'+(TRANSITIONS[type]||type)+'» على القطع عند '+fmtTC(c.start+c.duration)+' — '+dd.toFixed(2)+' ث، سرعة '+(FX_SPD||1)+'x','ok'); return true;
 }
 function fxAddSoundAt(mediaId,at){
   const m=mediaById(mediaId); if(!m) return null; const tr=P.tracks.find(t=>t.kind==='audio'); if(!tr) return null;
@@ -7871,6 +7909,11 @@ function fxDrawTrPrev(g,A,B,p,type){
 /* ---- the dialog ---- */
 const FX_TABS=[{id:'tr',label:'انتقالات'},{id:'tx',label:'نصوص وعناوين'},{id:'ly',label:'طبقات وبلند'},{id:'sh',label:'اهتزاز يد'},{id:'as',label:'أصولي'}];
 let FX_TAB='tr', FX_SOUND='';
+/* transition defaults: duration in seconds and a pace multiplier, remembered between sessions */
+let FX_DUR=0.6, FX_SPD=1;
+const FXL_TSET='mogamal.studio.trset.v1';
+try{ const _s=JSON.parse(localStorage.getItem(FXL_TSET)||'null'); if(_s){ if(isFinite(_s.dur)&&_s.dur>0) FX_DUR=_s.dur; if(isFinite(_s.spd)&&_s.spd>0) FX_SPD=_s.spd; } }catch(e){}
+function fxSaveTSet(){ try{ localStorage.setItem(FXL_TSET, JSON.stringify({dur:FX_DUR, spd:FX_SPD})); }catch(e){} }
 const FX_TEXTS=[
   {id:'tp-auto',name:'عنوان بيصغّر تلقائي',hint:'بيكبّر الخط على قد الشاشة، ولو العنوان طويل بيصغّر لوحده لحد ما يدخل.',content:'عنوان تلقائي',style:{size:96,weight:800,autoscale:true,anim:'zoom'}},
   {id:'tp-box',name:'صندوق نص',hint:'نص جوه صندوق ملوّن — مناسب للعروض والأسعار.',content:'نص جوه صندوق',style:{size:64,weight:700,bg:'rgba(56,189,248,0.92)',color:'#06121c',anim:'pop'}},
@@ -7901,12 +7944,19 @@ function fxLabOpen(mode){
     if(FX_TAB==='tr'){
       const soundOpts=P.media.filter(m=>m.kind==='audio');
       const top=document.createElement('div'); top.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:11.5px;flex-wrap:wrap';
-      top.innerHTML='<span>صوت على الانتقال:</span><select id="fxSnd" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="">بدون</option>'+soundOpts.map(m=>'<option value="'+m.id+'"'+(FX_SOUND===m.id?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select>'+
-        (soundOpts.length?'':'<span style="color:var(--muted2)">استورد ملف صوت من تبويب «أصولي» عشان تربطه</span>')+'<span style="color:var(--muted2)">الانتقال بيتحط على نقطة القطع بين المقطع المحدد والتالي</span>';
-      box.appendChild(top); const sel2=top.querySelector('#fxSnd'); sel2.onchange=()=>{ FX_SOUND=sel2.value; };
+      top.innerHTML='<span>مدة الانتقال:</span><input id="fxDur" type="number" min="0.1" max="5" step="0.05" value="'+FX_DUR+'" style="width:64px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-family:inherit">'+
+        '<span>ث</span><span>السرعة:</span><select id="fxSpd" dir="ltr" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="0.5"'+(FX_SPD===0.5?' selected':'')+'>0.5×</option><option value="1"'+(FX_SPD===1?' selected':'')+'>1×</option><option value="1.5"'+(FX_SPD===1.5?' selected':'')+'>1.5×</option><option value="2"'+(FX_SPD===2?' selected':'')+'>2×</option><option value="3"'+(FX_SPD===3?' selected':'')+'>3×</option></select>'+
+        '<span>صوت على الانتقال:</span><select id="fxSnd" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="">بدون</option>'+soundOpts.map(m=>'<option value="'+m.id+'"'+(FX_SOUND===m.id?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select>'+
+        (soundOpts.length?'':'<span style="color:var(--muted2)">استورد ملف صوت من تبويب «أصولي» عشان تربطه</span>')+
+        '<span style="color:var(--muted2)">الانتقال بيتحط على أقرب نقطة قطع تحت المؤشر — أو على المقطع المحدد لو بعيد عن أي قطع</span>';
+      box.appendChild(top);
+      const durEl=top.querySelector('#fxDur'), spdEl=top.querySelector('#fxSpd'), sel2=top.querySelector('#fxSnd');
+      durEl.onchange=()=>{ const v=parseFloat(durEl.value); FX_DUR=(isFinite(v)?Math.max(0.1,Math.min(5,v)):0.6); durEl.value=FX_DUR; fxSaveTSet(); };
+      spdEl.onchange=()=>{ FX_SPD=parseFloat(spdEl.value)||1; fxSaveTSet(); };
+      sel2.onchange=()=>{ FX_SOUND=sel2.value; };
       const g=grid(); const ids=Object.keys(TRANSITIONS).sort((a,b)=>(fav.includes('tr:'+b)?1:0)-(fav.includes('tr:'+a)?1:0));
       for(const id of ids){ const cv=pcv(); const isP=!!PLUGIN_TR[id];
-        card(g,TRANSITIONS[id]+(isP?' (إضافة)':''),'طبّق على القطع',()=>fxApplyTransition(id,0.6,FX_SOUND),cv,'tr:'+id);
+        card(g,TRANSITIONS[id]+(isP?' (إضافة)':''),'طبّق على القطع',()=>fxApplyTransition(id,FX_DUR,FX_SOUND),cv,'tr:'+id);
         prev.push({cv,draw:(gg,A,B,p)=>fxDrawTrPrev(gg,A,B,p,id)}); }
     } else if(FX_TAB==='tx'){
       const g=grid();
