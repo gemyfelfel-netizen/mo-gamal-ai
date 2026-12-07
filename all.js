@@ -137,7 +137,7 @@ const BASE = {
   stroke: "#000000", strokeW: 8, shadow: 18, shadowColor: "#000000", glow: 0,
   bg: "none", bgColor: "#000000", bgAlpha: 0.62, bgPad: 18, radius: 16,
   anim: "pop", dur: 0.42, easing: "outBack", stagger: 0.55,
-  y: 0.8, maxW: 0.86, lineGap: 1.18, wordSpace: 1.0, grad: 0, gradColor: "#FF7A00",
+  y: 0.8, maxW: 0.86, lineGap: 1.18, wordSpace: 1.0, grad: 0, gradColor: "#FF7A00", align: "center",
   italic: false, rotate: 0
 };
 const STYLES = [
@@ -283,7 +283,11 @@ function drawCaption(ctx, cap, t, S, W, H) {
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
     const baseline = top + li * lineH + fs * 0.82;
-    let x = rtl ? cx + line.w / 2 : cx - line.w / 2;
+    const half = maxW / 2;
+    let x;
+    if (S.align === "start") x = rtl ? cx + half : cx - half;
+    else if (S.align === "end") x = rtl ? cx - half + line.w : cx + half - line.w;
+    else x = rtl ? cx + line.w / 2 : cx - line.w / 2;
     if (S.bg === "pill") {
       const pw = line.w + fs * 0.55, ph = fs * 1.34;
       ctx.save();
@@ -505,7 +509,15 @@ function buildProps() {
     b.addEventListener("click", () => { S.y = y; segs.querySelectorAll(".seg").forEach((x) => x.classList.remove("on")); b.classList.add("on"); upd(); });
     segs.appendChild(b);
   });
-  const yRow = document.createElement("div"); yRow.className = "ctl"; yRow.appendChild(segs); p.appendChild(yRow);
+  const yRow = document.createElement("div"); yRow.className = "ctl"; yRow.appendChild(segs);
+  const al = document.createElement("div"); al.className = "segs";
+  [["يمين", "start"], ["وسط", "center"], ["شمال", "end"]].forEach(([t, v]) => {
+    const b = document.createElement("div"); b.className = "seg" + ((S.align || "center") === v ? " on" : ""); b.textContent = t;
+    b.addEventListener("click", () => { S.align = v; al.querySelectorAll(".seg").forEach((x) => x.classList.remove("on")); b.classList.add("on"); upd(); });
+    al.appendChild(b);
+  });
+  const alRow = document.createElement("div"); alRow.className = "ctl"; alRow.appendChild(al);
+  p.appendChild(dualRow(yRow, alRow));
   const rY = mkRange(0.05, 0.95, 0.01, S.y, (v, el) => { S.y = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
   const rW = mkRange(0.3, 1, 0.02, S.maxW, (v, el) => { S.maxW = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
   p.appendChild(dualRow(ctlRow("ارتفاع", rY, Math.round(S.y * 100) + "%"), ctlRow("عرض", rW, Math.round(S.maxW * 100) + "%")));
@@ -523,11 +535,11 @@ function buildProps() {
 
   const tog = document.createElement("div");
   tog.className = "sec"; tog.style.cursor = "pointer"; tog.style.marginTop = "2px";
-  tog.textContent = "المزيد ▾";
+  if (state.moreOpen) { more.style.display = "block"; tog.textContent = "أقل ▴"; } else tog.textContent = "المزيد ▾";
   tog.addEventListener("click", () => {
-    const open = more.style.display === "none";
-    more.style.display = open ? "block" : "none";
-    tog.textContent = open ? "أقل ▴" : "المزيد ▾";
+    state.moreOpen = more.style.display === "none";
+    more.style.display = state.moreOpen ? "block" : "none";
+    tog.textContent = state.moreOpen ? "أقل ▴" : "المزيد ▾";
   });
   p.appendChild(tog);
   p.appendChild(more);
@@ -1073,6 +1085,15 @@ function wire() {
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.code === "Space") { e.preventDefault(); $("btnPlay").click(); }
+    const cur = state.caps.find((c) => c.id === state.sel);
+    if (cur && (e.key === "]" || e.key === "[")) {
+      e.preventDefault();
+      const d = e.shiftKey ? 0.5 : 0.1;
+      const step = e.key === "]" ? d : -d;
+      cur.start = Math.max(0, cur.start + step); cur.end = Math.max(cur.start + 0.1, cur.end + step);
+      selectCaption(cur.id, false);
+      return;
+    }
     if (e.code === "ArrowRight" && state.hasVideo) { vid.currentTime = clamp(vid.currentTime + 0.5, 0, state.duration); drawStage(); }
     if (e.code === "ArrowLeft" && state.hasVideo) { vid.currentTime = clamp(vid.currentTime - 0.5, 0, state.duration); drawStage(); }
   });
