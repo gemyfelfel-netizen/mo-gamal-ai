@@ -53,6 +53,23 @@ select{cursor:pointer;appearance:none;padding-inline-end:22px;
   background:linear-gradient(180deg,#101419,#0c0f13);
   border-bottom:1px solid var(--line);position:relative;z-index:40;
 }
+/* one row, always reachable: the bar scrolls sideways instead of clipping the last button */
+#topbar{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none}
+#topbar::-webkit-scrollbar{height:0;width:0;display:none}
+#topbar>*{flex:0 0 auto}
+#topbar .spacer{flex:1 1 auto;min-width:6px}
+@media (max-width:1420px){
+  .brand .name{font-size:11.5px;letter-spacing:0}
+  .brand .mark{width:26px;height:26px;font-size:12px}
+  #topbar{gap:4px;padding:0 8px}
+  #topbar .topsep{margin:0 1px}
+  #topbar .tbtn{padding:0 7px;font-size:11.5px}
+}
+@media (max-width:1200px){
+  .brand .sub{display:none}
+  #topbar{gap:3px}
+  #topbar .tbtn{padding:0 6px;font-size:11px}
+}
 .brand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
 .brand .mark{
   width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
@@ -3097,6 +3114,12 @@ function exportMimeFor(format){
   const hit=list.find(f=>f.id===format) || list[0];
   return hit ? hit.mime : '';
 }
+// A resolution preset names the SHORT side: 1080p vertical = 1080x1920, square = 1080x1080, landscape = 1920x1080.
+function dimsForShort(side, ar){
+  const s=Math.max(64, Math.round(Number(side)||1080));
+  const r=(ar>0)?ar:(16/9);
+  return (r>=1)?{w:Math.round(s*r/2)*2, h:s}:{w:s, h:Math.round(s/r/2)*2};
+}
 const RES_LIST=[{label:'480p',h:480},{label:'720p',h:720},{label:'1080p',h:1080},{label:'1440p',h:1440},{label:'4K',h:2160}];
 
 function exportDialog(){
@@ -3110,8 +3133,8 @@ function exportDialog(){
   const body=
     '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
       fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
-    '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes">'+
-      RES_LIST.map(r=>{ const w=Math.round(r.h*ar/2)*2; return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+w+'×'+r.h+'</option>'; }).join('')+
+    '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
+      RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
       '</select></div></div>'+
     '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps">'+
       [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
@@ -3194,7 +3217,7 @@ async function runExport(opts){
   const T0=Math.max(0, opts.from||0);
   const T1=Math.max(T0+0.2, Math.min(duration(), (opts.to==null?duration():opts.to)));
   const ar=P.width/P.height;
-  const W=Math.round(opts.h*ar/2)*2, H=opts.h;
+  const EXD=dimsForShort(opts.h, ar), W=EXD.w, H=EXD.h;
   EXPORT.running=true; EXPORT.cancel=false; EXPORT.done=false; EXPORT.chunks=[]; EXPORT.blob=null; EXPORT.black=0; EXPORT.n=0; EXPORT.blackFail=false;
   EXPORT.opts=opts;
   EXPORT.canvas=document.createElement('canvas');
@@ -5244,7 +5267,7 @@ async function homeRender(){
     const last=live.slice().sort((a,b)=>b.updatedAt-a.updatedAt)[0];
     st.innerHTML='<div class="hm-stat"><b>'+live.length+'</b><span>مشروع</span></div>'+
       '<div class="hm-stat"><b>'+(last?fmtShort(prjDur(last.data)):'—')+'</b><span>آخر مشروع</span></div>'+
-      '<div class="hm-stat"><b>'+(last?(last.data.width||0)+'×'+(last.data.height||0):'—')+'</b><span>أبعاد</span></div>';
+      '<div class="hm-stat"><b>'+(last?('<bdi dir="ltr">'+(last.data.width||0)+'×'+(last.data.height||0)+'</bdi>'):'—')+'</b><span>أبعاد</span></div>';
   }
   if(typeof navigator!=='undefined' && navigator.storage && navigator.storage.estimate){
     try{ const e=await navigator.storage.estimate(); const s=$('#hmStore'); if(s) s.textContent='المستخدم من التخزين: '+fmtSize(e.usage||0)+' من '+fmtSize(e.quota||0); }catch(e){}
@@ -5269,7 +5292,7 @@ async function homeRender(){
     const dur=prjDur(d);
     return '<div class="hm-card" data-card="'+r.id+'">'+
       '<div class="hm-thumb">'+(th?'<img src="'+th+'" alt="">':'<div class="ph">M</div>')+
-        '<div class="hm-badge">'+(d.width||1920)+'×'+(d.height||1080)+(d.aspect?' · '+esc(d.aspect):'')+'</div>'+
+        '<div class="hm-badge"><bdi dir="ltr">'+(d.width||1920)+'×'+(d.height||1080)+'</bdi>'+(d.aspect?' · <bdi dir="ltr">'+esc(d.aspect)+'</bdi>':'')+'</div>'+
         (HOME.tab!=='trash'?'<button class="hm-fav'+(m.fav?' on':'')+'" data-fav="'+r.id+'" title="مفضّل">'+(m.fav?'★':'☆')+'</button>':'')+
       '</div>'+
       '<div class="hm-meta"><b>'+esc(r.name||'بدون اسم')+'</b>'+
@@ -5308,7 +5331,7 @@ function openNewProjectDialog(){
       NP_ASPECTS.map((a,i)=>'<button class="hm-chip'+(i===0?' on':'')+'" data-asp="'+a[0]+'" data-w="'+a[2]+'" data-h="'+a[3]+'">'+esc(a[1])+'</button>').join('')+
     '</div></div></div>'+
     '<div class="row"><label>الدقة</label><div class="ctl"><select id="npRes">'+
-      NP_RES.map(r=>'<option value="'+r[1]+'"'+(r[1]===1080?' selected':'')+'>'+r[0]+(r[1]?' — '+r[1]+'p':'')+'</option>').join('')+
+      NP_RES.map(r=>'<option value="'+r[1]+'"'+(r[1]===1080?' selected':'')+'>'+r[0]+((r[1]&&r[0]!==r[1]+'p')?' — '+r[1]+'p':'')+'</option>').join('')+
     '</select></div></div>'+
     '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="npFps">'+
       [24,25,30,50,60,120].map(f=>'<option value="'+f+'"'+(f===30?' selected':'')+'>'+f+' fps</option>').join('')+
@@ -5322,17 +5345,17 @@ function openNewProjectDialog(){
       '<option value="auto" selected>تلقائي — معاينة سريعة أثناء التشغيل</option>'+
       '<option value="full">كاملة — دقة كاملة دائمًا</option>'+
     '</select></div></div>'+
-    '<div style="margin-top:8px;font-size:11px;color:var(--muted2);line-height:1.9">المقاس النهائي: <b id="npOut">1920×1080</b> · نسبة <b id="npOutA">16:9</b></div>';
+    '<div style="margin-top:8px;font-size:11px;color:var(--muted2);line-height:1.9">المقاس النهائي: <b id="npOut" dir="ltr">1920×1080</b> · نسبة <b id="npOutA" dir="ltr">16:9</b></div>';
   openModal({title:'مشروع جديد', body, wide:true, footer:[
     {label:'إلغاء',onClick:c=>c()},
     {label:'إنشاء المشروع', primary:true, onClick:c=>{
       const name=($('#npName').value||'').trim()||'مشروع جديد';
       const NPc=window.__NP||{asp:'16:9'};
       const asp=NP_ASPECTS.find(a=>a[0]===NPc.asp);
-      const h=parseInt($('#npRes').value,10)||1080;
+      const hRaw=String(($('#npRes')||{}).value||''); const h=(hRaw==='0')?0:(parseInt(hRaw,10)||1080);
       let w,hh;
       if(h===0){ w=clamp(parseInt($('#npW').value,10)||1920,64,7680); hh=clamp(parseInt($('#npH').value,10)||1080,64,7680); }
-      else { const ar=(asp&&asp[0]!=='custom')?(asp[2]/asp[3]):(1920/1080); hh=h; w=Math.round(h*ar/2)*2; }
+      else { const ar=(asp&&asp[0]!=='custom')?(asp[2]/asp[3]):(1920/1080); const d=dimsForShort(h,ar); w=d.w; hh=d.h; }
       const cfg={name, aspect:(asp?asp[0]:'16:9'), width:w, height:hh,
                  fps:parseInt($('#npFps').value,10)||30, bg:$('#npBg').value||'#000000',
                  ws:$('#npWs').value};
@@ -5347,7 +5370,7 @@ function openNewProjectDialog(){
       const h=parseInt($('#npRes').value,10)||0;
       let w,hh;
       if(h===0 || NP.asp==='custom'){ w=parseInt($('#npW').value,10)||1920; hh=parseInt($('#npH').value,10)||1080; }
-      else { const ar=asp[2]/asp[3]; hh=h; w=Math.round(h*ar/2)*2; }
+      else { const ar=asp[2]/asp[3]; const d=dimsForShort(h,ar); w=d.w; hh=d.h; }
       const o=$('#npOut'), oa=$('#npOutA'); if(o) o.textContent=w+'×'+hh; if(oa) oa.textContent=NP.asp;
     };
     $$('#npAsp [data-asp]').forEach(b=>b.onclick=()=>{
@@ -5376,7 +5399,7 @@ function startNewProject(cfg){
   homeHide();
   renderAll(); fitStage(); updateHistoryUI(); dirty=true;
   persist(true); setSaveState('saved');
-  toast('مشروع جديد: '+P.name+' — '+P.width+'×'+P.height+' · '+P.fps+'fps','ok');
+  toast('مشروع جديد: '+P.name+' — '+P.width+'x'+P.height+' · '+P.fps+'fps','ok');
   if(old && old.id) setTimeout(()=>{ try{ homeRender(); }catch(e){} }, 300);
 }
 
@@ -5712,8 +5735,8 @@ function exportDialog(){
     '<div id="exVideoRows">'+
       '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
         fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
-      '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes">'+
-        RES_LIST.map(r=>{ const w=Math.round(r.h*ar/2)*2; return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+w+'×'+r.h+'</option>'; }).join('')+
+      '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
+        RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
         '</select></div></div>'+
       '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps">'+
         [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
