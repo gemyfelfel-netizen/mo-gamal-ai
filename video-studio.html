@@ -3196,47 +3196,6 @@ function defaultResShort(ar){
   return best.h;
 }
 
-function exportDialog(){
-  const fmts=exportFormats();
-  if(!fmts.length){
-    openModal({title:'داونلود الفيديو', body:'<div style="line-height:2">هذا المتصفح لا يدعم تسجيل الفيديو (MediaRecorder). استخدم Chrome أو Edge حديثًا لداونلود ملف فيديو حقيقي.</div>',
-      footer:[{label:'إغلاق',onClick:c=>c()}]});
-    return;
-  }
-  const ar=P.width/P.height;
-  const body=
-    '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
-      fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
-    '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
-      RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===defaultResShort(ar)?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
-      '</select></div></div>'+
-    '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps" dir="ltr">'+
-      [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
-    '<div class="row"><label>الجودة</label><div class="ctl"><select id="exQ">'+
-      '<option value="2500000">منخفضة</option><option value="6000000" selected>متوسطة</option><option value="12000000">عالية</option><option value="custom">مخصص (بتريت)</option></select></div></div>'+
-    '<div class="row hide" id="exBitRow"><label>بتريت (bps)</label><div class="ctl"><input type="number" id="exBit" value="6000000" min="200000" step="100000"></div></div>'+
-    '<div class="row"><label>الصوت</label><div class="ctl"><label style="display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--text)"><input type="checkbox" id="exAudio" checked> تضمين الصوت</label></div></div>'+
-    '<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:11.5px;line-height:1.9">'+
-      'الداونلود يسجّل نفس الإطارات التي تراها في المعاينة، بالدقة المختارة. المدة: <b>'+fmtTC(duration())+'</b>. التسجيل يتم بالزمن الحقيقي، فاترك التبويب مفتوحًا حتى ينتهي.'+
-      '<div style="color:var(--muted2);margin-top:4px">الصيغ المدعومة في متصفحك: '+fmts.map(f=>esc(f.label)).join(' · ')+'</div>'+
-    '</div>';
-  openModal({title:'داونلود الفيديو', body:body, wide:true, footer:[
-    {label:'إلغاء',onClick:c=>c()},
-    {label:'داونلود',primary:true,onClick:c=>{
-      const fi=parseInt(($('#exFmt')||{}).value,10)||0;
-      const f=fmts[fi]||fmts[0];
-      const opts={ format:f.id, mime:f.mime,
-                   h:parseInt(($('#exRes')||{}).value,10)||1080,
-                   fps:parseInt(($('#exFps')||{}).value,10)||30,
-                   bitrate:bitrateValue(),
-                   audio:($('#exAudio')?$('#exAudio').checked:true) };
-      c();
-      setTimeout(()=>runExport(opts),30);
-    }}
-  ], onOpen:()=>{
-    const q=$('#exQ'); if(q) q.onchange=()=>{ const r=$('#exBitRow'); if(r) r.classList.toggle('hide', q.value!=='custom'); };
-  }});
-}
 function bitrateValue(){
   const q=$('#exQ'); if(!q) return 6000000;
   if(q.value==='custom'){ const b=parseInt($('#exBit')?$('#exBit').value:6000000,10); return isFinite(b)&&b>100000?b:6000000; }
@@ -3501,15 +3460,47 @@ function finishExport(mime){
         ? '<audio src="'+EXPORT.url+'" controls style="width:100%;border-radius:8px"></audio>'
         : '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>')+
       '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(EXPORT.opts&&EXPORT.opts.to!=null?(EXPORT.opts.to-(EXPORT.opts.from||0)):duration())+' — '+(EXPORT.opts.mode==='audio'?'صوت فقط':(EXPORT.opts.h+'p '+EXPORT.opts.fps+'fps'))+'</div>'+
+      fpsLineHTML()+
     '</div>',
     footer:[
       {label:'داونلود', primary:true, onClick:()=>downloadExport()},
       {label:'داونلود من جديد', onClick:(c)=>{ c(); exportDialog(); }},
       {label:'إغلاق', onClick:c=>c()}
-    ]});
+    ].concat(fpsSlow()?[{label:'أعد الداونلود بدقة '+lowerResLabel(), onClick:(c)=>{ c(); runExport(Object.assign({},EXPORT.opts,{h:lowerResH()})); }}]:[])});
   toast('جاهز للداونلود: '+fmtSize(blob.size),'ok');
   audioCheckAfterExport(blob, closeReady);
 }
+/* How many frames actually went into the file, against how many seconds of timeline.
+   The recorder is paced at the target rate, so a machine that cannot draw and encode in time
+   writes fewer frames per second of timeline - that number is what he would see on YouTube. */
+function exportFpsStats(){
+  const o=EXPORT.opts||{};
+  const f=EXPORT.frames||{};
+  const dur=Math.max(0.05,(o.to!=null?(o.to-(o.from||0)):duration()));
+  const target=Math.max(1,parseInt(o.fps,10)||30);
+  const written=(f.emitted!=null?f.emitted:(EXPORT.n||0));
+  if(!written) return null;
+  return {written, dur, target, achieved:written/dur, dropped:EXPORT.dropped||0};
+}
+function fpsSlow(){ const s=exportFpsStats(); return !!(s && s.achieved < s.target*0.85); }
+function fpsLineHTML(){
+  const st=exportFpsStats();
+  if(!st) return '';
+  const a=st.achieved, t=st.target;
+  const ok=a>=t*0.85;
+  const col=ok?'var(--muted2)':'#fed7aa';
+  const bg=ok?'transparent':'rgba(180,83,9,.16)';
+  const bd=ok?'none':'1px solid #b45309';
+  const txt='إطارات اتبعتت للسجل: '+st.written+' في '+st.dur.toFixed(2)+' ثانية ≈ '+a.toFixed(1)+' إطار/ث'+(ok?'':' — المطلوب '+t+'، الماكينة ما لحقتش');
+  return '<div style="font-size:11.5px;color:'+col+';background:'+bg+';border:'+bd+';border-radius:8px;padding:6px 9px;line-height:1.8">'+esc(txt)+
+    (ok?'':'<div style="color:var(--muted2);margin-top:2px">لو نزّلته كده ممكن يطلع متقطع. جرّب دقة أقل من الزرار تحت، أو اقفل البرامج التانية وسيبه لوحده.</div>')+'</div>';
+}
+function lowerResH(){
+  const cur=parseInt((EXPORT.opts||{}).h,10)||1080;
+  const list=RES_LIST.map(r=>r.h).filter(h=>h<cur);
+  return list.length?list[list.length-1]:Math.max(360,Math.round(cur/2));
+}
+function lowerResLabel(){ return lowerResH()+'p'; }
 /* Read the file we just made back and listen to its audio. If the timeline had sound and the
    recorded audio is silent, say it plainly instead of reporting a clean success. */
 async function audioCheckAfterExport(blob, closeReady){
