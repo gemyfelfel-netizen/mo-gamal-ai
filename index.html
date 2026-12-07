@@ -575,6 +575,21 @@ html[lang="en"] .aist-foot, html[lang="en"] .aist-check, html[lang="en"] .aist-p
 .file-button { font: inherit; cursor: pointer; padding: 8px 16px; }
 .file-button.is-compact { padding: 6px 14px; }
 body { margin: 0; }
+
+/* --- وضع الاستوديو الكامل: لما استوديو يكون مفتوح جوّه الصفحة، بنخفي شريط البحث
+   والقائمة الجانبية ونسيب المحرّر ياخد الشاشة كلها. زرار صغير ثابت بيرجّع الواجهة. --- */
+body.mg-focus .aist-side{display:none!important}
+body.mg-focus .aist-top{display:none!important}
+body.mg-focus .aist-main{padding:0!important;height:100vh!important;overflow:hidden!important}
+body.mg-focus .aist-embed{padding:0!important;margin:0!important;height:100vh!important;max-width:none!important;width:100%!important;border-radius:0!important}
+body.mg-focus .aist-embed iframe{height:100vh!important;min-height:0!important;border-radius:0!important;width:100%!important}
+body.mg-focus{overflow:hidden}
+#mgShellBtn{position:fixed;top:10px;left:10px;z-index:2147483000;display:none;align-items:center;gap:6px;
+  font:600 12px/1 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#eef0ff;cursor:pointer;
+  background:rgba(16,20,40,.82);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 12px;
+  backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#mgShellBtn:hover{background:rgba(30,36,70,.95)}
+#mgShellBtn.on{display:inline-flex}
 </style><script>
 /* فوتو مو جمال: لغة محرّر الصور عربية افتراضيًا لو الزائر مختارش لغة بنفسه. */
 (function(){try{var K='photocraft.preferences';var raw=localStorage.getItem(K);var p={};
@@ -669,4 +684,47 @@ react-dom/cjs/react-dom.production.min.js:
    * LICENSE file in the root directory of this source tree.
    *)
 */
-</script></body></html>
+</script>
+<script>
+/* الاستوديوهات جوّه الصفحة بتاخد الشاشة كلها افتراضيًا، مع زرار صغير بيرجّع واجهة الموقع.
+   كل استوديو بيتفتكر لوحده: لو رجّعت الواجهة مرة، بيفضل يفتح بالواجهة لحد ما ترجّعه تاني. */
+(function(){
+  var KEY='mogamal.shell.focus.';
+  var btn=document.createElement('button');
+  btn.id='mgShellBtn'; btn.type='button';
+  btn.innerHTML='<span aria-hidden="true">\u25A6</span><span>\u0627\u0644\u0648\u0627\u062C\u0647\u0629</span>';
+  btn.title='\u0625\u0638\u0647\u0627\u0631 \u0648\u0627\u062C\u0647\u0629 \u0627\u0644\u0645\u0648\u0642\u0639';
+  var btn2=document.createElement('button');
+  btn2.id='mgFullBtn'; btn2.type='button';
+  btn2.innerHTML='<span aria-hidden="true">\u26F6</span><span>\u0634\u0627\u0634\u0629 \u0643\u0627\u0645\u0644\u0629</span>';
+  btn2.title='\u0634\u0627\u0634\u0629 \u0643\u0627\u0645\u0644\u0629 \u0644\u0644\u0627\u0633\u062A\u0648\u062F\u064A\u0648';
+  btn2.style.cssText='position:fixed;top:10px;left:10px;z-index:2147483000;display:none;align-items:center;gap:6px;font:600 12px/1 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:#0b1020;cursor:pointer;background:#dfe6ff;border:1px solid rgba(0,0,0,.25);border-radius:999px;padding:8px 12px;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+  function embed(){ return document.querySelector('.aist-embed iframe'); }
+  function key(f){ return KEY + (f.getAttribute('src')||''); }
+  function apply(){
+    var f=embed();
+    if(!f){ document.body.classList.remove('mg-focus'); btn.classList.remove('on'); btn2.style.display='none'; return; }
+    var pref=null; try{ pref=localStorage.getItem(key(f)); }catch(e){}
+    var focus = pref!=='off';
+    document.body.classList.toggle('mg-focus', focus);
+    btn.classList.toggle('on', focus);
+    btn2.style.display = focus ? 'none' : 'inline-flex';
+  }
+  function set(focus){
+    var f=embed(); if(!f) return;
+    try{ localStorage.setItem(key(f), focus?'on':'off'); }catch(e){}
+    apply();
+  }
+  btn.addEventListener('click', function(){ set(false); });
+  btn2.addEventListener('click', function(){ set(true); });
+  function boot(){
+    if(!document.body) return setTimeout(boot, 50);
+    document.body.appendChild(btn); document.body.appendChild(btn2);
+    apply();
+    new MutationObserver(function(){ apply(); }).observe(document.body,{childList:true,subtree:true});
+    window.addEventListener('resize', apply);
+  }
+  boot();
+})();
+</script>
+</body></html>
