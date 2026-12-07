@@ -4,7 +4,495 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>MO GAMAL — فوتو مو جمال</title>
-  
+
+<!-- =========================================================================
+     مشاريعي — projects layer (stage 1)
+     Saves every project the visitor works on inside this browser, and lists
+     them on the start screen so they are waiting when they come back.
+
+     Storage is IndexedDB (durable, not sessionStorage) and every record carries
+     an owner: {kind, id} plus a flat ownerKey of "kind:id". Today the owner is
+     "browser:<random id from localStorage>". When Google sign-in lands, set
+     OWNER to {kind:'account', id:<google sub>} and call
+     window.mgProjects.migrateOwner('browser:<id>','account:<sub>'); every read
+     and write in this layer already filters on ownerKey, so the list follows
+     with no other change. Nothing here talks to a server, and no account
+     concept is exposed to the visitor yet.
+     ========================================================================= -->
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- owner / schema ------------------------------------------- */
+  var BROWSER_KEY = 'mogamal.projects.browserId';
+  function getBrowserId() {
+    try {
+      var v = localStorage.getItem(BROWSER_KEY);
+      if (!v) {
+        v = 'b-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem(BROWSER_KEY, v);
+      }
+      return v;
+    } catch (e) { return 'b-ephemeral'; }
+  }
+  var OWNER = { kind: 'browser', id: getBrowserId() };
+  function ownerKeyOf(o) { return o.kind + ':' + o.id; }
+  var OWNER_KEY = ownerKeyOf(OWNER);
+
+  var DB_NAME = 'mogamal-projects', DB_VERSION = 1, STORE = 'projects';
+  var dbPromise = null;
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          var s = db.createObjectStore(STORE, { keyPath: 'id' });
+          s.createIndex('byOwner', 'ownerKey', { unique: false });
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return dbPromise;
+  }
+  function store(mode) {
+    return openDb().then(function (db) {
+      return db.transaction(STORE, mode).objectStore(STORE);
+    });
+  }
+  function p(req) {
+    return new Promise(function (res, rej) {
+      req.onsuccess = function () { res(req.result); };
+      req.onerror = function () { rej(req.error); };
+    });
+  }
+  function listProjects() {
+    return store('readonly')
+      .then(function (s) { return p(s.index('byOwner').getAll(OWNER_KEY)); })
+      .then(function (rows) {
+        return (rows || []).sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+      });
+  }
+  function getProject(id) { return store('readonly').then(function (s) { return p(s.get(id)); }); }
+  function putProject(rec) { return store('readwrite').then(function (s) { return p(s.put(rec)); }); }
+  function deleteProject(id) { return store('readwrite').then(function (s) { return p(s.delete(id)); }); }
+
+  function newId() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  /* ---------- UI (built here, so the page markup stays the app's own) --- */
+  var CSS = ''
+    + '@font-face{font-family:"CairoLocal";src:url("./fonts/cairo/Cairo.ttf") format("truetype");font-display:swap}'
+    + '#mg-btn,#mg-panel,#mg-toast{direction:rtl;font-family:"CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif}'
+    + '#mg-btn{position:fixed;left:12px;bottom:12px;z-index:20;display:flex;align-items:center;gap:8px;'
+    + 'background:rgba(32,32,32,.94);color:#f0f0f0;border:1px solid #4a4a4a;border-radius:999px;'
+    + 'padding:8px 14px;font-size:14px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}'
+    + '#mg-btn:hover{background:#3a3a3a;border-color:#6a6a6a}'
+    + '#mg-btn b{background:#c9a227;color:#1b1b1b;border-radius:999px;padding:2px 7px;font-size:12px;font-weight:700}'
+    + '#mg-btn b[hidden]{display:none}'
+    + '#mg-panel{position:fixed;left:12px;bottom:56px;z-index:20;width:340px;max-height:min(70vh,560px);display:flex;flex-direction:column;'
+    + 'background:rgba(28,28,28,.98);color:#eee;border:1px solid #4a4a4a;border-radius:12px;box-shadow:0 10px 34px rgba(0,0,0,.55);overflow:hidden}'
+    + '#mg-panel[hidden]{display:none}'
+    + '.mg-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #3a3a3a;font-size:15px;font-weight:700}'
+    + '.mg-head button{background:none;border:0;color:#bbb;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}'
+    + '.mg-head button:hover{color:#fff}'
+    + '#mg-list{overflow:auto;padding:6px;flex:1}'
+    + '.mg-item{border:1px solid #3a3a3a;border-radius:10px;padding:8px 10px;margin:0 0 6px}'
+    + '.mg-item:hover{border-color:#5a5a5a;background:rgba(255,255,255,.03)}'
+    + '.mg-name{font-size:14px;font-weight:700;word-break:break-word}'
+    + '.mg-name input{width:100%;box-sizing:border-box;background:#1b1b1b;color:#fff;border:1px solid #6a6a6a;border-radius:6px;padding:3px 6px;font:inherit}'
+    + '.mg-meta{color:#9a9a9a;font-size:11.5px;margin:2px 0 7px}'
+    + '.mg-actions{display:flex;gap:6px;flex-wrap:wrap}'
+    + '.mg-actions button{background:#333;color:#eaeaea;border:1px solid #4a4a4a;border-radius:7px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer}'
+    + '.mg-actions button:hover{background:#414141;border-color:#6a6a6a}'
+    + '.mg-actions button[data-act="del"]{color:#e88}'
+    + '.mg-actions button[data-act="del"][data-confirm="1"]{background:#5a1d1d;border-color:#8a3a3a;color:#ffd7d7}'
+    + '.mg-empty{color:#9a9a9a;font-size:13px;line-height:1.7;padding:12px 10px}'
+    + '.mg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-top:1px solid #3a3a3a;font-size:12px;color:#9a9a9a}'
+    + '.mg-import{cursor:pointer;background:#333;color:#eaeaea;border:1px solid #4a4a4a;border-radius:7px;padding:5px 10px;font-size:12.5px}'
+    + '.mg-import:hover{background:#414141}'
+    + '.mg-import input{display:none}'
+    + '#mg-toast{position:fixed;left:12px;bottom:56px;z-index:30;max-width:340px;background:#c9a227;color:#1b1b1b;'
+    + 'border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5)}'
+    + '#mg-toast[hidden]{display:none}'
+    + '#mg-toast[data-kind="error"]{background:#7a2b2b;color:#ffe9e9}'
+    + '#photocraft_stopped{z-index:40}';
+
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  var ui = {};
+  function buildUi() {
+    var style = el('style');
+    style.textContent = CSS;
+    document.head.appendChild(style);
+
+    ui.panel = el('div', { id: 'mg-panel', hidden: '', role: 'dialog', 'aria-label': 'مشاريعي' });
+    var head = el('div', { class: 'mg-head' });
+    head.appendChild(el('span', null, 'مشاريعي'));
+    ui.close = el('button', { type: 'button', title: 'إغلاق', 'aria-label': 'إغلاق' }, '×');
+    head.appendChild(ui.close);
+    ui.list = el('div', { id: 'mg-list' });
+    var foot = el('div', { class: 'mg-foot' });
+    var impLabel = el('label', { class: 'mg-import' }, 'استيراد ملف PSD');
+    ui.file = el('input', { id: 'mg-file', type: 'file', accept: '.psd,image/vnd.adobe.photoshop', multiple: '' });
+    impLabel.appendChild(ui.file);
+    foot.appendChild(impLabel);
+    ui.count = el('span', { id: 'mg-count' });
+    foot.appendChild(ui.count);
+    ui.panel.appendChild(head);
+    ui.panel.appendChild(ui.list);
+    ui.panel.appendChild(foot);
+
+    ui.btn = el('button', { id: 'mg-btn', type: 'button', title: 'المشاريع المحفوظة على الموقع' });
+    ui.btn.appendChild(el('span', null, 'مشاريعي'));
+    ui.badge = el('b', { id: 'mg-badge', hidden: '' }, '0');
+    ui.btn.appendChild(ui.badge);
+
+    ui.toast = el('div', { id: 'mg-toast', hidden: '', role: 'status' });
+
+    document.body.appendChild(ui.panel);
+    document.body.appendChild(ui.btn);
+    document.body.appendChild(ui.toast);
+
+    ui.btn.addEventListener('click', function () { setPanel(ui.panel.hidden); });
+    document.addEventListener('mousedown', function (e) {
+      if (ui.panel.hidden) return;
+      if (ui.panel.contains(e.target) || ui.btn.contains(e.target)) return;
+      setPanel(false);
+    }, true);
+    ui.close.addEventListener('click', function () { setPanel(false); });
+    ui.file.addEventListener('change', onImport);
+    ui.list.addEventListener('click', onListClick);
+  }
+
+  var toastTimer = null;
+  function toast(msg, kind) {
+    if (!ui.toast) return;
+    ui.toast.textContent = msg;
+    if (kind) ui.toast.setAttribute('data-kind', kind); else ui.toast.removeAttribute('data-kind');
+    ui.toast.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { ui.toast.hidden = true; }, 4200);
+  }
+
+  function setPanel(open) {
+    if (!ui.panel) return;
+    ui.panel.hidden = !open;
+    if (!open) { try { sessionStorage.setItem('mogamal.projects.dismissed', '1'); } catch (e) {} }
+  }
+
+  function fmtDate(ts) {
+    try {
+      return new Date(ts).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return new Date(ts).toISOString().slice(0, 16).replace('T', ' '); }
+  }
+  function fmtSize(n) {
+    if (!n && n !== 0) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  var lastRows = [];
+  function renderList() {
+    if (!ui.list) return Promise.resolve();
+    return listProjects().then(function (rows) {
+      lastRows = rows;
+      ui.badge.textContent = String(rows.length);
+      ui.badge.hidden = rows.length === 0;
+      ui.count.textContent = rows.length ? rows.length + ' مشروع' : '';
+      ui.list.textContent = '';
+      if (!rows.length) {
+        ui.list.appendChild(el('div', { class: 'mg-empty' },
+          'لسه مفيش مشاريع محفوظة على الموقع. افتح صورة واشتغل عليها, ولما تحفظ (Ctrl+S) هتلاقي المشروع هنا في المرة الجاية.'));
+        return;
+      }
+      rows.forEach(function (r) {
+        var item = el('div', { class: 'mg-item', 'data-id': r.id });
+        var name = el('div', { class: 'mg-name' }, r.name);
+        item.appendChild(name);
+        var meta = el('div', { class: 'mg-meta' });
+        meta.appendChild(document.createTextNode(fmtDate(r.updatedAt) + ' · '));
+        var size = el('bdi', { dir: 'ltr' }, fmtSize(r.size));
+        meta.appendChild(size);
+        item.appendChild(meta);
+        var acts = el('div', { class: 'mg-actions' });
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'open' }, 'فتح'));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'rename' }, 'تسمية'));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'del' }, 'حذف'));
+        item.appendChild(acts);
+        ui.list.appendChild(item);
+      });
+    }).catch(function (err) {
+      console.warn('[projects] list failed', err);
+      if (ui.list) {
+        ui.list.textContent = '';
+        ui.list.appendChild(el('div', { class: 'mg-empty' }, 'مش قادر أقرأ المشاريع من المتصفح. جرّب تعمل تحديث للصفحة.'));
+      }
+    });
+  }
+
+  function onListClick(ev) {
+    var b = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+    if (!b) return;
+    var item = b.closest('.mg-item');
+    if (!item) return;
+    var id = item.getAttribute('data-id');
+    var act = b.getAttribute('data-act');
+    var rec = lastRows.filter(function (r) { return r.id === id; })[0];
+    if (!rec) return;
+    if (act === 'open') return openProject(rec);
+    if (act === 'rename') return startRename(item, rec);
+    if (act === 'del') return confirmDelete(b, item, rec);
+  }
+
+  function startRename(item, rec) {
+    var holder = item.querySelector('.mg-name');
+    if (!holder || holder.querySelector('input')) return;
+    holder.textContent = '';
+    var input = el('input', { type: 'text', value: rec.name, 'aria-label': 'اسم المشروع' });
+    holder.appendChild(input);
+    input.focus();
+    input.select();
+    var done = false;
+    function commit(save) {
+      if (done) return;
+      done = true;
+      var v = (input.value || '').trim();
+      if (!save || !v || v === rec.name) { renderList(); return; }
+      rec.name = v;
+      rec.updatedAt = Date.now();
+      putProject(rec).then(function () { toast('اتغير الاسم'); renderList(); })
+        .catch(function () { toast('مش قادر أحفظ الاسم', 'error'); renderList(); });
+    }
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+    });
+    input.addEventListener('blur', function () { commit(true); });
+  }
+
+  function confirmDelete(btn, item, rec) {
+    if (btn.getAttribute('data-confirm') !== '1') {
+      btn.setAttribute('data-confirm', '1');
+      btn.textContent = 'متأكد؟';
+      setTimeout(function () {
+        if (btn.getAttribute('data-confirm') === '1') {
+          btn.removeAttribute('data-confirm');
+          btn.textContent = 'حذف';
+        }
+      }, 5000);
+      return;
+    }
+    deleteProject(rec.id).then(function () {
+      if (currentId === rec.id) currentId = null;
+      toast('اتحذف المشروع');
+      renderList();
+    }).catch(function () { toast('مش قادر أحذف المشروع', 'error'); });
+  }
+
+  /* ---------- opening a stored project in the editor -------------------- */
+  var currentId = null;
+
+  function openProject(rec) {
+    if (!window.wasmBindings) { toast('المحرّر لسه بيتحمّل, استنى ثانية', 'error'); return; }
+    var file;
+    try {
+      file = new File([rec.blob], rec.fileName || (rec.name + '.psd'), {
+        type: rec.mime || 'image/vnd.adobe.photoshop', lastModified: rec.updatedAt || Date.now()
+      });
+    } catch (e) { toast('الملف المحفوظ تالف', 'error'); return; }
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    var target = document.getElementById('photocraft_canvas') || document.body;
+    var rect = target.getBoundingClientRect();
+    var init = {
+      bubbles: true, cancelable: true, composed: true,
+      clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+      screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2,
+      dataTransfer: dt
+    };
+    try {
+      target.dispatchEvent(new DragEvent('dragenter', init));
+      target.dispatchEvent(new DragEvent('dragover', init));
+      target.dispatchEvent(new DragEvent('drop', init));
+    } catch (e) {
+      toast('مش قادر أفتح المشروع في المحرّر', 'error');
+      return;
+    }
+    currentId = rec.id;
+    setPanel(false);
+    toast('بيفتح: ' + rec.name);
+  }
+
+  /* ---------- capturing the app's own saves ----------------------------- */
+  var blobByUrl = new Map();
+  var origCreate = URL.createObjectURL;
+  if (origCreate) {
+    URL.createObjectURL = function (obj) {
+      var url = origCreate.apply(URL, arguments);
+      try {
+        if (obj instanceof Blob) {
+          blobByUrl.set(url, obj);
+          if (blobByUrl.size > 24) {
+            var first = blobByUrl.keys().next();
+            if (!first.done) blobByUrl.delete(first.value);
+          }
+        }
+      } catch (e) {}
+      return url;
+    };
+  }
+
+  function isProject(blob, fileName) {
+    if (!blob) return false;
+    if (blob.type === 'image/vnd.adobe.photoshop') return true;
+    return /\.psd$/i.test(fileName || '');
+  }
+
+  function handleAnchor(a) {
+    if (!a || a.tagName !== 'A') return;
+    var href = a.getAttribute('href') || '';
+    if (href.indexOf('blob:') !== 0) return;
+    var blob = blobByUrl.get(href);
+    if (!blob || !isProject(blob, a.getAttribute('download'))) return;
+    if (a.__mgHandled === href) return;
+    a.__mgHandled = href;
+    queueSave(blob, a.getAttribute('download') || '');
+  }
+
+  var origClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    try { handleAnchor(this); } catch (e) { console.warn('[projects] capture', e); }
+    return origClick.apply(this, arguments);
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    if (a) { try { handleAnchor(a); } catch (err) { console.warn('[projects] capture', err); } }
+  }, true);
+
+  function prettyName(fileName) {
+    var n = (fileName || '').replace(/\.[^.]+$/, '').trim();
+    return n || ('مشروع ' + new Date().toLocaleDateString('ar-EG-u-nu-latn'));
+  }
+
+  var saveChain = Promise.resolve();
+  function queueSave(blob, fileName) {
+    saveChain = saveChain
+      .then(function () { return storeSavedProject(blob, fileName); })
+      .catch(function (err) {
+        console.warn('[projects] save failed', err);
+        var quota = err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
+        toast(quota ? 'مساحة المتصفح خلصت. امسح مشروع قديم وجرّب تاني' : 'تعذّر حفظ المشروع في مشاريعي', 'error');
+      });
+    return saveChain;
+  }
+
+  function storeSavedProject(blob, fileName) {
+    var name = prettyName(fileName);
+    return listProjects().then(function (rows) {
+      var rec = null;
+      if (currentId) rec = rows.filter(function (r) { return r.id === currentId; })[0] || null;
+      if (!rec) rec = rows.filter(function (r) { return r.name === name; })[0] || null;
+      var now = Date.now();
+      var next = rec
+        ? Object.assign({}, rec)
+        : { id: newId(), owner: OWNER, ownerKey: OWNER_KEY, createdAt: now, schema: 1 };
+      next.owner = OWNER;
+      next.ownerKey = OWNER_KEY;
+      // a name the visitor set stays put: a later save only refreshes the bytes
+      next.name = (rec && rec.name) ? rec.name : name;
+      next.fileName = fileName || (name + '.psd');
+      next.mime = blob.type || 'image/vnd.adobe.photoshop';
+      next.blob = blob;
+      next.size = blob.size;
+      next.updatedAt = now;
+      return putProject(next).then(function () {
+        currentId = next.id;
+        renderList();
+        toast('اتحفظ في مشاريعي: ' + next.name);
+        askPersistence();
+      });
+    });
+  }
+
+  var askedPersistence = false;
+  function askPersistence() {
+    if (askedPersistence) return;
+    askedPersistence = true;
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    } catch (e) {}
+  }
+
+  function onImport(ev) {
+    var files = ev.target.files;
+    if (!files || !files.length) return;
+    var arr = Array.prototype.slice.call(files);
+    ev.target.value = '';
+    arr.reduce(function (chain, f) {
+      return chain.then(function () {
+        return new Promise(function (res) {
+          var reader = new FileReader();
+          reader.onload = function () {
+            var blob = new Blob([reader.result], { type: f.type || 'image/vnd.adobe.photoshop' });
+            queueSave(blob, f.name).then(res, res);
+          };
+          reader.onerror = function () { toast('مش قادر أقرأ الملف: ' + f.name, 'error'); res(); };
+          reader.readAsArrayBuffer(f);
+        });
+      });
+    }, Promise.resolve());
+  }
+
+  /* ---------- start ----------------------------------------------------- */
+  function start() {
+    buildUi();
+    renderList();
+    var dismissed = false;
+    try { dismissed = sessionStorage.getItem('mogamal.projects.dismissed') === '1'; } catch (e) {}
+    listProjects().then(function (rows) {
+      if (rows.length && !dismissed) setPanel(true);
+    }).catch(function () {});
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+
+  /* stage-2 hook: re-key stored projects to an account owner */
+  window.mgProjects = {
+    ownerKey: function () { return OWNER_KEY; },
+    migrateOwner: function (fromKey, toKey) {
+      if (!fromKey || !toKey || fromKey === toKey) return Promise.resolve(0);
+      return store('readwrite').then(function (s) {
+        return p(s.index('byOwner').getAll(fromKey)).then(function (rows) {
+          var parts = toKey.split(':');
+          return rows.reduce(function (chain, r) {
+            return chain.then(function () {
+              r.ownerKey = toKey;
+              r.owner = { kind: parts[0], id: parts.slice(1).join(':') };
+              return p(s.put(r));
+            });
+          }, Promise.resolve()).then(function () { return rows.length; });
+        });
+      });
+    }
+  };
+})();
+</script>
+
 <script type="module">
 import init, * as bindings from './photocraft-web-boot-f1b57f4718fcff8.js';
 const wasm = await init({ module_or_path: './photocraft-web-boot-f1b57f4718fcff8_bg.wasm' });
