@@ -729,9 +729,9 @@ react-dom/cjs/react-dom.production.min.js:
 </script>
 
 <script>
-/* تسخين ملف المحرّر الكبير (15.6 ميجا) قبل ما المستخدم يفتح الاستوديو، عشان أول ضغطة
-   تبقى سريعة. مش بنغيّر حاجة في تحميل الاستوديو نفسه: نفس الملف، نفس اللحظة اللي بيبدأ
-   فيها المحرّر. إحنا بس بنخلي المتصفح يجيبه بدري ويسيبه في الكاش. */
+/* تسخين ملف المحرّر الكبير (15.6 ميجا) بس لما المستخدم يبقى ناوي يفتح استوديو:
+   الماوس ييجي على كارت استوديو، أو يلمس الكارت. مفيش تحميل في الخلفية من غير سبب،
+   عشان مش بنستهلك باقة حد من غير ما يطلب. مفيش أي تغيير في تحميل الاستوديو نفسه. */
 (function(){
   var URL='photo-studio/app/photocraft-web-caa57f60c12c8283.part-aa';
   var started=false;
@@ -745,16 +745,13 @@ react-dom/cjs/react-dom.production.min.js:
         .catch(function(){});
     }catch(e){}
   }
-  function idle(){
-    if('requestIdleCallback' in window){ requestIdleCallback(function(){ setTimeout(warm,1200); },{timeout:5000}); }
-    else { setTimeout(warm,3000); }
-  }
-  if(document.readyState==='complete') idle(); else window.addEventListener('load', idle);
-  document.addEventListener('pointerover', function(e){
+  function intent(e){
     var t=e.target; if(!t||!t.closest) return;
     var el=t.closest('button,a,.aist-vcard,.aist-card');
     if(el && /\u0641\u0648\u062A\u0648|\u0635\u0648\u0631|\u0627\u0633\u062A\u0648\u062F\u064A\u0648/.test(el.textContent||'')) warm();
-  }, {passive:true});
+  }
+  document.addEventListener('pointerover', intent, {passive:true});
+  document.addEventListener('touchstart', intent, {passive:true});
 })();
 </script>
 </body></html>
