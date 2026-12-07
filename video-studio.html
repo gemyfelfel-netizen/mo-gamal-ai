@@ -2755,6 +2755,36 @@ function setLibTab(tab){
   }
 })();
 
+/* ---- overlay track + blend, shown at the top of the inspector ---- */
+function blendGroupHTML(c){
+  const bl=c.blend||'normal';
+  const vt=P.tracks.filter(t=>t.kind==='video'||t.kind==='overlay');
+  const target=vt.find(t=>t.kind==='overlay'&&t.id!==c.trackId)||vt.find(t=>t.id!=='V1'&&t.id!==c.trackId)||vt[1];
+  const onOverlay = c.trackId && (P.tracks.find(t=>t.id===c.trackId)||{}).kind==='overlay';
+  return grp('الدمج والطبقة العلوية',
+    '<div class="row"><label>وضع الدمج</label><div class="ctl"><select id="s2Blend">'+
+      Object.keys(BLENDS).map(b=>'<option value="'+b+'"'+(bl===b?' selected':'')+'>'+BLENDS[b]+'</option>').join('')+
+    '</select></div></div>'+
+    '<div class="row"><button class="mini" id="s2ToOverlay" style="width:100%;padding:5px">'+
+      (onOverlay?'المقطع على مسار الطبقات ('+esc((P.tracks.find(t=>t.id===c.trackId)||{}).name||'')+') — انقله لمسار تاني':
+       (target?'انقل المقطع لمسار الطبقات ('+esc(target.name||target.id)+')':'اعمل مسار طبقات وانقل المقطع عليه'))+
+    '</button></div>'+
+    '<div style="font-size:10.5px;color:var(--muted2);line-height:1.8">الدمج بيبان لما المقطع يبقى فوق حاجة تانية. سكرين للملع والنيون، أوفرلاي للتباين، ضوء ناعم للألوان الهادية.</div>');
+}
+function bindBlendGroup(c){
+  const bls=$('#s2Blend');
+  if(bls) bls.onchange=()=>{ pushHistory('وضع الدمج'); c.blend=bls.value; renderAll(); scheduleAutosave(); dirty=true; toast('الدمج: '+BLENDS[bls.value],'ok'); };
+  const ovb=$('#s2ToOverlay');
+  if(ovb) ovb.onclick=()=>{
+    const vt=P.tracks.filter(t=>t.kind==='video'||t.kind==='overlay');
+    let target=vt.find(t=>t.kind==='overlay'&&t.id!==c.trackId)||vt.find(t=>t.id!=='V1'&&t.id!==c.trackId)||vt[1];
+    if(!target){ try{ target=makeTrack('video'); if(typeof renderTrackHeads==='function') renderTrackHeads(); }catch(e){} }
+    if(!target){ toast('مفيش مسار طبقات متاح','err'); return; }
+    pushHistory('نقل لمقطع علوي'); c.trackId=target.id; renderAll(); renderInspector(); scheduleAutosave(); dirty=true;
+    toast('اتنقل على '+(target.name||target.id)+' — اختار وضع الدمج دلوقتي','ok');
+  };
+}
+
 /* ============================================================
    STAGE 3 — keyframes, chroma key, mask, PiP, mixer, captions,
    voiceover
@@ -8442,6 +8472,7 @@ function renderInspector(){
      '<b>'+esc(c.name||(m?m.name:''))+'</b><span>'+esc(tr.label||'')+' • '+esc(m?m.kind:'')+'</span></div></div>';
 
   if(isVisual) h+=inspTabsHTML();
+  if(c.mediaId||c.proc) h+=blendGroupHTML(c);
   if(c.kind==='slot') h+=slotGroupHTML(c);
   h+=grp('التوقيت والمدة',
     numRow('البداية (ث)','ipStart', c.start.toFixed(2), 0, 99999, 0.05)+
@@ -8510,6 +8541,7 @@ function renderInspector(){
   try{ cropOverlayShow(!!(c && c.crop && c.crop.on)); }catch(e){}
 }
 function bindInspector(c,m){
+  try{ if(typeof bindBlendGroup==='function') bindBlendGroup(c); }catch(e){}
   const mark=()=>{ dirty=true; refreshTimelineSoon(); scheduleAutosave(); };
   function num(id,get,set){
     const el=$('#'+id); if(!el) return;
