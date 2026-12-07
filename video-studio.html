@@ -5432,20 +5432,26 @@ function homeCSS(){
   .hm-btn:hover{border-color:var(--sky-dim);color:#fff}
   .hm-btn.primary{background:linear-gradient(135deg,var(--sky-dim),var(--violet-dim));border-color:transparent;color:#fff;font-weight:700}
   .hm-btn.primary:hover{filter:brightness(1.08)}
-  .hm-hero{display:flex;gap:26px;align-items:flex-end;padding:30px 26px 20px;flex-wrap:wrap}
-  .hm-hero h1{margin:0 0 6px;font-size:26px;letter-spacing:-.3px}
-  .hm-hero p{margin:0;color:var(--muted);font-size:12.5px;max-width:620px;line-height:1.9}
-  .hm-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
-  .hm-stats{margin-inline-start:auto;display:flex;gap:10px}
-  .hm-stat{min-width:104px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:center}
-  .hm-stat b{display:block;font-size:18px;color:var(--sky)}
-  .hm-stat span{font-size:10.5px;color:var(--muted2)}
+  .hm-hero{display:flex;gap:18px;align-items:flex-start;padding:22px 26px 14px;flex-wrap:wrap}
+  .hm-hero h1{margin:0 0 5px;font-size:22px;letter-spacing:-.2px}
+  .hm-hero p{margin:0;color:var(--muted);font-size:12px;max-width:640px;line-height:1.8}
+  .hm-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  .hm-actions .hm-btn{height:36px}
+  .hm-actions .hm-btn.primary{height:40px;padding:0 18px;font-size:13.5px;box-shadow:0 8px 22px rgba(56,189,248,.18)}
+  .hm-sep{width:1px;height:22px;background:var(--line2);margin:0 2px}
   .hm-bar{display:flex;align-items:center;gap:8px;padding:0 26px 12px;flex-wrap:wrap}
   .hm-tab{padding:6px 12px;border-radius:8px;font-size:12px;color:var(--muted);border:1px solid transparent}
   .hm-tab.on{background:var(--panel3);border-color:var(--line2);color:#fff}
   .hm-tab .n{font-size:10px;color:var(--muted2);margin-inline-start:5px}
-  .hm-bar select{height:30px;font-size:11.5px}
-  .hm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:14px;padding:4px 26px 30px}
+  .hm-bar select{height:30px;font-size:11.5px;min-width:152px;padding:0 10px}
+  .hm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:16px;padding:4px 26px 26px;flex:1 1 auto;align-content:start}
+  .hm-newtile{border:1px dashed var(--line2);border-radius:12px;background:rgba(56,189,248,.04);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:196px;color:var(--muted);transition:border-color .12s,color .12s,background .12s}
+  .hm-newtile:hover{border-color:var(--sky);color:#fff;background:rgba(56,189,248,.09)}
+  .hm-newtile .plus{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:24px;font-weight:800;
+    color:#04121b;background:linear-gradient(135deg,var(--sky),var(--violet))}
+  .hm-newtile b{font-size:13px}
+  .hm-newtile span{font-size:11px;color:var(--muted2)}
   .hm-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;cursor:pointer;transition:transform .12s,border-color .12s}
   .hm-card:hover{transform:translateY(-2px);border-color:var(--sky-dim)}
   .hm-thumb{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#101820,#1b2330);display:grid;place-items:center;overflow:hidden}
@@ -5459,7 +5465,18 @@ function homeCSS(){
   .hm-meta span{display:block;font-size:10.5px;color:var(--muted2);margin-top:3px}
   .hm-cardacts{display:flex;gap:5px;padding:0 11px 10px}
   .hm-cardacts .mini{flex:1 1 auto;text-align:center}
-  .hm-empty{grid-column:1/-1;padding:46px 10px;text-align:center;color:var(--muted2);font-size:12.5px;line-height:2}
+  .hm-empty{grid-column:1/-1;padding:30px 10px 10px;text-align:center;color:var(--muted2);font-size:12.5px;line-height:2}
+  /* the empty state is the screen: one big invitation, the action inside it, and the ways to start */
+  .hm-zero{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:min(64vh,470px);border:1px solid var(--line);border-radius:16px;background:
+      radial-gradient(600px 260px at 50% 0%,rgba(56,189,248,.10),transparent 70%),var(--panel);
+    padding:28px 20px;text-align:center}
+  .hm-zero .ic{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;font-size:30px;
+    color:#04121b;background:linear-gradient(135deg,var(--sky),var(--violet));margin-bottom:14px}
+  .hm-zero h2{margin:0 0 6px;font-size:19px}
+  .hm-zero p{margin:0 0 18px;font-size:12.5px;color:var(--muted);line-height:1.9;max-width:440px}
+  .hm-zero .go{height:42px;padding:0 22px;font-size:14px}
+  .hm-zero .ways{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;justify-content:center}
   .hm-foot{padding:0 26px 24px;color:var(--muted2);font-size:10.5px;display:flex;gap:14px;flex-wrap:wrap}
   .hm-chips{display:flex;gap:6px;flex-wrap:wrap}
   .hm-chip{padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--panel3);font-size:11.5px;color:var(--muted)}
@@ -5484,24 +5501,24 @@ function homeInit(){
     '</div>'+
     '<div class="hm-hero">'+
       '<div><h1>استوديو المونتاج</h1>'+
-        '<p>محرر فيديو كامل داخل المتصفح: تايم لاين متعدد المسارات، انتقالات ومؤثرات وأصوات، نصوص وكابشن، وداونلود ملف فيديو حقيقي. ابدأ مشروعاً جديداً أو أكمل من حيث توقفت.</p>'+
+        '<p>محرر فيديو كامل داخل المتصفح: تايم لاين متعدد المسارات، انتقالات ومؤثرات وأصوات، نصوص وكابشن، وداونلود ملف فيديو حقيقي.</p>'+
         '<div class="hm-actions">'+
           '<button class="hm-btn primary" id="hmNew">+ مشروع جديد</button>'+
-          '<button class="hm-btn" id="hmOpenFile">فتح مشروع سابق</button>'+
-          '<button class="hm-btn" id="hmImportProj">استيراد مشروع</button>'+
+          '<span class="hm-sep"></span>'+
           '<button class="hm-btn" id="hmContinue">متابعة آخر مشروع</button>'+
           '<button class="hm-btn" id="hmTemplates">قوالب جاهزة</button>'+
+          '<button class="hm-btn" id="hmImportProj">استيراد مشروع</button>'+
+          '<button class="hm-btn" id="hmOpenFile">فتح مشروع سابق</button>'+
         '</div>'+
       '</div>'+
-      '<div class="hm-stats" id="hmStats"></div>'+
     '</div>'+
     '<div class="hm-bar">'+
       '<button class="hm-tab on" data-tab="all">المشاريع<span class="n" id="hmN1"></span></button>'+
       '<button class="hm-tab" data-tab="fav">المفضلة<span class="n" id="hmN2"></span></button>'+
       '<button class="hm-tab" data-tab="trash">سلة المحذوفات<span class="n" id="hmN3"></span></button>'+
       '<div style="flex:1 1 auto"></div>'+
-      '<select id="hmSort" title="ترتيب المشاريع">'+
-        '<option value="updated">آخر تعديل</option><option value="created">تاريخ الإنشاء</option><option value="name">الاسم</option>'+
+      '<select id="hmSort" dir="rtl" title="ترتيب المشاريع: بتعديل، بإنشاء، أو بالاسم">'+
+        '<option value="updated">تعديل</option><option value="created">إنشاء</option><option value="name">الاسم</option>'+
       '</select>'+
     '</div>'+
     '<div class="hm-grid" id="hmGrid"></div>'+
@@ -5562,15 +5579,11 @@ async function homeRender(){
   const live=rows.filter(r=>!meta[r.id]||!meta[r.id].deleted);
   const trashed=rows.filter(r=>meta[r.id]&&meta[r.id].deleted);
   const favs=live.filter(r=>meta[r.id]&&meta[r.id].fav);
+  /* nothing saved yet: there is nothing to filter or sort, so the bar would only show three zeroes */
+  const bar=document.querySelector('#home .hm-bar');
+  if(bar) bar.style.display=(live.length+trashed.length)?'':'none';
   const n1=$('#hmN1'), n2=$('#hmN2'), n3=$('#hmN3');
   if(n1) n1.textContent=live.length; if(n2) n2.textContent=favs.length; if(n3) n3.textContent=trashed.length;
-  const st=$('#hmStats');
-  if(st){
-    const last=live.slice().sort((a,b)=>b.updatedAt-a.updatedAt)[0];
-    st.innerHTML='<div class="hm-stat"><b>'+live.length+'</b><span>مشروع</span></div>'+
-      '<div class="hm-stat"><b>'+(last?fmtShort(prjDur(last.data)):'—')+'</b><span>آخر مشروع</span></div>'+
-      '<div class="hm-stat"><b>'+(last?('<bdi dir="ltr">'+(last.data.width||0)+'×'+(last.data.height||0)+'</bdi>'):'—')+'</b><span>أبعاد</span></div>';
-  }
   if(typeof navigator!=='undefined' && navigator.storage && navigator.storage.estimate){
     try{ const e=await navigator.storage.estimate(); const s=$('#hmStore'); if(s) s.textContent='المستخدم من التخزين: '+fmtSize(e.usage||0)+' من '+fmtSize(e.quota||0); }catch(e){}
   }
@@ -5585,11 +5598,32 @@ async function homeRender(){
   list=list.sort(sorter[HOME.sort]||sorter.updated);
 
   if(!list.length){
-    grid.innerHTML='<div class="hm-empty">'+
-      (HOME.tab==='trash'?'سلة المحذوفات فارغة.':(HOME.q?'لا يوجد مشروع بهذا الاسم.':'لا توجد مشاريع بعد — اضغط «مشروع جديد» لتبدأ.'))+'</div>';
+    if(HOME.q || HOME.tab==='trash'){
+      grid.innerHTML='<div class="hm-empty">'+(HOME.tab==='trash'?'سلة المحذوفات فارغة.':'لا يوجد مشروع بهذا الاسم.')+'</div>';
+      return;
+    }
+    /* Nothing saved yet: the empty state is the whole screen, and it holds the one action worth
+       taking plus the two real ways to start. No grey line and then nothing. */
+    grid.innerHTML='<div class="hm-zero">'+
+      '<div class="ic">▶</div>'+
+      '<h2>ابدأ أول مشروع</h2>'+
+      '<p>اضغط «مشروع جديد» واختار مقاس الفيديو، وبعدها استورد ملفاتك وابدأ المونتاج. المشروع بيتحفظ تلقائيًا هنا.</p>'+
+      '<button class="hm-btn primary go" id="hmZeroNew">+ مشروع جديد</button>'+
+      '<div class="ways">'+
+        '<button class="hm-btn" id="hmZeroTpl">ابدأ من قالب جاهز</button>'+
+        '<button class="hm-btn" id="hmZeroImp">استورد مشروع محفوظ</button>'+
+      '</div>'+
+    '</div>';
+    const zn=$('#hmZeroNew'), zt=$('#hmZeroTpl'), zi=$('#hmZeroImp');
+    if(zn) zn.onclick=()=>openNewProjectDialog();
+    if(zt) zt.onclick=()=>{ try{ tplCSS(); tplPanel(); }catch(e){ toast('تعذر فتح القوالب','err'); } };
+    if(zi) zi.onclick=()=>{ homeHide(); importProjectFlow(); };
     return;
   }
-  grid.innerHTML=list.map(r=>{
+  const newTile=(HOME.tab==='all' && !HOME.q)
+    ? '<div class="hm-newtile" id="hmNewTile"><div class="plus">+</div><b>مشروع جديد</b><span>ابدأ من الصفر أو من قالب</span></div>'
+    : '';
+  grid.innerHTML=newTile+list.map(r=>{
     const d=r.data||{}, th=prjThumb(d), m=meta[r.id]||{};
     const dur=prjDur(d);
     return '<div class="hm-card" data-card="'+r.id+'">'+
@@ -5607,6 +5641,7 @@ async function homeRender(){
   }).join('');
 
   $$('#hmGrid [data-openp]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); await loadProjectById(b.dataset.openp); homeHide(); });
+  const nt=$('#hmNewTile'); if(nt) nt.onclick=()=>openNewProjectDialog();
   $$('#hmGrid [data-card]').forEach(c=>c.onclick=async ()=>{ if(HOME.tab==='trash') return; const id=c.dataset.card; await loadProjectById(id); homeHide(); });
   $$('#hmGrid [data-fav]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.dataset.fav; const m=hmMeta()[id]||{}; hmMetaSet(id,{fav:!m.fav}); homeRender(); });
   $$('#hmGrid [data-trash]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.dataset.trash;

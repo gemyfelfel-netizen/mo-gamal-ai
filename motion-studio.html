@@ -31,7 +31,7 @@
   --text:#e8edf5; --muted:#8b95a7; --muted2:#606a7c;
   --purple:#8b5cf6; --purple-d:#7c3aed; --cyan:#22d3ee; --cyan-d:#0891b2; --blue:#3b82f6;
   --pink:#ec4899; --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
-  --r:10px; --r2:8px;
+  --r:12px; --r2:8px;
   --libW:270px; --inspW:302px; --tlH:268px;
   --ui:"Cairo","Segoe UI",Tahoma,system-ui,sans-serif;
 }
@@ -1245,7 +1245,7 @@ en:{
  stCopy:"Copy", stPaste:"Paste", stBringF:"Bring front", stSendB:"Send back", stLock:"Lock", stHide:"Hide",
  delConfirm:"Delete this object?"
 }};
-let LANG = "ar";
+let LANG = (function(){ try{ var v=localStorage.getItem("ais.lang.v1"); return (v==="en"||v==="ar")?v:"ar"; }catch(e){ return "ar"; } })();
 function t(k){
   const d = STR[LANG] || STR.ar;
   return d[k] !== undefined ? d[k] : (STR.ar[k] !== undefined ? STR.ar[k] : k);
@@ -8693,6 +8693,7 @@ function openProjectFile(file){
 /* ============================== LANGUAGE ============================== */
 function applyLang(lang){
   LANG=lang; S.lang=lang;
+  try{ localStorage.setItem("ais.lang.v1",lang); }catch(e){}
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   $$("[data-i18n]").forEach(el=>{ el.textContent=t(el.dataset.i18n); });
@@ -10719,6 +10720,88 @@ document.addEventListener("click",(e)=>{
     if(k) setTimeout(()=>{ try{ build(); }catch(err){} },0);
   },false);
   if(window.__motion){ window.__motion.msEasePanel=build; }
+})();
+
+/* ======================= INSPECTOR FOLD (popover) ======================= */
+(function(){
+  const RARE=["المؤثرات","أدوات المشهد","تفاعل مع الصوت","ثلاثي الأبعاد","حركة النص","الشكل","Effects","Scene tools","Audio reaction","3D layer","Text animation","Shape"];
+  function titleOf(g){ const s=g.querySelector("summary"); return s?s.textContent.trim():""; }
+  let popTitle=null, popLeft=0, popTop=0;
+  function closePop(){
+    popTitle=null;
+    const pop=document.getElementById("msPop");
+    if(!pop) return;
+    const g=pop.querySelector(".grp"), store=document.getElementById("msFoldStore");
+    if(g&&store) store.appendChild(g);
+    pop.remove();
+  }
+  function openPop(g,title,anchor){
+    const keep=popTitle===title&&document.getElementById("msPop");
+    if(!keep) closePop();
+    else { const old=document.getElementById("msPop"); if(old) old.remove(); }
+    const pop=document.createElement("div"); pop.id="msPop";
+    const r=anchor?anchor.getBoundingClientRect():{left:popLeft,bottom:popTop-6};
+    const W=Math.min(320,innerWidth-24);
+    const left=keep?popLeft:Math.min(Math.max(8,r.left),innerWidth-W-8);
+    const top=keep?popTop:Math.round(Math.min(r.bottom+6,innerHeight-120));
+    popTitle=title; popLeft=left; popTop=top;
+    pop.style.cssText="position:fixed;z-index:99999;left:"+Math.round(left)+"px;top:"+top+"px;width:"+W+"px;max-height:70vh;overflow:auto;background:var(--panel2,#151922);border:1px solid var(--line2,#2f3746);border-radius:12px;box-shadow:0 18px 50px #000a;padding:10px";
+    const h=document.createElement("div");
+    h.style.cssText="display:flex;align-items:center;gap:8px;margin-bottom:6px";
+    const t=document.createElement("b"); t.style.cssText="flex:1;font-size:12px"; t.textContent=title;
+    const x=document.createElement("button"); x.className="sbtn"; x.style.cssText="height:24px;padding:0 8px;flex:0 0 auto"; x.textContent="✕";
+    x.onclick=()=>closePop();
+    h.appendChild(t); h.appendChild(x);
+    pop.appendChild(h); pop.appendChild(g);
+    document.body.appendChild(pop);
+  }
+  function fold(){
+    const body=document.getElementById("inspBody"); if(!body) return;
+    const oldBar=document.getElementById("msFoldBar"); if(oldBar) oldBar.remove();
+    const wantPop=popTitle;
+    const oldPop=document.getElementById("msPop"); if(oldPop) oldPop.remove();
+    const groups=Array.from(body.querySelectorAll(".grp")).filter(g=>g.querySelector("summary"));
+    const rare=groups.filter(g=>{ const t=titleOf(g); return RARE.some(r=>t.indexOf(r)>=0); });
+    if(!rare.length) return;
+    let store=document.getElementById("msFoldStore");
+    if(!store){ store=document.createElement("div"); store.id="msFoldStore"; store.style.display="none"; document.body.appendChild(store); }
+    store.innerHTML="";
+    const bar=document.createElement("div");
+    bar.id="msFoldBar"; bar.className="btns"; bar.style.cssText="margin-bottom:8px;flex-wrap:wrap;gap:4px";
+    rare.forEach(g=>{
+      const t=titleOf(g);
+      const b=document.createElement("button");
+      b.className="sbtn"; b.style.cssText="height:26px;padding:0 8px;font-size:11px;flex:1 1 auto;justify-content:center";
+      b.textContent=t;
+      b.onclick=(ev)=>{ ev.stopPropagation(); openPop(g,t,b); };
+      bar.appendChild(b);
+      store.appendChild(g);
+    });
+    body.insertBefore(bar,body.firstChild);
+    if(wantPop){
+      const g2=Array.from(store.querySelectorAll(".grp")).find(x=>titleOf(x)===wantPop);
+      const chip=Array.from(bar.querySelectorAll("button")).find(b=>b.textContent===wantPop);
+      if(g2) openPop(g2,wantPop,chip);
+    }
+    /* one group open at a time, and only the first one starts open */
+    const ds=Array.from(body.querySelectorAll("details"));
+    ds.forEach((d,i)=>{ if(i>0) d.open=false; });
+  }
+  document.addEventListener("pointerdown",(e)=>{
+    const p=document.getElementById("msPop"); if(!p) return;
+    if(p.contains(e.target)) return;
+    if(e.target.closest&&e.target.closest("#msFoldBar")) return;
+    closePop();
+  },true);
+  document.addEventListener("toggle",(e)=>{
+    const d=e.target;
+    if(!d||!d.matches||!d.matches("details")||!d.open) return;
+    const body=document.getElementById("inspBody");
+    if(!body||!body.contains(d)) return;
+    body.querySelectorAll("details").forEach(x=>{ if(x!==d&&x.open) x.open=false; });
+  },true);
+  const base=renderInspector;
+  renderInspector=function(){ base.apply(this,arguments); try{ fold(); }catch(e){} };
 })();
 })();
 </script>
