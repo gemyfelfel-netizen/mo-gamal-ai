@@ -876,15 +876,16 @@ function drawStage() {
 
 /* previews on the style cards */
 function drawPreviews(now) {
-  const loop = (now / 1000) % 3.2;
+  const loop = (now / 1000) % 4.2;
+  const pt = loop < 0.8 ? (-0.25 + loop) : 1.2;   // brief entrance, then settled so the style reads
   for (const p of previewCanvases) {
     const cx = p.cv.getContext("2d");
     const W = p.cv.width, H = p.cv.height;
     cx.setTransform(1, 0, 0, 1, 0, 0);
     cx.clearRect(0, 0, W, H);
     cx.fillStyle = "#0c0b16"; cx.fillRect(0, 0, W, H);
-    const t = loop < 1.5 ? loop : -1;
-    if (t >= 0) {
+    const t = pt;
+    if (t > 0) {
       const cap = { text: "كابشن", start: 0.15, end: 1.6 };
       drawCaption(cx, cap, t, p.style, W, H);
     }
