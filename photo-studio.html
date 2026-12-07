@@ -37,6 +37,16 @@
     display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#0b1020}
   footer a{color:var(--cyan);text-decoration:none}
   .credit b{color:#dfe6f5;font-weight:600}
+  .notes{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-height:0}
+  .notes::-webkit-scrollbar{display:none}
+  .note{flex:0 0 auto;white-space:nowrap}
+  .stage{min-height:0;position:relative}
+  footer{flex-shrink:0;min-height:0}
+  body.is-fs{overflow:hidden}
+  body.is-fs header,body.is-fs .notes,body.is-fs footer{display:none}
+  body.is-fs .stage{height:100vh;flex:1 1 auto}
+  body.is-fs iframe{height:100vh}
+  @media (max-height:700px){header{padding:8px 14px}footer{padding:6px 14px}}
   @media (max-width:640px){.brand span{display:none}.notes{padding:8px 12px}}
 </style>
 <script>
@@ -60,6 +70,7 @@
   <div class="logo">M</div>
   <div class="brand"><b>فوتو مو جمال</b><span>Photo Mo Gamal · محرّر صور في المتصفح</span></div>
   <div class="spacer"></div>
+  <button type="button" class="btn primary" id="fsBtn" aria-pressed="false">شاشة كاملة</button>
   <a class="btn" href="index.html">رجوع للموقع</a>
   <a class="btn primary" href="photo-studio/index.html" target="_blank" rel="noopener">افتح في تبويب كامل</a>
 </header>
@@ -82,5 +93,47 @@
   <a href="photo-studio/NOTICE">NOTICE</a>
   <a href="photo-studio/ATTRIBUTION.md">ATTRIBUTION</a>
 </footer>
+<script>
+/* شاشة كاملة: تخفي هيدر الصفحة والملاحظات والفوتر وتخلّي المحرّر ياخد الشاشة كلها،
+   وبتفتكر الاختيار. ولما تدخل الشاشة الكاملة بنطلب من المحرّر يخفي لوحاته (Shift+Tab). */
+(function(){
+  var KEY='mogamal.photostudio.fullscreen';
+  var body=document.body, btn=document.getElementById('fsBtn');
+  if(!btn) return;
+  function askEditorToTogglePanels(){
+    try{
+      var f=document.querySelector('.stage iframe');
+      if(!f || !f.contentDocument) return;
+      f.focus();
+      var doc=f.contentDocument, win=f.contentWindow;
+      var target=doc.getElementById('photocraft_canvas')||doc.body||doc;
+      [doc,win,target].forEach(function(t){
+        ['keydown','keyup'].forEach(function(type){
+          var e=new KeyboardEvent(type,{key:'Tab',code:'Tab',keyCode:9,which:9,shiftKey:true,
+            bubbles:true,cancelable:true,composed:true,view:win});
+          try{ t.dispatchEvent(e); }catch(err){}
+        });
+      });
+    }catch(e){}
+  }
+  function paint(on){
+    body.classList.toggle('is-fs', !!on);
+    btn.setAttribute('aria-pressed', on?'true':'false');
+    btn.textContent = on ? 'رجوع للصفحة' : 'شاشة كاملة';
+  }
+  var on=false;
+  try{ on = localStorage.getItem(KEY)==='1'; }catch(e){}
+  paint(on);
+  btn.addEventListener('click', function(){
+    on = !on;
+    paint(on);
+    try{ localStorage.setItem(KEY, on?'1':'0'); }catch(e){}
+    if(on) setTimeout(askEditorToTogglePanels, 400);
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && body.classList.contains('is-fs')){ btn.click(); }
+  });
+})();
+</script>
 </body>
 </html>
