@@ -28,8 +28,8 @@ body{
   font-family:"Cairo","Segoe UI",Tahoma,sans-serif;
   font-size:13px;
   display:grid;
-  grid-template-columns:54px 226px minmax(0,1fr) 254px;
-  grid-template-rows:46px minmax(0,1fr) 126px;
+  grid-template-columns:54px 252px minmax(0,1fr) 252px;
+  grid-template-rows:44px minmax(0,1fr) 118px;
   grid-template-areas:
     "rail top top top"
     "rail left stage right"
@@ -71,29 +71,33 @@ body>*{direction:rtl}
 .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .panel.left{grid-area:left}
 .panel.right{grid-area:right}
-.ph{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:800;font-size:12.5px;flex:none}
+.ph{display:flex;align-items:center;gap:6px;padding:5px 9px;border-bottom:1px solid var(--line);font-weight:800;font-size:12.5px;flex:none}
 .ph small{font-weight:400;color:var(--ink3);font-size:10.5px}
-.pb{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px}
+.ptabs{display:flex;gap:3px;margin-inline-start:auto}
+.ptab{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px;border:1px solid var(--line2);color:var(--ink2);cursor:pointer;background:rgba(255,255,255,.04)}
+.ptab.on{background:rgba(137,87,255,.3);border-color:var(--acc);color:#fff}
+.pb{flex:1;overflow-y:auto;overflow-x:hidden;padding:7px}
 .pb::-webkit-scrollbar{width:7px}
 .pb::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
-.sec{font-size:11px;font-weight:800;color:var(--ink2);letter-spacing:.3px;margin:8px 2px 6px;display:flex;align-items:center;gap:6px}
+.sec{font-size:10.5px;font-weight:800;color:var(--ink2);letter-spacing:.3px;margin:4px 2px 3px;display:flex;align-items:center;gap:6px}
 .sec:first-child{margin-top:2px}
 .sec::after{content:"";flex:1;height:1px;background:var(--line)}
 /* style cards */
-.styles{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.styles{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .scard{position:relative;border:1.5px solid var(--line);border-radius:10px;background:#0c0b16;cursor:pointer;overflow:hidden;padding:0;transition:.15s}
 .scard:hover{border-color:rgba(137,87,255,.55)}
 .scard.on{border-color:var(--acc);box-shadow:0 0 0 2px rgba(137,87,255,.25)}
-.scard canvas{display:block;width:100%;height:64px}
-.scard b{display:block;font-size:10px;font-weight:700;color:var(--ink2);padding:3px 5px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scard canvas{display:block;width:100%;height:36px}
+.scard b{display:block;font-size:8.5px;font-weight:700;color:var(--ink2);padding:1px 2px 2px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scard.on b{color:#fff}
-.scard .tag{position:absolute;top:2px;inset-inline-start:3px;font-size:8px;background:rgba(137,87,255,.85);color:#fff;border-radius:5px;padding:1px 4px;font-weight:800}
+.scard .tag{position:absolute;top:1px;inset-inline-start:2px;font-size:7.5px;background:rgba(137,87,255,.85);color:#fff;border-radius:5px;padding:1px 4px;font-weight:800}
 /* font list */
-.frow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+#fontList{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px}
+.frow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px 3px;border-radius:8px;cursor:pointer;border:1px solid transparent}
 .frow:hover{background:rgba(255,255,255,.05)}
 .frow.on{background:rgba(137,87,255,.16);border-color:rgba(137,87,255,.5)}
-.frow span{font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.frow i{font-style:normal;font-size:9.5px;color:var(--ink3);white-space:nowrap}
+.frow span{font-size:13.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.frow i{display:block;font-style:normal;font-size:8px;line-height:1.2;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;direction:ltr}
 /* ============ stage ============ */
 .stage{grid-area:stage;display:flex;flex-direction:column;min-height:0;gap:6px}
 .vwrap{position:relative;flex:1;min-height:0;border-radius:var(--r);border:1px solid var(--line);background:#05040a;overflow:hidden;display:grid;place-items:center}
@@ -129,25 +133,29 @@ body>*{direction:rtl}
 .editor{flex:1;display:flex;align-items:stretch;gap:8px;padding:8px 9px;min-height:0;flex-wrap:nowrap}
 #capText{flex:1;min-width:0;height:100%;resize:none;background:#0b0a14;border:1px solid var(--line2);border-radius:9px;color:var(--ink);font-family:inherit;font-size:14px;padding:8px 10px;outline:none;line-height:1.4}
 #capText:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(137,87,255,.15)}
-.times{display:flex;flex-direction:column;justify-content:center;gap:5px;flex:none;width:170px}
+.times{display:flex;flex-direction:column;justify-content:center;gap:4px;flex:none;width:186px}
 .tline{display:flex;align-items:center;gap:5px}
-.tline label{font-size:10.5px;color:var(--ink3);width:26px}
-.tin{width:74px;background:#0b0a14;border:1px solid var(--line2);border-radius:7px;color:var(--ink);font-family:inherit;font-size:11.5px;padding:4px 6px;text-align:center;direction:ltr;outline:none;font-variant-numeric:tabular-nums}
+.tline label{font-size:10px;color:var(--ink3);width:22px;flex:none;text-align:center}
+.tin{width:78px;flex:none;background:#0b0a14;border:1px solid var(--line2);border-radius:7px;color:var(--ink);font-family:inherit;font-size:11.5px;padding:4px 6px;text-align:center;direction:ltr;outline:none;font-variant-numeric:tabular-nums}
 .tin:focus{border-color:var(--acc)}
 .acts{display:flex;flex-direction:column;justify-content:center;gap:5px;flex:none}
 .acts .row{display:flex;gap:5px}
 /* ============ controls in right panel ============ */
-.ctl{display:flex;align-items:center;gap:6px;margin-bottom:6px}
-.ctl label{font-size:11px;color:var(--ink2);width:66px;flex:none}
+.ctl{display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.dual{display:flex;gap:6px}
+.dual>.ctl{flex:1 1 0;min-width:0;margin-bottom:5px}
+.dual>.ctl>label{width:auto;flex:none;font-size:10px;white-space:nowrap}
+.dual>.ctl>.val{width:24px;font-size:9.5px}
+.ctl label{font-size:10px;color:var(--ink2);width:54px;flex:none}
 .ctl .val{font-size:10.5px;color:var(--ink3);width:34px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums}
-select,input[type=text],input[type=number]{background:#0b0a14;border:1px solid var(--line2);color:var(--ink);border-radius:8px;font-family:inherit;font-size:11.5px;padding:5px 6px;outline:none;min-width:0;flex:1}
+select,input[type=text],input[type=number]{background:#0b0a14;border:1px solid var(--line2);color:var(--ink);border-radius:7px;font-family:inherit;font-size:11px;padding:3px 4px;outline:none;min-width:0;flex:1}
 select:focus,input:focus{border-color:var(--acc)}
 input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:rgba(255,255,255,.14);flex:1;outline:none;min-width:0}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(137,87,255,.6);cursor:pointer}
 .swatches{display:flex;gap:5px;flex:1;flex-wrap:wrap}
-.sw{width:22px;height:22px;border-radius:7px;border:2px solid rgba(255,255,255,.18);cursor:pointer;flex:none;position:relative}
+.sw{width:18px;height:18px;border-radius:7px;border:2px solid rgba(255,255,255,.18);cursor:pointer;flex:none;position:relative}
 .sw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(137,87,255,.6)}
-input[type=color]{width:26px;height:24px;padding:0;border:1px solid var(--line2);border-radius:7px;background:#0b0a14;cursor:pointer;flex:none}
+input[type=color]{width:24px;height:21px;padding:0;border:1px solid var(--line2);border-radius:7px;background:#0b0a14;cursor:pointer;flex:none}
 .segs{display:flex;gap:4px;flex:1}
 .seg{flex:1;padding:5px 2px;text-align:center;font-size:10.5px;border-radius:7px;border:1px solid var(--line2);background:rgba(255,255,255,.04);cursor:pointer;color:var(--ink2);font-weight:700;white-space:nowrap}
 .seg.on{background:rgba(137,87,255,.28);border-color:var(--acc);color:#fff}
@@ -217,12 +225,12 @@ body.fs .panel,body.fs .bottom{display:none}
 </header>
 
 <section class="panel left">
-  <div class="ph">الستايلات والخطوط <small>كل حاجة بتتغير على الفيديو فورًا</small></div>
+  <div class="ph">الستايلات والخطوط
+    <div class="ptabs"><div class="ptab on" data-pane="styles">ستايلات</div><div class="ptab" data-pane="fonts">خطوط</div></div>
+  </div>
   <div class="pb">
-    <div class="sec">ستايلات ترند</div>
-    <div class="styles" id="styleGrid"></div>
-    <div class="sec">الخطوط العربية</div>
-    <div id="fontList"></div>
+    <div id="paneStyles"><div class="styles" id="styleGrid"></div></div>
+    <div id="paneFonts" style="display:none"><div id="fontList"></div></div>
   </div>
 </section>
 
@@ -685,7 +693,7 @@ function buildFontList() {
     const row = document.createElement("div");
     row.className = "frow" + (state.style && state.style.font === f ? " on" : "");
     row.dataset.font = f;
-    row.innerHTML = '<span style="font-family:\'' + f + '\',Cairo,sans-serif">كابشن ' + esc(f.split(" ")[0]) + '</span><i>' + esc(f) + "</i>";
+    row.innerHTML = '<span style="font-family:\'' + f + '\',Cairo,sans-serif">كابشن</span><i>' + esc(f) + "</i>";
     row.addEventListener("click", () => {
       state.style.font = f;
       document.querySelectorAll(".frow").forEach((r) => r.classList.toggle("on", r.dataset.font === f));
@@ -724,7 +732,7 @@ function mkSelect(opts, val, onChange) {
 function sec(t) { const d = document.createElement("div"); d.className = "sec"; d.textContent = t; return d; }
 function swatchRow(target, onPick) {
   const wrap = document.createElement("div"); wrap.className = "swatches";
-  const colors = ["#ffffff", "#FFD400", "#FFE03D", "#7CF6C7", "#00E5FF", "#FF4D9D", "#FF7A00", "#B15CFF", "#000000"];
+  const colors = ["#ffffff", "#FFD400", "#00E5FF", "#FF4D9D", "#FF7A00", "#B15CFF"];
   for (const c of colors) {
     const b = document.createElement("button");
     b.className = "sw" + (target === c ? " on" : "");
@@ -735,64 +743,83 @@ function swatchRow(target, onPick) {
   return wrap;
 }
 let propRefs = {};
+function dualRow(a, b) {
+  const d = document.createElement("div");
+  d.className = "dual";
+  d.appendChild(a); d.appendChild(b);
+  return d;
+}
 function buildProps() {
   const p = $("props"); p.innerHTML = ""; propRefs = {};
   const S = state.style;
+  const upd = () => { drawStage(); saveProject(); };
+  const more = document.createElement("div");
+  more.style.display = "none";
 
   p.appendChild(sec("الحركة"));
-  const selAnim = mkSelect(ANIMS, S.anim, (v) => { S.anim = v; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("نوع الحركة", selAnim));
-  const rDur = mkRange(0.08, 1.6, 0.02, S.dur, (v, el) => { S.dur = v; el.parentNode.querySelector(".val").textContent = v.toFixed(2) + "ث"; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("مدة الحركة", rDur, S.dur.toFixed(2) + "ث"));
-  p.appendChild(ctlRow("نعومة (Easing)", mkSelect([["outBack", "أوفرباك"], ["outCubic", "ناعم"], ["outQuint", "سريع"], ["outElastic", "مطاطي"], ["outBounce", "نطة"], ["inOutCubic", "داخل وخارج"], ["linear", "خط مستقيم"]], S.easing, (v) => { S.easing = v; drawStage(true); saveProject(); })));
-  const rStag = mkRange(0, 1, 0.05, S.stagger, (v, el) => { S.stagger = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("تعاقب الكلمات", rStag, Math.round(S.stagger * 100) + "%"));
+  p.appendChild(ctlRow("الحركة", mkSelect(ANIMS, S.anim, (v) => { S.anim = v; upd(); })));
+  const rDur = mkRange(0.08, 1.6, 0.02, S.dur, (v, el) => { S.dur = v; el.parentNode.querySelector(".val").textContent = v.toFixed(2); upd(); });
+  const cEas = ctlRow("النعومة", mkSelect([["outBack", "أوفرباك"], ["outCubic", "ناعم"], ["outQuint", "سريع"], ["outElastic", "مطاطي"], ["outBounce", "نطة"], ["inOutCubic", "داخل/خارج"], ["linear", "مستقيم"]], S.easing, (v) => { S.easing = v; upd(); }));
+  p.appendChild(dualRow(ctlRow("المدة", rDur, S.dur.toFixed(2)), cEas));
 
   p.appendChild(sec("الخط"));
-  const selFont = mkSelect(FONTS, S.font, (v) => { S.font = v; document.querySelectorAll(".frow").forEach((r) => r.classList.toggle("on", r.dataset.font === v)); drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("الخط", selFont));
-  p.appendChild(ctlRow("السُمك", mkSelect([["400", "عادي"], ["700", "عريض"], ["800", "أعرض"], ["900", "أسمن"]], String(S.weight), (v) => { S.weight = +v; drawStage(true); saveProject(); })));
-  const rSize = mkRange(22, 140, 1, S.size, (v, el) => { S.size = v; el.parentNode.querySelector(".val").textContent = v; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("الحجم", rSize, S.size));
-  const rGap = mkRange(1, 1.7, 0.02, S.lineGap, (v, el) => { S.lineGap = v; el.parentNode.querySelector(".val").textContent = v.toFixed(2); drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("تباعد السطور", rGap, S.lineGap.toFixed(2)));
+  p.appendChild(ctlRow("الخط", mkSelect(FONTS, S.font, (v) => { S.font = v; document.querySelectorAll(".frow").forEach((r) => r.classList.toggle("on", r.dataset.font === v)); upd(); })));
+  const cW = ctlRow("السُمك", mkSelect([["400", "عادي"], ["700", "عريض"], ["800", "أعرض"], ["900", "أسمن"]], String(S.weight), (v) => { S.weight = +v; upd(); }));
+  const rSize = mkRange(22, 140, 1, S.size, (v, el) => { S.size = v; el.parentNode.querySelector(".val").textContent = v; upd(); });
+  p.appendChild(dualRow(cW, ctlRow("الحجم", rSize, S.size)));
 
-  p.appendChild(sec("الألوان"));
+  p.appendChild(sec("الألوان والتأثير"));
   const cText = document.createElement("input"); cText.type = "color"; cText.value = S.color === "transparent" ? "#ffffff" : S.color;
-  cText.addEventListener("input", () => { S.color = cText.value; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("لون النص", cText));
-  p.appendChild(ctlRow("ألوان سريعة", swatchRow(S.color, (c) => { S.color = c; cText.value = c; drawStage(true); saveProject(); })));
+  cText.addEventListener("input", () => { S.color = cText.value; upd(); });
+  const colorRow = document.createElement("div"); colorRow.className = "ctl";
+  const colorLb = document.createElement("label"); colorLb.textContent = "لون النص";
+  colorRow.appendChild(colorLb); colorRow.appendChild(cText);
+  colorRow.appendChild(swatchRow(S.color, (c) => { S.color = c; cText.value = c; upd(); }));
+  p.appendChild(colorRow);
   const cHl = document.createElement("input"); cHl.type = "color"; cHl.value = S.hl;
-  cHl.addEventListener("input", () => { S.hl = cHl.value; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("لون التمييز", cHl));
+  cHl.addEventListener("input", () => { S.hl = cHl.value; upd(); });
   const cSt = document.createElement("input"); cSt.type = "color"; cSt.value = S.stroke;
-  cSt.addEventListener("input", () => { S.stroke = cSt.value; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("لون الحدود", cSt));
-  const rStroke = mkRange(0, 24, 1, S.strokeW, (v, el) => { S.strokeW = v; el.parentNode.querySelector(".val").textContent = v; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("سُمك الحدود", rStroke, S.strokeW));
-  const rShadow = mkRange(0, 40, 1, S.shadow, (v, el) => { S.shadow = v; el.parentNode.querySelector(".val").textContent = v; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("الظل", rShadow, S.shadow));
-  const rGlow = mkRange(0, 40, 1, S.glow, (v, el) => { S.glow = v; el.parentNode.querySelector(".val").textContent = v; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("لمعة (Glow)", rGlow, S.glow));
-
-  p.appendChild(sec("الخلفية"));
-  p.appendChild(ctlRow("شكل الخلفية", mkSelect([["none", "مفيش"], ["pill", "حول كل سطر"], ["block", "بلوك"], ], S.bg, (v) => { S.bg = v; drawStage(true); saveProject(); })));
-  const rBgA = mkRange(0, 1, 0.02, S.bgAlpha, (v, el) => { S.bgAlpha = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("شفافية الخلفية", rBgA, Math.round(S.bgAlpha * 100) + "%"));
+  cSt.addEventListener("input", () => { S.stroke = cSt.value; upd(); });
+  p.appendChild(dualRow(ctlRow("التمييز", cHl), ctlRow("الحدود", cSt)));
+  const rStroke = mkRange(0, 24, 1, S.strokeW, (v, el) => { S.strokeW = v; el.parentNode.querySelector(".val").textContent = v; upd(); });
+  const rShadow = mkRange(0, 40, 1, S.shadow, (v, el) => { S.shadow = v; el.parentNode.querySelector(".val").textContent = v; upd(); });
+  p.appendChild(dualRow(ctlRow("سُمك الحدود", rStroke, S.strokeW), ctlRow("الظل", rShadow, S.shadow)));
 
   p.appendChild(sec("الموضع"));
   const segs = document.createElement("div"); segs.className = "segs";
   [["فوق", 0.2], ["وسط", 0.5], ["تحت", 0.8]].forEach(([t, y]) => {
     const b = document.createElement("div"); b.className = "seg" + (Math.abs(S.y - y) < 0.06 ? " on" : ""); b.textContent = t;
-    b.addEventListener("click", () => { S.y = y; segs.querySelectorAll(".seg").forEach((x) => x.classList.remove("on")); b.classList.add("on"); drawStage(true); saveProject(); });
+    b.addEventListener("click", () => { S.y = y; segs.querySelectorAll(".seg").forEach((x) => x.classList.remove("on")); b.classList.add("on"); upd(); });
     segs.appendChild(b);
   });
   const yRow = document.createElement("div"); yRow.className = "ctl"; yRow.appendChild(segs); p.appendChild(yRow);
-  const rY = mkRange(0.05, 0.95, 0.01, S.y, (v, el) => { S.y = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("ارتفاع النص", rY, Math.round(S.y * 100) + "%"));
-  const rW = mkRange(0.3, 1, 0.02, S.maxW, (v, el) => { S.maxW = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; drawStage(true); saveProject(); });
-  p.appendChild(ctlRow("عرض الكابشن", rW, Math.round(S.maxW * 100) + "%"));
+  const rY = mkRange(0.05, 0.95, 0.01, S.y, (v, el) => { S.y = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
+  const rW = mkRange(0.3, 1, 0.02, S.maxW, (v, el) => { S.maxW = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
+  p.appendChild(dualRow(ctlRow("ارتفاع", rY, Math.round(S.y * 100) + "%"), ctlRow("عرض", rW, Math.round(S.maxW * 100) + "%")));
+
+  /* --- secondary controls, folded away so nothing important sits below the fold --- */
+  const rStag = mkRange(0, 1, 0.05, S.stagger, (v, el) => { S.stagger = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
+  more.appendChild(ctlRow("تعاقب الكلمات", rStag, Math.round(S.stagger * 100) + "%"));
+  const rGap = mkRange(1, 1.7, 0.02, S.lineGap, (v, el) => { S.lineGap = v; el.parentNode.querySelector(".val").textContent = v.toFixed(2); upd(); });
+  more.appendChild(ctlRow("تباعد السطور", rGap, S.lineGap.toFixed(2)));
+  const rGlow = mkRange(0, 40, 1, S.glow, (v, el) => { S.glow = v; el.parentNode.querySelector(".val").textContent = v; upd(); });
+  const cBg = ctlRow("الخلفية", mkSelect([["none", "مفيش"], ["pill", "سطر"], ["block", "بلوك"]], S.bg, (v) => { S.bg = v; upd(); }));
+  more.appendChild(dualRow(cBg, ctlRow("لمعة", rGlow, S.glow)));
+  const rBgA = mkRange(0, 1, 0.02, S.bgAlpha, (v, el) => { S.bgAlpha = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
+  more.appendChild(ctlRow("شفافية الخلفية", rBgA, Math.round(S.bgAlpha * 100) + "%"));
+
+  const tog = document.createElement("div");
+  tog.className = "sec"; tog.style.cursor = "pointer"; tog.style.marginTop = "2px";
+  tog.textContent = "المزيد ▾";
+  tog.addEventListener("click", () => {
+    const open = more.style.display === "none";
+    more.style.display = open ? "block" : "none";
+    tog.textContent = open ? "أقل ▴" : "المزيد ▾";
+  });
+  p.appendChild(tog);
+  p.appendChild(more);
 }
+
 function syncProps() { buildProps(); }
 
 /* ---------- chips (caption list) ---------- */
@@ -1300,6 +1327,12 @@ function wire() {
     toast("اتوزّعت على طول الفيديو.");
   });
 
+  document.querySelectorAll(".ptab").forEach((t) => t.addEventListener("click", () => {
+    document.querySelectorAll(".ptab").forEach((x) => x.classList.toggle("on", x === t));
+    const pane = t.dataset.pane;
+    $("paneStyles").style.display = pane === "styles" ? "block" : "none";
+    $("paneFonts").style.display = pane === "fonts" ? "block" : "none";
+  }));
   $("gbtn").addEventListener("click", login);
   $("gpass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
 
