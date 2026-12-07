@@ -698,6 +698,45 @@ svg{display:block}
 .kfbar{display:flex;align-items:center;gap:6px;margin-top:6px}
 .kfbar .sbtn{display:flex;align-items:center;gap:5px;height:26px;padding:0 8px;font-size:11px}
 .kfcnt{font-size:10.5px;font-weight:800;color:var(--muted2)}
+
+/* ============ COMPACT LAYOUT (desktop 901–1440px): bigger stage, centred ============ */
+@media (min-width:901px) and (max-width:1440px){
+  :root{--libW:74px; --inspW:264px; --tlH:232px}
+  #app{grid-template-rows:54px minmax(0,1fr)}
+  #topbar{height:54px;min-height:54px;padding:0 8px;gap:6px}
+  #topbar .topsep{margin:0 1px;height:20px}
+  .brand{gap:7px}
+  .brand .mark{width:26px;height:26px;border-radius:7px;font-size:12px}
+  .brand .name{font-size:12.5px;letter-spacing:.4px}
+  .brand .sub{display:none}
+  #projName{width:116px;font-size:12px;padding:3px 6px}
+  #wsSel{max-width:148px;height:28px;font-size:11.5px}
+  .tbtn{height:32px;padding:0 9px;font-size:11.5px;gap:5px}
+  .tbtn.icon{width:32px}
+  .tbtn.primary{height:34px;padding:0 12px;font-size:12px}
+  .avatar{width:32px;height:32px;font-size:12px}
+  .langbtn{height:28px}
+  .langbtn button{padding:0 7px;font-size:11px}
+  #work{grid-template-columns:var(--libW) 224px minmax(0,1fr) var(--inspW)}
+  #libTabs{padding:4px 4px;gap:2px}
+  .lib-tab{min-height:40px;font-size:9.5px;gap:3px;padding:4px 3px;border-radius:11px}
+  .lib-tab .ico{width:16px;height:16px}
+  .panel-head{height:38px;padding:0 9px;font-size:12px}
+  .insp-tabs{padding:6px;gap:5px}
+  .insp-tabs button{height:28px;font-size:11px}
+  #stageBar{height:38px;min-height:38px;padding:0 8px;gap:6px}
+  .chipwrap{height:28px;padding:1px 6px;gap:6px}
+  .chipwrap #ratioSel{height:24px;font-size:11.5px}
+  .zoomgrp{height:28px;padding:1px 6px;gap:4px}
+  .zoomgrp input[type=range]{width:66px}
+  #stageFoot{height:34px;min-height:34px;padding:0 8px;gap:5px}
+  #tlHead{height:38px;min-height:38px;padding:0 8px;gap:6px}
+  #tlLayers{width:172px;flex:0 0 172px}
+  .transport .tool{width:26px;height:26px}
+  .transport .playbtn{width:28px;height:28px}
+  .playbtn.sm{width:28px;height:28px}
+  #ruler{height:24px}
+}
 </style>
 </head>
 <body>
