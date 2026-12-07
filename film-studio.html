@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MO GAMAL STUDIO — المحرر الاحترافي</title>
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d5dfc'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif'%3EM%3C/text%3E%3C/svg%3E" />
+<style>
+  @font-face{font-family:'CairoLocal';font-style:normal;font-weight:400 900;font-display:swap;
+    src:url('photo-studio/fonts/cairo/Cairo.ttf') format('truetype')}
+  :root{--bg:#080B14;--card:#151E30;--line:#243048;--text:#F4F7FF;--muted:#929DB2;--cyan:#00D5FF;--violet:#B15CFF;--amber:#FBBF24}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1a1330 0%,transparent 60%),var(--bg);
+    color:var(--text);font-family:'CairoLocal','Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;
+    display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);
+    background:rgba(8,11,20,.85);backdrop-filter:blur(8px);flex-wrap:wrap;flex:0 0 auto}
+  .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));
+    display:grid;place-items:center;font-weight:800;color:#06101f;font-size:19px;flex:0 0 auto}
+  .brand b{font-size:16px;display:block;line-height:1.25}
+  .brand span{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .spacer{flex:1 1 auto}
+  .btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;
+    border:1px solid var(--line);background:var(--card);color:var(--text);text-decoration:none;font-size:13px;white-space:nowrap;font-family:inherit;cursor:pointer}
+  .btn:hover{border-color:var(--cyan)}
+  .btn.primary{background:linear-gradient(135deg,#0ea5e9,#7c3aed);border-color:transparent;font-weight:700;color:#fff}
+  .btn.round{width:34px;padding:0;justify-content:center;font-weight:700}
+  .intro{flex:0 1 auto;max-height:44vh;overflow:auto;padding:12px 18px 14px;border-bottom:1px solid var(--line);background:#0b1020}
+  .intro[hidden]{display:none}
+  .intro .lead{font-size:14px;line-height:1.75;margin:0 0 9px}
+  .intro p{font-size:13px;line-height:1.7;margin:0 0 8px;color:#d6dded}
+  .intro p b{color:var(--amber)}
+  .intro h2{font-size:13.5px;margin:14px 0 6px;color:var(--amber);font-weight:700}
+  .intro ul{margin:0;padding-inline-start:20px}
+  .intro li{font-size:12.5px;line-height:1.75;color:#cfd8ea;margin-bottom:2px}
+  .intro .acts{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .intro .hint{font-size:11.5px;color:var(--muted)}
+  .stage{flex:1 1 auto;min-height:0;background:#1b1c1f;position:relative}
+  iframe{display:block;width:100%;height:100%;border:0;background:#1b1c1f}
+  footer{padding:8px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;
+    display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#0b1020;flex:0 0 auto}
+  footer a{color:var(--cyan);text-decoration:none}
+  footer .credit b{color:#dfe6f5;font-weight:600}
+  @media (max-width:640px){
+    .brand span{display:none}
+    header{padding:8px 12px;gap:8px}
+    .intro{padding:10px 12px 12px;max-height:52vh}
+    footer{padding:7px 12px;gap:10px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">M</div>
+  <div class="brand"><b>MO GAMAL STUDIO — المحرر الاحترافي</b><span>FilmCraft من ArtCraft · نسخة تجريبية (بيتا)</span></div>
+  <div class="spacer"></div>
+  <button type="button" class="btn round" id="again" title="اقرا المقدمة تاني" aria-expanded="true">؟</button>
+  <a class="btn" href="artcraft.html">عن الأدوات دي</a>
+  <a class="btn primary" href="index.html">رجوع للمشاريع</a>
+</header>
+
+<section class="intro" id="intro">
+  <p class="lead">محرر مونتاج احترافي جوه المتصفح، من غير أي تثبيت. النسخة دي هي FilmCraft من فريق ArtCraft، تطبيق مفتوح المصدر بنستخدمه زي ما هو من غير أي تعديل. نسخة تجريبية (بيتا) — فيها شغل كتير لسه بيتظبط.</p>
+  <p>أول مرة تفتحه بيحمّل حوالي ٢٢ ميجا، فاستنى لحد ما يفتح. المرة اللي بعدها بتبقى أسرع بكتير. المحرر من جوه بالإنجليزي: اللي حواليه عربي، لكن القوائم والأدوات جواه لسه إنجليزي.</p>
+  <p>سيب التاب مفتوح وإنت بتشتغل. الفيديو مش بيترفع على أي سيرفر، المتصفح بيقراه من جهازك، ولو قفلت التاب بيقف.</p>
+  <h2>حاجات مش هتشتغل — قبل ما تدوّر عليها</h2>
+  <ul>
+    <li>ملف <b>.prproj</b> من Premiere مش بيتفتح. الاستيراد والتصدير بيمشوا بـ XML أو AAF أو OTIO.</li>
+    <li>مفيش إضافات (plugins) خالص: لا VST3 ولا OpenFX.</li>
+    <li>التصدير H.264 بس، وبطيء لأنه شغّال على المعالج مش على كارت الشاشة، فاستنى التصدير ياخد وقت أطول من الفيديو نفسه.</li>
+    <li>H.265 و AV1 محتاجين مشفّر هاردوير والمتصفح مش بيوصّله، فمش موجودين.</li>
+    <li>محتاج متصفح حديث. WebGPU أحسن، ومن غيره بيشتغل على WebGL2 بتركيب على المعالج وأبطأ.</li>
+    <li>أول كليك بيفتح الصوت، وده من المتصفح مش عيب في المحرر.</li>
+    <li>التايم لاين الكبير والفيديوهات التقيلة بياخدوا وقت في الاستيراد، والملفات اللي فوق ٤ جيجا مش بتتحفظ في المتصفح.</li>
+    <li>الملفات بتتقرا من جهازك طول ما التاب مفتوح، ومفيش أي حاجة بتترفع على سيرفر.</li>
+  </ul>
+  <div class="acts">
+    <button type="button" class="btn primary" id="ok">تمام</button>
+    <span class="hint">لو قفلت المقدمة، زر «؟» فوق بيرجّعها في أي وقت.</span>
+  </div>
+</section>
+
+<div class="stage">
+  <iframe id="fc" src="./film-studio/" title="MO GAMAL STUDIO — المحرر الاحترافي (FilmCraft)" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+</div>
+
+<footer>
+  <span class="credit"><b>FilmCraft من فريق ArtCraft — based on FilmCraft by the ArtCraft team</b></span>
+  <span>رخصة مزدوجة MIT أو Apache-2.0</span>
+  <a href="film-studio/LICENSE-MIT">LICENSE-MIT</a>
+  <a href="film-studio/LICENSE-APACHE">LICENSE-APACHE</a>
+  <a href="film-studio/NOTICE">NOTICE</a>
+  <a href="artcraft.html">عن الأدوات دي</a>
+</footer>
+
+<script>
+/* المقدمة بتتخفي بعد «تمام» وبتفضل مخفية بعد كده. زر «؟» بيرجّعها. */
+(function(){
+  var KEY='mgFilmIntro';
+  var intro=document.getElementById('intro'), ok=document.getElementById('ok'), again=document.getElementById('again');
+  function paint(open){
+    intro.hidden=!open;
+    again.setAttribute('aria-expanded', open?'true':'false');
+  }
+  var open=true;
+  try{ open = localStorage.getItem(KEY)!=='1'; }catch(e){}
+  paint(open);
+  ok.addEventListener('click', function(){
+    paint(false);
+    try{ localStorage.setItem(KEY,'1'); }catch(e){}
+  });
+  again.addEventListener('click', function(){ paint(intro.hidden); });
+})();
+</script>
+</body>
+</html>
