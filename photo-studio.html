@@ -61,6 +61,12 @@
     backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
   .fs-float:hover{border-color:var(--cyan)}
   body.is-fs .fs-float{display:inline-flex}
+  /* تلميح شاشة البداية: بيتظهر بس لما المحرّر يخلص تحميل والكانفس فاضي */
+  .pc-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding-block-start:168px;gap:7px;text-align:center;pointer-events:none;z-index:5}
+  .pc-hint[hidden]{display:none}
+  .pc-hint .ar{font-size:18px;color:#c9d4e6;font-weight:600}
+  .pc-hint .en{font-size:13px;color:#8f9bb0;direction:ltr;unicode-bidi:isolate}
   @media (max-width:640px){.fs-float{inset-block-end:8px;inset-inline-start:8px;height:28px;padding:0 10px;font-size:12px}}
   @media (max-height:700px){header{padding:8px 14px}footer{padding:6px 14px}}
   @media (max-width:1200px){.notes{gap:6px;padding:8px 12px}.note{font-size:11.5px;padding:5px 10px}}
@@ -89,6 +95,10 @@
 
 <div class="stage">
   <iframe src="photo-studio/index.html" title="فوتو مو جمال — محرّر الصور" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+  <div class="pc-hint" id="pcHint" hidden>
+    <div class="ar">اضغط على الأيقونة لاختيار صورة</div>
+    <div class="en">Click the icon to add a photo</div>
+  </div>
 </div>
 
 <a class="fs-float" id="fsBack" href="index.html" title="رجوع لموقع MO GAMAL">رجوع للموقع</a>
@@ -141,6 +151,42 @@
   document.addEventListener('keydown', function(e){
     if(e.key==='Escape' && body.classList.contains('is-fs')){ btn.click(); }
   });
+  /* تلميح البداية: مخفي طول ما المحرّر بيتحمّل، وبيظهر لما يخلص والكانفس فاضي،
+     وبيختفي أول ما صورة تتحمّل (اختيار ملف أو إفلات أو لصق). */
+  (function(){
+    var stage=document.querySelector('.stage'), frame=stage&&stage.querySelector('iframe'),
+        hint=document.getElementById('pcHint');
+    if(!frame||!hint) return;
+    var ready=false, loaded=false;
+    function paint(){ hint.hidden = !(ready && !loaded); }
+    function hide(){ if(!loaded){ loaded=true; paint(); } }
+    function hook(doc){
+      if(!doc || doc.__pcHintHooked) return; doc.__pcHintHooked=true;
+      doc.addEventListener('change', function(e){ var t=e.target; if(t && t.type==='file') hide(); }, true);
+      doc.addEventListener('drop', hide, true);
+      doc.addEventListener('paste', hide, true);
+    }
+    var started=0;
+    function check(){
+      var doc=null; try{ doc=frame.contentDocument; }catch(e){ return; }
+      if(!doc) return;
+      hook(doc);
+      if(!started) started=Date.now();
+      var canvas=doc.getElementById('photocraft_canvas');
+      var loader=doc.getElementById('photocraft_loading');
+      var loaderGone=!loader;
+      if(loader){
+        try{ var cs=getComputedStyle(loader); loaderGone = cs.display==='none' || cs.visibility==='hidden'; }catch(e){}
+      }
+      /* المحرّر جاهز لما الكانفس يبقى موجود ومفيش شاشة تحميل؛ وبعد دقيقة بنعتبره جاهز على أي حال
+         عشان التلميح ما يعلقش مخفي لو الصفحة ما شالتش عنصر التحميل. */
+      var nowReady = !!canvas && (loaderGone || (started && Date.now()-started>60000));
+      if(nowReady!==ready){ ready=nowReady; paint(); }
+    }
+    frame.addEventListener('load', check);
+    var n=0, timer=setInterval(function(){ check(); if(++n>2400) clearInterval(timer); }, 500);
+    check();
+  })();
   var more=document.getElementById('nbMore'), full=document.getElementById('nbFull');
   if(more && full){
     more.addEventListener('click', function(){
