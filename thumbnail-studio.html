@@ -36,17 +36,18 @@ body{
 }
 button,input,textarea,select{font-family:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-.app{display:grid;grid-template-rows:52px 1fr;height:100vh;height:100dvh}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
 
 /* ---------- header ---------- */
-header{display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--line);
-  background:linear-gradient(180deg,#12142a,#0b0c15)}
-.brand{display:flex;align-items:center;gap:8px;font-weight:900;letter-spacing:.4px}
+header{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:52px;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,#12142a,#0b0c15)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;letter-spacing:.4px;flex:none;white-space:nowrap}
 .brand .dot{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--acc),var(--acc2));
   display:grid;place-items:center;font-size:13px;color:#fff}
 .brand small{display:block;font-size:9px;color:var(--dim);font-weight:600;letter-spacing:1px}
-h1{font-size:14px;margin:0;font-weight:800}
+h1{font-size:14px;margin:0;font-weight:800;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .spacer{flex:1}
+.hbtns{display:flex;align-items:center;gap:8px;flex:none}
 .hbtn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:9px;
   background:var(--panel2);border:1px solid var(--line);color:var(--txt);font-size:12px;font-weight:700}
 .hbtn:hover{border-color:var(--line2);background:#1c2033}
@@ -214,12 +215,31 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 
 @media (max-width:1100px){
   html,body{overflow:auto}
-  .app{grid-template-rows:52px auto;height:auto}
+  .app{grid-template-rows:auto auto;height:auto}
   .main{grid-template-columns:1fr;gap:10px}
   .stage{min-height:60vh}
   #stage{max-height:56vh}
 }
 
+@media (max-width:640px){
+  header{padding:8px 10px;row-gap:8px;align-items:center}
+  header h1{font-size:13px;flex:1 1 0;text-align:start}
+  .brand small{font-size:8px;letter-spacing:.5px}
+  .spacer{display:none}
+  .hbtns{flex:1 1 100%;gap:6px}
+  header .hbtn{flex:1 1 0;min-width:0;justify-content:center;padding:0 6px;font-size:12px;height:32px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .hbtn svg{width:12px;height:12px;flex:none}
+  #toast{top:auto;bottom:54px;inset-inline:12px;justify-content:center}
+  #toast div{max-width:100%}
+}
+@media (max-width:480px){
+  header .hbtn{padding:0 4px}
+  header .hbtn svg{display:none}
+}
+@media (max-width:340px){
+  header .hbtn{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -317,12 +337,14 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
     <div class="brand"><div class="dot">M</div><div>MO GAMAL<small>THUMBNAIL STUDIO</small></div></div>
     <h1>استوديو الصورة المصغّرة</h1>
     <div class="spacer"></div>
+    <div class="hbtns">
     <button class="hbtn" id="btnFeed" title="شوف الصورة بحجم يوتيوب الحقيقي">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> معاينة 336 بكسل</button>
     <button class="hbtn" id="btnSafe" title="المناطق اللي يوتيوب بيغطيها">
       <svg viewBox="0 0 24 24"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6"/></svg> المناطق الآمنة</button>
     <button class="hbtn primary" id="btnExport">
       <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg> تصدير الصورة</button>
+    </div>
   </header>
 
   <div class="main">
