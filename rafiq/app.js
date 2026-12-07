@@ -67,6 +67,7 @@
             quranPos: { surah: 1, ayah: 1 },
             quranFont: 'md',
             bookmarks: [],
+            samiMsgs: [],
             duaDate: ''
         };
     }
@@ -262,6 +263,8 @@
         prayer: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 2"/>',
         tasbeeh: '<circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="2.4"/>',
         dua: '<path d="M12 20s-7-4.3-7-9.2A4 4 0 0 1 12 8a4 4 0 0 1 7 2.8C19 15.7 12 20 12 20z"/>',
+        sami: '<path d="M4.5 6.5h15v9h-9l-4 3v-3h-2z"/><path d="M8.5 11h7"/>',
+        path: '<path d="M5 18.5 9.5 14 13 17l6-8.5"/><path d="M15.5 8.5H19V12"/>',
         settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.9 7.8l1.9 1.1M17.2 15.1l1.9 1.1M4.9 16.2l1.9-1.1M17.2 8.9l1.9-1.1"/>'
     };
     function ico(name) {
@@ -346,6 +349,8 @@
             '<button class="shortcut" data-go="#/prayer"><span class="ico">' + ico('prayer') + '</span>الصلاة</button>' +
             '<button class="shortcut" data-go="#/library"><span class="ico">' + ico('library') + '</span>المكتبة</button>' +
             '<button class="shortcut" data-go="#/dua"><span class="ico">' + ico('dua') + '</span>الدعاء</button>' +
+            '<button class="shortcut" data-go="#/sami"><span class="ico">' + ico('sami') + '</span>سامي</button>' +
+            '<button class="shortcut" data-go="#/path"><span class="ico">' + ico('path') + '</span>المسار</button>' +
             '</div>' +
             '</div>';
     }
@@ -676,6 +681,93 @@
         };
     }
 
+    function renderSami() {
+        var qs = ['ما معنى هذا الحديث في صحيح البخاري؟', 'اشرح لي هذه الآية من تفسير ابن كثير.',
+            'ما الفرق بين الحديث الصحيح والضعيف؟', 'احكِ لي موضوعاً من السيرة مع مصادره.',
+            'ما الدليل على هذه المسألة؟', 'اشرح لي هذا المقطع بطريقة مبسطة.'];
+        var msgs = state.samiMsgs || [];
+        var thread = msgs.map(function (m) {
+            return '<div class="bubble ' + (m.r === 'u' ? 'me' : 'sami') + '">' + esc(m.t) + '</div>';
+        }).join('');
+        var chips = msgs.length ? '' :
+            '<div class="empty" style="padding:10px 0 18px"><p>سامي لا يجيب في الدين بلا مصدر</p>' +
+            '<p class="note">يسألني عن آية أو حديث أو مسألة، وأرجع بالجواب مع بطاقة مصدر: الكتاب والمؤلف والطبعة والجزء والصفحة. إن لم أجد مصدراً موثوقاً أقولها ولا أخمّن.</p></div>' +
+            '<div class="chips">' + qs.map(function (q) {
+                return '<button class="chip-q" data-ask="' + esc(q) + '">' + esc(q) + '</button>';
+            }).join('') + '</div>';
+        view.innerHTML =
+            '<div class="topbar"><h1>سامي</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
+            '<div class="fade-in">' +
+            '<div class="sami-note"><b>سامي مساعد، لا عالم ولا مفتٍ.</b> لا يختلق آية ولا حديثاً ولا حكماً ولا رقم صفحة. المصادر لم تُربط بعد، فالإجابة الآن صريحة: لم أتحقق.</div>' +
+            '<div id="thread">' + thread + '</div>' + chips +
+            '<div class="composer">' +
+            '<button class="iconbtn" id="mic" aria-label="ميكروفون" disabled title="يحتاج خدمة تحويل الكلام إلى نص - المرحلة ٦">🎙</button>' +
+            '<input id="ask" type="text" placeholder="اكتب سؤالك…" />' +
+            '<button class="btn" id="send">إرسال</button>' +
+            '</div>' +
+            '<p class="tiny" style="margin:10px 2px 26px">الصوت والمحادثة الصوتية في المرحلة ٦ · سجل المحادثات يُمسح من الإعدادات</p>' +
+            '</div>';
+
+        function push(text, who) {
+            state.samiMsgs = state.samiMsgs || [];
+            state.samiMsgs.push({ r: who, t: text });
+            if (state.samiMsgs.length > 60) state.samiMsgs = state.samiMsgs.slice(-60);
+            save(); renderSami();
+        }
+        function ask(text) {
+            text = (text || '').trim();
+            if (!text) return;
+            push(text, 'u');
+            setTimeout(function () {
+                push('لم أستطع التحقق من مصدر موثوق لهذه المسألة بعد، ولا أجيب في الدين بلا مصدر. حين تُربط قاعدة المصادر (تفاسير وكتب حديث ببيانات طبعاتها) سأجيب مع بطاقة مصدر: الكتاب، المؤلف، الطبعة، الجزء والصفحة، ودرجة الحديث عند الحاجة.', 's');
+            }, 120);
+        }
+        document.getElementById('send').addEventListener('click', function () {
+            ask(document.getElementById('ask').value);
+        });
+        document.getElementById('ask').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') ask(e.target.value);
+        });
+        view.querySelectorAll('[data-ask]').forEach(function (b) {
+            b.addEventListener('click', function () { ask(b.getAttribute('data-ask')); });
+        });
+        var th = document.getElementById('thread');
+        if (th && msgs.length) th.scrollIntoView({ block: 'end' });
+    }
+
+    function renderPath() {
+        var levels = [
+            { n: 'المستوى الأول · الأساس', d: 'الطهارة والصلاة وأركان الإسلام', n2: '4' },
+            { n: 'المستوى الثاني · الثبات', d: 'الأذكار اليومية وورد القرآن', n2: '5' },
+            { n: 'المستوى الثالث · الفهم', d: 'مبادئ التفسير والحديث', n2: '6' },
+            { n: 'المستوى الرابع · التوسع', d: 'الفقه المقارن والسيرة', n2: '6' }
+        ];
+        var k = todayKey();
+        var done = state.tasks[k] || {};
+        var doneCount = Object.keys(done).filter(function (x) { return done[x]; }).length;
+        var surah = window.QURAN[(state.quranPos.surah || 1) - 1];
+        var posCats = Object.keys(state.adhkarPos || {}).length;
+        var bms = (state.bookmarks || []).length;
+        view.innerHTML =
+            '<div class="topbar"><h1>المسار الديني</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
+            '<div class="fade-in">' +
+            '<p class="tiny" style="margin:2px 2px 12px">مسار متدرج لمن يبدأ بمعرفة محدودة. إكماله لا يجعل أحداً عالماً ولا مؤهلاً للإفتاء.</p>' +
+            '<div class="card"><h3 style="margin:0 0 8px">لوحة تقدمك</h3>' +
+            '<div class="kv"><span>مهام اليوم</span><b>' + num(doneCount) + ' / ' + num(4) + '</b></div>' +
+            '<div class="kv"><span>موضع القرآن</span><b>' + esc(surah ? surah.name : 'الفاتحة') + ' · ' + num(state.quranPos.ayah || 1) + '</b></div>' +
+            '<div class="kv"><span>أذكار محفوظة الموضع</span><b>' + num(posCats) + '</b></div>' +
+            '<div class="kv"><span>علامات القرآن</span><b>' + num(bms) + '</b></div>' +
+            '</div>' +
+            '<h2 class="section">المستويات</h2>' +
+            '<div class="card"><div class="list">' + levels.map(function (l) {
+                return '<div class="list-item block" style="cursor:default">' +
+                    '<div style="display:flex;justify-content:space-between;gap:10px"><b>' + l.n + '</b><span class="chip">قيد المراجعة الشرعية</span></div>' +
+                    '<div class="tiny" style="margin-top:4px">' + l.d + ' · ' + num(l.n2) + ' دروس</div></div>';
+            }).join('') + '</div></div>' +
+            '<p class="note" style="margin:12px 2px 0">الدروس لا تُعرض قبل مراجعة شرعية بشرية لكل درس، ولا يوجد هنا درس مخترع أو نسبة تقدم وهمية. البنية جاهزة لاستقبال المحتوى المعتمد.</p>' +
+            '</div>';
+    }
+
     function renderLibrary() {
         var sections = [
             { n: 'القرآن وتفسيره', d: 'المصحف كاملاً بالرسم العثماني · تفاسير معتمدة', s: 'متاح جزئياً', live: '#/quran' },
@@ -735,6 +827,12 @@
             '<button class="list-item" id="perm"><span>إذن الإشعارات</span><span class="val">' + notifState() + '</span></button>' +
             '<button class="list-item" id="reset-all"><span>مسح البيانات المحلية</span><span class="arr">‹</span></button>' +
             '</div></div>' +
+            '<h2 class="section">الحساب والمزامنة</h2><div class="card">' +
+            '<div class="kv"><span>الحالة</span><b>محلي فقط · هذا الجهاز</b></div>' +
+            '<div class="kv"><span>النسخ الاحتياطي</span><b>غير مفعّل</b></div>' +
+            '<div class="kv"><span>المزامنة بين الأجهزة</span><b>المرحلة ٨</b></div>' +
+            '<p class="note" style="margin:8px 0 0">كل ما تحفظه يبقى على جهازك: المواقيت، المواضع، العلامات، المسبحة، المهام. لا حساب ولا رفع لأي بيانات قبل أن تطلبه صراحة.</p>' +
+            '</div>' +
             '<h2 class="section">حول التطبيق</h2><div class="card">' +
             '<p class="note" style="margin:0 0 6px">رفيق المسلم — RAFIQ AL MUSLIM</p>' +
             '<p class="tiny" style="margin:0">نسخة الويب الأولى · المرحلة ١–٢ · نص القرآن من مصدر رقمي معتمد · الدعاء للمتوفى ثابت لا يتغير.</p>' +
@@ -838,6 +936,8 @@
             else if (route.arg) renderSurah(Number(route.arg), route.arg2);
             else renderQuran();
         }
+        else if (route.name === 'sami') renderSami();
+        else if (route.name === 'path') renderPath();
         else if (route.name === 'library') renderLibrary();
         else if (route.name === 'settings') renderSettings();
         else if (route.name === 'dua') renderDuaScreen(false);

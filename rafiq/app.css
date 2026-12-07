@@ -393,3 +393,18 @@ html[data-motion="reduce"] .fade-in { animation: none; }
 .quran-card[data-qf-size="md"] .ayah { font-size: 1.45rem; line-height: 2.6; }
 .quran-card[data-qf-size="lg"] .ayah { font-size: 1.7rem; line-height: 2.75; }
 .basmala { text-align: center; font-family: var(--quran-font); font-size: 1.15rem; color: var(--gold); margin: 0 0 14px; }
+
+/* ---- Sami ---- */
+.sami-note { background: rgba(213,179,106,0.10); border: 1px solid var(--gold-soft); border-radius: 14px; padding: 10px 13px; font-size: 0.8rem; color: var(--text-2); line-height: 1.7; margin-bottom: 14px; }
+.sami-note b { color: var(--gold); font-weight: 600; }
+#thread { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.bubble { max-width: 88%; padding: 11px 14px; border-radius: 16px; font-size: 0.92rem; line-height: 1.75; }
+.bubble.me { align-self: flex-start; background: rgba(213,179,106,0.16); border: 1px solid var(--gold-soft); }
+.bubble.sami { align-self: flex-end; background: rgba(255,255,255,0.04); border: 1px solid var(--line); color: var(--text-2); }
+.chips { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.chip-q { text-align: start; padding: 11px 14px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--text-2); font-family: var(--font); font-size: 0.85rem; }
+.composer { display: flex; gap: 8px; align-items: center; }
+.composer input { flex: 1; min-width: 0; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,0.18); color: var(--text); font-family: var(--font); font-size: 0.92rem; }
+.composer .iconbtn[disabled] { opacity: 0.4; }
+.composer .btn { width: auto; flex: 0 0 auto; padding: 0 18px; min-height: 46px; font-size: 0.92rem; }
+.app { overflow-x: clip; }
