@@ -264,7 +264,7 @@ select{cursor:pointer;appearance:none;padding-inline-end:22px;
   text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;
 }
 .clip .cwave{position:absolute;inset:auto 0 0 0;height:16px;opacity:.5;pointer-events:none}
-.clip .h{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:2}
+.clip .h{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:6}
 .clip .h.l{left:0}.clip .h.r{right:0}
 .clip .h::after{content:"";position:absolute;top:50%;transform:translateY(-50%);width:2px;height:14px;background:rgba(255,255,255,.5);border-radius:2px;left:2px}
 .clip .h.r::after{left:auto;right:2px}
@@ -340,6 +340,18 @@ body.lay-port #timeline{max-height:34vh}
 }
 @media (max-width:900px){
   :root{--libW:240px;--inspW:250px}
+}
+/* short laptop screens (1366x768 and similar): keep preview, timeline and panels on one screen */
+@media (max-height:820px){
+  :root{--tlH:236px;--rowH:30px;--rowH-audio:26px;--libW:250px;--inspW:270px}
+  #topbar{height:44px}
+  .tl-toolbar{flex-basis:34px}
+  .stage-tools{height:32px}
+  .stage-foot{height:36px}
+  .panel-head{padding-top:4px;padding-bottom:4px}
+  .insp-body{padding:7px}
+  .lib-toolbar{padding:5px}
+  .chiprow{padding:5px 6px}
 }
 
 /* ---- embedded Arabic display fonts (OFL) ---- */
@@ -636,8 +648,10 @@ const KIND_BY_EXT = n => { const e=(n.split('.').pop()||'').toLowerCase();
   if(['jpg','jpeg','png','webp','gif','avif','bmp','svg'].includes(e)) return 'image';
   return null; };
 const DEFAULT_TRACKS = [
+  {id:'V3', name:'V3', label:'طبقة علوية ٣',      kind:'overlay'},
   {id:'V2', name:'V2', label:'طبقة علوية / PiP', kind:'overlay'},
   {id:'V1', name:'V1', label:'فيديو رئيسي',      kind:'video'},
+  {id:'T2', name:'T2', label:'نصوص إضافية',      kind:'text'},
   {id:'T1', name:'T1', label:'نصوص وترجمات',     kind:'text'},
   {id:'A1', name:'A1', label:'موسيقى',            kind:'audio'},
   {id:'A2', name:'A2', label:'مؤثرات صوتية',      kind:'audio'},
@@ -764,7 +778,7 @@ function probeVideo(url){
   return new Promise((resolve)=>{
     const v=document.createElement('video'); v.preload='metadata'; v.muted=true; v.playsInline=true;
     let settled=false;
-    const done=(meta)=>{ if(settled) return; settled=true; try{v.removeAttribute('src'); v.load();}catch(e){} resolve(meta); };
+    const done=(meta,why)=>{ if(settled) return; settled=true; try{v.removeAttribute('src'); v.load();}catch(e){} resolve(meta===null?{fail:why||'error'}:meta); };
     v.onloadedmetadata = ()=>{
       const dur = isFinite(v.duration)&&v.duration>0 ? v.duration : 0;
       const w=v.videoWidth, h=v.videoHeight;
@@ -786,8 +800,8 @@ function probeVideo(url){
       v.oncanplay = makeThumb;
       setTimeout(makeThumb, 400);
     };
-    v.onerror = ()=> done(null);
-    setTimeout(()=>done(null), 12000);
+    v.onerror = ()=>{ const c=v.error&&v.error.code; done(null, c===4?'codec':'error'); };
+    setTimeout(()=>done(null,'timeout'), 7000);
     v.src = url;
   });
 }
@@ -806,6 +820,7 @@ async function importFiles(fileList){
   if(!files.length) return;
   let added=0, failed=0;
   pushHistory('استيراد ملفات');
+  if(files.length) toast('بقرأ '+files.length+' ملف…');
   for(const f of files){
     const kind = KIND_BY_MIME(f.type) || KIND_BY_EXT(f.name);
     if(!kind){ toast('صيغة غير مدعومة: '+f.name,'err'); failed++; continue; }
@@ -822,7 +837,15 @@ async function importFiles(fileList){
         meta={duration:5,w:img.naturalWidth,h:img.naturalHeight,thumb:c.toDataURL('image/jpeg',0.6)};
       }catch(e){ meta=null; }
     }
-    if(!meta){ toast('تعذر قراءة الملف: '+f.name,'err'); if(u) URL.revokeObjectURL(u); failed++; continue; }
+    if(!meta || meta.fail){
+      const why=(meta&&meta.fail)||'error';
+      const msg = why==='codec'
+        ? 'المتصفح مش قادر يقرأ «'+f.name+'» — الترميز ده مش مدعوم (غالبًا HEVC أو MOV من موبايل). حوّله MP4 (H.264) واستورده تاني.'
+        : (why==='timeout'
+          ? '«'+f.name+'» واخد وقت طويل ومقدرتش أقرأه. جرّب ملف أصغر أو حوّله MP4.'
+          : 'تعذر قراءة الملف: '+f.name);
+      toast(msg,'err'); if(u) URL.revokeObjectURL(u); failed++; continue;
+    }
     m.duration = kind==='image' ? 5 : (meta.duration || 5);
     m.w=meta.w; m.h=meta.h; m.thumb=meta.thumb;
     P.media.push(m);
@@ -851,6 +874,7 @@ function ensureEl(c){
     el.addEventListener('loadeddata',()=>{ el.__ready=true; dirty=true; });
     el.addEventListener('seeked',()=>{ dirty=true; });
   } else { el=document.createElement('video'); el.preload='auto'; el.playsInline=true; el.muted=false; el.src=src;
+    el.addEventListener('error',()=>{ if(!m.warned){ m.warned=true; toast('«'+m.name+'» مش بيتقرأ في المتصفح — حوّله MP4 (H.264) عشان تشتغل عليه','err'); } });
     el.addEventListener('loadeddata',()=>{ el.__ready=true; dirty=true; });
     el.addEventListener('seeked',()=>{ dirty=true; });
     el.addEventListener('canplay',()=>{ el.__ready=true; dirty=true; });
@@ -1099,8 +1123,12 @@ function renderLibrary(){
   }
 }
 function mediaKindTrack(m){
-  if(m.kind==='audio') return P.tracks.find(t=>t.kind==='audio') || P.tracks.find(t=>t.kind==='video');
-  return P.tracks.find(t=>t.kind==='video') || P.tracks.find(t=>t.kind==='overlay');
+  if(m.kind==='audio'){
+    return P.tracks.find(t=>t.kind==='audio') || P.tracks.find(t=>t.kind==='video')
+        || (typeof makeTrack==='function'?makeTrack('audio'):null);
+  }
+  return P.tracks.find(t=>t.kind==='video') || P.tracks.find(t=>t.kind==='overlay')
+      || (typeof makeTrack==='function'?makeTrack('video'):null);
 }
 function trackAccepts(tr, m){
   if(!tr || !m || tr.locked) return false;
@@ -1379,8 +1407,8 @@ function clipEl(c){
       '<polyline points="0,100 '+x1+',0" fill="none" stroke="rgba(56,189,248,.95)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'+
       '<polyline points="'+x2+',0 '+W+',100" fill="none" stroke="rgba(56,189,248,.95)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>'+
       '</svg>'+
-      '<div class="fh fi" style="left:'+x1+'px" title="تلاشي الدخول"></div>'+
-      '<div class="fh fo" style="left:'+x2+'px" title="تلاشي الخروج"></div>';
+      '<div class="fh fi" style="left:'+clamp(x1,10,Math.max(10,W-10))+'px" title="تلاشي الدخول"></div>'+
+      '<div class="fh fo" style="left:'+clamp(x2,10,Math.max(10,W-10))+'px" title="تلاشي الخروج"></div>';
   }
   let rampHtml='';
   if(c.speedRamp && c.speedRamp.on && m && m.kind!=='image'){
@@ -1417,8 +1445,9 @@ function paintFades(node, c){
   if(ln[0]) ln[0].setAttribute('points','0,100 '+x1+',0');
   if(ln[1]) ln[1].setAttribute('points',x2+',0 '+W+',100');
   const h1=node.querySelector('.fh.fi'), h2=node.querySelector('.fh.fo');
-  if(h1) h1.style.left=x1+'px';
-  if(h2) h2.style.left=x2+'px';
+  const W2=Math.max(3,c.duration*pps);
+  if(h1) h1.style.left=clamp(x1,10,Math.max(10,W2-10))+'px';
+  if(h2) h2.style.left=clamp(x2,10,Math.max(10,W2-10))+'px';
 }
 function renderTrackHeads(){
   const host=$('#trackHeads'); if(!host) return;
@@ -1585,11 +1614,14 @@ function deleteTrackFlow(tr){
       let ns=o.start+dx;
       ns=snapValue(Math.max(0,ns), c.id);
       c.start=Math.max(0,ns);
-      const lane=laneUnder(e.clientX,e.clientY);
-      if(lane){
-        const t=trackById(lane.dataset.track);
-        const m=mediaById(c.mediaId);
-        if(t && !t.locked && trackAccepts(t,m)) c.trackId=t.id;
+      if(typeof trackDragUpdate==='function'){ trackDragUpdate(drag, e.clientX, e.clientY); }
+      else {
+        const lane=laneUnder(e.clientX,e.clientY);
+        if(lane){
+          const t=trackById(lane.dataset.track);
+          const m=mediaById(c.mediaId);
+          if(t && !t.locked && trackAccepts(t,m)) c.trackId=t.id;
+        }
       }
       node.style.left=(c.start*pps)+'px';
     } else if(drag.mode==='trimL'){
@@ -1621,6 +1653,8 @@ function deleteTrackFlow(tr){
       const arr=kfList(kfClip, kfProp); const k=arr && arr[kfIdx];
       if(k) seek(kfClip.start + k.t);
     }
+    if(moved && drag.mode==='move' && typeof trackDragFinish==='function'){ try{ trackDragFinish(drag); }catch(e){} }
+    else { if(typeof trkHintHide==='function') trkHintHide(); }
     drag.node.classList.remove('dragging');
     drag=null;
     if(wasKf){
@@ -2297,7 +2331,8 @@ function renderScene(t){
 
 /* ---------- text clip helpers ---------- */
 function addTextClip(preset, content){
-  const tr=P.tracks.find(t=>t.kind==='text');
+  let tr=P.tracks.find(t=>t.kind==='text');
+  if(!tr && typeof makeTrack==='function') tr=makeTrack('text');
   if(!tr){ toast('لا يوجد مسار نصوص','err'); return null; }
   pushHistory('إضافة نص');
   const tx=defaultText(preset, content);
@@ -4800,7 +4835,8 @@ function drawLibIcon(ctx, c, t, W, H){
 
 /* ---------- add library items to the timeline ---------- */
 function libAddIcon(item){
-  const tr=P.tracks.find(t=>t.kind==='text');
+  let tr=P.tracks.find(t=>t.kind==='text');
+  if(!tr && typeof makeTrack==='function') tr=makeTrack('text');
   if(!tr){ toast('لا يوجد مسار نصوص','err'); return null; }
   pushHistory('أيقونة من المكتبة');
   const c={ id:uid('c'), kind:'icon', libId:item.id, mediaId:null, trackId:tr.id,
@@ -7912,6 +7948,176 @@ function fxDockShow(bodyHTML, wire){
 try{ window.fxLabOpen=fxLabOpen; window.fxDockShow=fxDockShow; window.PROC_TYPES=PROC_TYPES;
      window.textEffective=textEffective; window.procDraw=procDraw; window.shakeState=shakeState;
      window.fxHash=fxHash; window.fxNoise=fxNoise; window.FX_TEXTS=FX_TEXTS; }catch(e){}
+/* ============================================================
+   MULTI-TRACK — several stacked tracks of each kind, clips move
+   up/down between them by dragging, and dropping above the top
+   track (or below the last one) creates a new track on its own.
+   Also: drag a caption or overlay straight on the preview.
+   ============================================================ */
+const TRACK_PREFIX={video:'V',overlay:'V',text:'T',audio:'A',effects:'E'};
+const TRACK_LABEL={video:'فيديو إضافي',overlay:'طبقة علوية / PiP',text:'نصوص',audio:'مسار صوتي',effects:'مؤثرات بصرية'};
+
+function clipKindOf(c){
+  if(!c) return null;
+  if(c.kind==='text' || (!c.mediaId && c.text)) return 'text';
+  if(c.kind==='proc'||c.kind==='icon'||c.kind==='slot') return 'overlay';
+  const m=(typeof mediaById==='function')?mediaById(c.mediaId):null;
+  return m?m.kind:null;
+}
+function trackAcceptsClip(tr,c){
+  if(!tr||tr.locked) return false;
+  const k=clipKindOf(c);
+  if(k==='text')   return tr.kind==='text';
+  if(k==='audio')  return tr.kind==='audio';
+  if(k==='video'||k==='image') return tr.kind==='video'||tr.kind==='overlay';
+  if(k==='overlay') return tr.kind==='overlay'||tr.kind==='video';
+  return false;
+}
+function newTrackKindFor(c){
+  const k=clipKindOf(c);
+  if(k==='text') return 'text';
+  if(k==='audio') return 'audio';
+  if(k==='overlay') return 'overlay';
+  return 'video';
+}
+function nextTrackName(kind){
+  const pre=TRACK_PREFIX[kind]||'X'; let i=1;
+  while(P.tracks.some(t=>t.name===pre+i)) i++;
+  return pre+i;
+}
+function makeTrack(kind){
+  const name=nextTrackName(kind);
+  const tr={id:uid('tr'), name:name, label:TRACK_LABEL[kind]||'مسار', kind:kind};
+  if(kind==='audio'){
+    let li=-1; P.tracks.forEach((t,i)=>{ if(t.kind==='audio') li=i; });
+    if(li<0) P.tracks.push(tr); else P.tracks.splice(li+1,0,tr);
+  } else if(kind==='video'||kind==='overlay'){
+    const idx=P.tracks.findIndex(t=>t.kind==='video'||t.kind==='overlay');
+    P.tracks.splice(idx<0?0:idx,0,tr);
+  } else {
+    const ti=P.tracks.findIndex(t=>t.kind==='text');
+    P.tracks.splice(ti<0?0:ti,0,tr);
+  }
+  return tr;
+}
+/* a project must always have somewhere to put a video, a caption and a sound */
+function ensureCoreTracks(){
+  if(!P || !Array.isArray(P.tracks)) return false;
+  let added=false;
+  const need=(kind)=>{
+    if(P.tracks.some(t=>t.kind===kind)) return;
+    const tr=makeTrack(kind); added=true;
+    return tr;
+  };
+  need('video'); need('text'); need('audio');
+  if(added){ try{ renderTrackHeads(); renderTimeline(); }catch(e){} }
+  return added;
+}
+/* ---- vertical drag feedback ---- */
+function trkHintEl(){
+  let h=$('#trkHint');
+  if(!h){
+    h=document.createElement('div'); h.id='trkHint';
+    h.style.cssText='position:fixed;z-index:260;pointer-events:none;padding:4px 10px;border-radius:6px;'+
+      'background:rgba(14,165,233,.18);border:1px dashed var(--sky);color:var(--sky);font-size:11px;white-space:nowrap;display:none';
+    document.body.appendChild(h);
+  }
+  return h;
+}
+function trkHintHide(){ const h=$('#trkHint'); if(h) h.style.display='none'; }
+function trackDragUpdate(drag,x,y){
+  const c=drag.clip, node=drag.node, lanes=$('#tlLanes');
+  let laneEl=null;
+  const stack=document.elementsFromPoint(x,y);
+  for(const el of stack){ const l=(el.closest&&el.closest('.lane')); if(l){ laneEl=l; break; } }
+  $$('#tlLanes .lane').forEach(l=>l.classList.remove('droptarget'));
+  const hint=trkHintEl();
+  if(laneEl){
+    const tgt=trackById(laneEl.dataset.track);
+    laneEl.classList.add('droptarget');
+    if(tgt && trackAcceptsClip(tgt,c)){
+      if(c.trackId!==tgt.id){ c.trackId=tgt.id; laneEl.appendChild(node); }
+      drag.trackTarget={id:tgt.id};
+      hint.style.display='none';
+    } else {
+      drag.trackTarget={bad:true};
+      hint.textContent='هذا المسار لا يقبل هذا النوع';
+      hint.style.display='block'; hint.style.left=(x+14)+'px'; hint.style.top=(y-10)+'px';
+    }
+    return;
+  }
+  if(!lanes){ drag.trackTarget=null; hint.style.display='none'; return; }
+  const r=lanes.getBoundingClientRect();
+  let where=null;
+  if(y<r.top+8) where='above'; else if(y>r.bottom-8) where='below';
+  if(!where){ drag.trackTarget=null; hint.style.display='none'; return; }
+  const kind=newTrackKindFor(c);
+  drag.trackTarget={create:kind, where:where};
+  hint.textContent='+ مسار جديد ('+(TRACK_PREFIX[kind]||'')+')';
+  hint.style.display='block'; hint.style.left=(x+14)+'px'; hint.style.top=(y-10)+'px';
+}
+function trackDragFinish(drag){
+  const c=drag.clip, t=drag.trackTarget;
+  trkHintHide();
+  $$('#tlLanes .lane').forEach(l=>l.classList.remove('droptarget'));
+  if(!t) return;
+  if(t.bad){ toast('المسار ده مايستقبلش النوع ده — جرّب مسار تاني','err'); renderTimeline(); return; }
+  if(t.create){
+    const tr=makeTrack(t.create);
+    c.trackId=tr.id;
+    toast('اتعمل مسار '+tr.name+' والمقطع اتنقل عليه','ok');
+  }
+  const others=P.clips.filter(x=>x.id!==c.id && x.trackId===c.trackId);
+  const hit=others.find(x=> c.start < x.start+x.duration-1e-4 && c.start+c.duration > x.start+1e-4);
+  if(hit){
+    const ns=freeStart(c.trackId, c.start, c.duration, c.id);
+    if(Math.abs(ns-c.start)>1e-3){ c.start=ns; toast('اتزحزح المقطع عشان مفيش تعارض على نفس المسار','ok'); }
+  }
+}
+/* ---- move a caption / overlay straight on the preview ---- */
+(function stageDragInit(){
+  const bind=()=>{
+    const box=$('#stageBox'), cv=$('#previewCanvas');
+    if(!box||!cv||box.dataset.sdrag) return;
+    box.dataset.sdrag='1';
+    let sd=null;
+    box.addEventListener('pointerdown', e=>{
+      const c=(typeof selectedClip==='function')?selectedClip():null;
+      if(!c) return;
+      const k=clipKindOf(c);
+      if(k!=='text' && c.kind!=='icon') return;
+      const r=cv.getBoundingClientRect(); if(!r.width) return;
+      const t=c.transform||(c.transform={x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false});
+      sd={c:c, ox:t.x||0, oy:t.y||0, sx:e.clientX, sy:e.clientY, sc:(P.width/r.width), moved:false};
+      try{ box.setPointerCapture(e.pointerId); }catch(err){}
+      e.preventDefault();
+    });
+    box.addEventListener('pointermove', e=>{
+      if(!sd) return;
+      const dx=(e.clientX-sd.sx)*sd.sc, dy=(e.clientY-sd.sy)*sd.sc;
+      if(!sd.moved && Math.abs(dx)+Math.abs(dy)<2) return;
+      if(!sd.moved){ sd.moved=true; pushHistory('تحريك على المعاينة'); }
+      let nx=sd.ox+dx, ny=sd.oy+dy;
+      if(e.shiftKey){ if(Math.abs(dx)>=Math.abs(dy)) ny=sd.oy; else nx=sd.ox; }
+      if(Math.abs(nx)<10) nx=0;
+      if(Math.abs(ny)<10) ny=0;
+      const t=sd.c.transform||(sd.c.transform={x:0,y:0,scale:1,rotation:0,opacity:1});
+      t.x=Math.round(nx); t.y=Math.round(ny);
+      try{ renderScene(cur); }catch(err){}
+      dirty=true;
+    });
+    const up=()=>{ if(!sd) return; const m=sd.moved; sd=null;
+      if(m){ try{ renderInspector(); scheduleAutosave(); }catch(e){} dirty=true; } };
+    box.addEventListener('pointerup', up);
+    box.addEventListener('pointercancel', up);
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bind);
+  else setTimeout(bind, 300);
+})();
+try{
+  window.clipKindOf=clipKindOf; window.trackAcceptsClip=trackAcceptsClip;
+  window.makeTrack=makeTrack; window.ensureCoreTracks=ensureCoreTracks;
+}catch(e){}
 
 /* ---------------- inspector ---------------- */
 let inspHist=false;
@@ -8578,6 +8784,7 @@ async function boot(){
     try{ const s=lsGet(LS_PROJ); if(s) loaded=JSON.parse(s); }catch(e){}
   }
   P = migrate(loaded || newProject());
+  try{ if(typeof ensureCoreTracks==='function') ensureCoreTracks(); }catch(e){}
   for(const m of P.media){
     if(!db){ m.missing=true; continue; }
     try{ const rec=await idbGet('media',m.id); if(rec&&rec.blob){ blobs.set(m.id,rec.blob); m.missing=false; } else m.missing=true; }
