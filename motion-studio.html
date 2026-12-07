@@ -293,7 +293,7 @@ svg{display:block}
   --line:#1b1f34; --line2:#2a3050;
   --text:#eef1fa; --muted:#8e97b3; --muted2:#616b88;
   --purple:#8b5cf6; --purple2:#a855f7; --cyan:#22d3ee; --blue:#3b82f6; --green:#34d399;
-  --libW:96px; --inspW:320px; --tlH:274px;
+  --libW:96px; --inspW:clamp(280px,20vw,340px); --tlH:clamp(180px,30vh,290px);
 }
 #app{grid-template-rows:60px minmax(0,1fr)}
 #topbar{height:60px;padding:0 12px;gap:8px;background:linear-gradient(180deg,#0d1020,#0a0c16);border-bottom:1px solid var(--line)}
@@ -325,7 +325,7 @@ svg{display:block}
   background:linear-gradient(135deg,#a78bfa,#22d3ee);cursor:pointer;flex:0 0 auto}
 .langbtn{height:30px;border-color:var(--line)}
 
-#work{grid-template-columns:var(--libW) 264px minmax(0,1fr) var(--inspW);
+#work{grid-template-columns:var(--libW) clamp(232px,19.3vw,280px) minmax(0,1fr) var(--inspW);
   grid-template-areas:"rail lib stage insp" "tl tl tl tl";grid-template-rows:minmax(0,1fr) var(--tlH);gap:0}
 #library{grid-area:rail / rail / lib / lib;display:flex;flex-direction:row;background:var(--panel);border:0;border-inline-end:1px solid var(--line)}
 #libTabs{width:var(--libW);flex:0 0 var(--libW);display:flex;flex-direction:column;gap:3px;padding:9px 7px;border:0;overflow-y:auto;overflow-x:hidden}
@@ -575,6 +575,28 @@ svg{display:block}
 #msMulti .btns.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #msMulti .btns.grid4 .sbtn{min-width:0;justify-content:center;padding:0 4px}
 @media (max-width:620px){ #msHint{display:none} }
+
+/* inspector: compact group headers so the panel never grows (every group opens in a popover) */
+#inspBody .grp{margin-bottom:1px}
+#inspBody details.grp>summary{padding:1px 2px;font-size:10.8px;min-height:0;line-height:1.18}
+#inspBody details.grp>summary .ico{width:13px;height:13px;flex:0 0 13px}
+
+/* phones: inspector group headers as a two-column chip grid, so the sheet never scrolls */
+@media (max-width:620px){
+  #inspBody{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start}
+  #inspBody>.grp{margin-bottom:0}
+  #inspBody>*:not(.grp){grid-column:1/-1}
+  #inspBody details.grp>summary{padding:6px 8px;min-height:40px;font-size:11.5px}
+  #inspBody details.grp>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+/* short desktop viewport: inspector group headers in two columns, so the panel never scrolls */
+@media (min-width:901px) and (max-height:720px){
+  #inspBody{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start}
+  #inspBody>.grp{margin-bottom:0}
+  #inspBody>*:not(.grp){grid-column:1/-1}
+  #inspBody details.grp>summary{padding:7px 8px;min-height:34px}
+}
 /* rig panel */
 .rigbones{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
 .rigrow{display:flex;align-items:center;gap:6px}
@@ -705,7 +727,7 @@ svg{display:block}
 
 /* ============ COMPACT LAYOUT (desktop 901–1440px): bigger stage, centred ============ */
 @media (min-width:901px) and (max-width:1440px){
-  :root{--libW:74px; --inspW:264px; --tlH:232px}
+  :root{--libW:74px; --inspW:clamp(248px,19.4vw,300px); --tlH:clamp(168px,30vh,240px)}
   #app{grid-template-rows:54px minmax(0,1fr)}
   #topbar{height:54px;min-height:54px;padding:0 8px;gap:6px}
   #topbar .topsep{margin:0 1px;height:20px}
@@ -1009,7 +1031,7 @@ svg{display:block}
         <button class="tool" id="btnKfAdd" data-i18n-title="kfAddT" title="إضافة كي فريم">
           <svg viewBox="0 0 24 24" style="width:11px;height:11px;fill:var(--warn);stroke:none"><path d="M12 2l10 10-10 10L2 12z"/></svg>
         </button>
-        <button class="sbtn" id="btnSnap" data-i18n="snap" title="محاذاة">محاذاة</button>
+        <button class="sbtn" id="btnSnap" data-i18n="snap" data-i18n-title="snap" title="محاذاة">محاذاة</button>
         <div class="zoomgrp">
           <button class="tool" id="btnTlOut" data-i18n-title="tlOut" title="تصغير الزمن">
             <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
@@ -1100,7 +1122,7 @@ ar:{
  prevFT:"الإطار السابق", nextFT:"الإطار التالي", loopT:"تكرار التشغيل",
  addText:"نص", addShape:"شكل", dupT:"تكرار (Ctrl+D)", delT:"حذف (Delete)",
  inspector:"الخصائص", timeline:"التايملاين", tlOut:"تصغير الزمن", tlIn:"تكبير الزمن",
- dur:"المدة", sec:"ث", kfAddT:"إضافة كي فريم", snap:"محاذاة", fit:"ملاءمة",
+ dur:"المدة", sec:"ث", kfAddT:"إضافة كي فريم", snap:"محاذاة", fit:"ملاءمة", projDefault:"مشروعي", newTextContent:"نص جديد", shArc:"قوس", shLine:"خط", shCircle:"دايرة", shWave:"موجة", pathT:"مسار الحركة", pathShapeL:"الشكل", pathAmtL:"المدى", pathApplyB:"طبّق المسار", pathClearB:"امسح", pathOn:"المسار ظاهر على الاستيج · ", pathPts:" نقطة", pathNone:"لسه مفيش مسار · اختار شكل واضغط طبّق", arabicTag:"عربي", hideT:"إخفاء", showT:"إظهار", hoBtn:"النقل", hoBtnT:"النقل بين الصفحات", layAutoL:"تلقائي · عرضي", layAutoP:"تلقائي · طولي", layL:"عرضي", layP:"طولي", layTipAuto:"الشكل بيتغيّر لوحده حسب مقاس المشروع · اضغط تغيّره", layTipL:"الشكل عرضي · اضغط ترجّعه تلقائي", layTipP:"الشكل طولي · اضغط ترجّعه تلقائي", layToastAuto:"الشكل تلقائي · ",
  addTitle:"أضف عنوان", addBody:"نص عادي", addCaption:"كابشن", addNum:"رقم كبير",
  presetStyles:"أنماط نص جاهزة", shapesLib:"الأشكال", polySides:"الأضلاع",
  importSvg:"استيراد SVG", importImg:"استيراد صورة", dropImg:"اسحب صورة هنا أو اضغط للاختيار",
@@ -1180,7 +1202,7 @@ en:{
  prevFT:"Previous frame", nextFT:"Next frame", loopT:"Loop playback",
  addText:"Text", addShape:"Shape", dupT:"Duplicate (Ctrl+D)", delT:"Delete (Delete)",
  inspector:"Properties", timeline:"Timeline", tlOut:"Zoom out", tlIn:"Zoom in",
- dur:"Duration", sec:"s", kfAddT:"Add keyframe", snap:"Snap", fit:"Fit",
+ dur:"Duration", sec:"s", kfAddT:"Add keyframe", snap:"Snap", fit:"Fit", projDefault:"My project", newTextContent:"New text", shArc:"Arc", shLine:"Line", shCircle:"Circle", shWave:"Wave", pathT:"Motion path", pathShapeL:"Shape", pathAmtL:"Amount", pathApplyB:"Apply path", pathClearB:"Clear", pathOn:"Path shown on stage · ", pathPts:" points", pathNone:"No path yet · pick a shape and press Apply", arabicTag:"Arabic", hideT:"Hide", showT:"Show", hoBtn:"Handoff", hoBtnT:"Send between pages", layAutoL:"Auto · Landscape", layAutoP:"Auto · Portrait", layL:"Landscape", layP:"Portrait", layTipAuto:"Layout follows the project size · click to change", layTipL:"Landscape layout · click to go back to auto", layTipP:"Portrait layout · click to go back to auto", layToastAuto:"Auto layout · ",
  addTitle:"Add a title", addBody:"Body text", addCaption:"Caption", addNum:"Big number",
  presetStyles:"Text styles", shapesLib:"Shapes", polySides:"Sides",
  importSvg:"Import SVG", importImg:"Import image", dropImg:"Drop an image here or tap to choose",
@@ -1245,7 +1267,7 @@ en:{
  stCopy:"Copy", stPaste:"Paste", stBringF:"Bring front", stSendB:"Send back", stLock:"Lock", stHide:"Hide",
  delConfirm:"Delete this object?"
 }};
-let LANG = (function(){ try{ var v=localStorage.getItem("ais.lang.v1"); return (v==="en"||v==="ar")?v:"ar"; }catch(e){ return "ar"; } })();
+let LANG = (function(){ try{ var v=localStorage.getItem("ais.lang.v1"); return (v==="en"||v==="ar")?v:"en"; }catch(e){ return "en"; } })();
 function t(k){
   const d = STR[LANG] || STR.ar;
   return d[k] !== undefined ? d[k] : (STR.ar[k] !== undefined ? STR.ar[k] : k);
@@ -2702,7 +2724,7 @@ function addTextObj(content,opts){
     name:(content||t("objText")).slice(0,16),
     x:S.proj.w/2, y:S.proj.h/2, w:Math.round(S.proj.w*0.78), h:200,
     fill:"#ffffff", fillType:"solid",
-    text:{content:content||"نص جديد", font:"Cairo", size:Math.round(base*0.095), weight:800, ls:0, lh:1.25,
+    text:{content:content||t("newTextContent"), font:"Cairo", size:Math.round(base*0.095), weight:800, ls:0, lh:1.25,
       align:"center", dir:"auto",
       shadow:{on:false,color:"#000000",blur:18,x:0,y:6},
       outline:{on:false,color:"#000000",w:4}},
@@ -4366,7 +4388,7 @@ function buildDrawLayers(){
   const d=drawData();
   box.innerHTML=d.layers.map((l,i)=>
     '<div class="dlrow'+(i===d.active?" on":"")+'" data-i="'+i+'">'+
-      '<button class="dleye'+(l.vis?"":" off")+'" data-eye="'+i+'" title="'+(l.vis?"إخفاء":"إظهار")+'">'+
+      '<button class="dleye'+(l.vis?"":" off")+'" data-eye="'+i+'" title="'+esc(t(l.vis?"hideT":"showT"))+'">'+
         '<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>'+
       '</button>'+
       '<span class="dlname">'+esc(l.name)+'</span>'+
@@ -5114,7 +5136,7 @@ function buildLibrary(){
   FONTS.forEach(f=>{
     const b=document.createElement("button");
     b.className="sbtn"; b.style.cssText="justify-content:space-between;height:32px;font-family:'"+f.id+"',sans-serif;font-size:15px";
-    b.innerHTML='<span>'+esc(f.label)+'</span><span class="mini" style="font-family:Cairo,sans-serif">'+esc(f.note)+'</span>';
+    b.innerHTML='<span>'+esc(f.label)+'</span><span class="mini" style="font-family:Cairo,sans-serif">'+esc(f.note==="عربي"?t("arabicTag"):f.note)+'</span>';
     b.onclick=()=>{
       const o=selObj();
       if(o&&o.type==="text"){ o.text.font=f.id; TXT_CACHE.clear(); fitTextHeight(MEASURE,o); pushHistory(); renderAll(); }
@@ -5661,11 +5683,11 @@ function applyLayout(){
   if(b){
     const lab=b.querySelector("span");
     if(lab) lab.textContent = LAYOUT.mode==="auto"
-      ? (m==="portrait"?"تلقائي · طولي":"تلقائي · عرضي")
-      : (m==="portrait"?"طولي":"عرضي");
+      ? (m==="portrait"?t("layAutoP"):t("layAutoL"))
+      : (m==="portrait"?t("layP"):t("layL"));
     b.title = LAYOUT.mode==="auto"
-      ? "الشكل بيتغيّر لوحده حسب مقاس المشروع · اضغط تغيّره"
-      : (m==="portrait"?"الشكل طولي · اضغط ترجّعه تلقائي":"الشكل عرضي · اضغط ترجّعه تلقائي");
+      ? t("layTipAuto")
+      : (m==="portrait"?t("layTipP"):t("layTipL"));
   }
   return m;
 }
@@ -5674,8 +5696,8 @@ function setLayoutMode(mode){
   const m=applyLayout();
   if(typeof toast==="function"){
     toast(LAYOUT.mode==="auto"
-      ? "الشكل تلقائي · "+(m==="portrait"?"طولي":"عرضي")
-      : (m==="portrait"?"الشكل طولي":"الشكل عرضي"));
+      ? t("layToastAuto")+(m==="portrait"?t("layP"):t("layL"))
+      : (m==="portrait"?t("layTipP"):t("layTipL")));
   }
   if(typeof renderStage==="function") renderStage();
   return m;
@@ -6487,7 +6509,7 @@ function syncInspectorValues(){
    A path writes real x/y keyframes across the clip, so it stays editable, and
    the same keyframes are drawn back on the stage as a dashed guide.
    ======================================================================== */
-const PATH_SHAPES=[["arc","قوس"],["line","خط"],["circle","دايرة"],["wave","موجة"]];
+const PATH_SHAPES=[["arc","shArc"],["line","shLine"],["circle","shCircle"],["wave","shWave"]];
 
 function pathOf(o){ if(!o.path) o.path={shape:"arc", amt:0.3}; return o.path; }
 function pathHas(o){ return !!(o&&o.kf&&((o.kf.x&&o.kf.x.length)||(o.kf.y&&o.kf.y.length))); }
@@ -6522,7 +6544,7 @@ function applyPath(){
     ky.push({t:t,v:Math.round(pt.y),e:"inout"});
   });
   pushHistory(); renderAll(true);
-  const lbl=(PATH_SHAPES.find(s=>s[0]===p.shape)||["","مسار"])[1];
+  const lbl=t((PATH_SHAPES.find(s=>s[0]===p.shape)||["","pathT"])[1]);
   toast((LANG==="ar"?"اتعمل المسار · ":"Path applied · ")+lbl+" · "+(N+1)+" نقطة");
 }
 function clearPath(){
@@ -6576,14 +6598,14 @@ function pathSectionHTML(o){
   const p=pathOf(o);
   const has=pathHas(o);
   const n=has?Math.max((o.kf.x||[]).length,(o.kf.y||[]).length):0;
-  return '<div class="sec-title" style="margin-top:10px">مسار الحركة</div>'+
-    '<div class="row"><span class="lbl">الشكل</span><select id="pathShape" style="flex:1">'+
-      PATH_SHAPES.map(s=>'<option value="'+s[0]+'"'+(p.shape===s[0]?" selected":"")+'>'+esc(s[1])+'</option>').join("")+
+  return '<div class="sec-title" style="margin-top:10px">'+esc(t("pathT"))+'</div>'+
+    '<div class="row"><span class="lbl">'+esc(t("pathShapeL"))+'</span><select id="pathShape" style="flex:1">'+
+      PATH_SHAPES.map(s=>'<option value="'+s[0]+'"'+(p.shape===s[0]?" selected":"")+'>'+esc(t(s[1]))+'</option>').join("")+
     '</select></div>'+
-    '<div class="row"><span class="lbl">المدى</span><input id="pathAmt" type="range" min="5" max="80" value="'+Math.round((p.amt||0.3)*100)+'" style="flex:1"></div>'+
-    '<div class="row" style="gap:6px"><button class="sbtn" id="pathApply">طبّق المسار</button>'+
-      '<button class="sbtn" id="pathClear">امسح</button></div>'+
-    '<div class="mini">'+(has?("المسار ظاهر على الاستيج · "+n+" نقطة"):"لسه مفيش مسار · اختار شكل واضغط طبّق")+'</div>';
+    '<div class="row"><span class="lbl">'+esc(t("pathAmtL"))+'</span><input id="pathAmt" type="range" min="5" max="80" value="'+Math.round((p.amt||0.3)*100)+'" style="flex:1"></div>'+
+    '<div class="row" style="gap:6px"><button class="sbtn" id="pathApply">'+esc(t("pathApplyB"))+'</button>'+
+      '<button class="sbtn" id="pathClear">'+esc(t("pathClearB"))+'</button></div>'+
+    '<div class="mini">'+(has?(esc(t("pathOn"))+n+esc(t("pathPts"))):esc(t("pathNone")))+'</div>';
 }
 (function(){
   if(typeof renderInspector==="function"){
@@ -8519,8 +8541,9 @@ function openHandoff(){
 (function(){
   const bar=$("#topbar"); if(!bar||$("#btnHandoff")) return;
   const b=document.createElement("button");
-  b.className="tbtn"; b.id="btnHandoff"; b.title="النقل بين الصفحات";
-  b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h13"/><path d="M13 6l6 6-6 6"/><path d="M4 5v14"/></svg><span>النقل</span>';
+  b.className="tbtn"; b.id="btnHandoff";
+  b.setAttribute("data-i18n-title","hoBtnT"); b.title=t("hoBtnT");
+  b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h13"/><path d="M13 6l6 6-6 6"/><path d="M4 5v14"/></svg><span data-i18n="hoBtn">'+esc(t("hoBtn"))+'</span>';
   b.onclick=openHandoff;
   const prev=$("#btnPreview");
   if(prev) bar.insertBefore(b,prev); else bar.appendChild(b);
@@ -8698,7 +8721,9 @@ function applyLang(lang){
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   $$("[data-i18n]").forEach(el=>{ el.textContent=t(el.dataset.i18n); });
   $$("[data-i18n-title]").forEach(el=>{ el.title=t(el.dataset.i18nTitle); });
-  const pn=$("#projName"); if(pn) pn.title=t("projNameT");
+  if(typeof applyLayout==="function"){ try{ applyLayout(); }catch(e){} }
+  const pn=$("#projName"); if(pn){ pn.title=t("projNameT");
+    if(pn.value==="مشروعي"||pn.value==="My project") pn.value=t("projDefault"); }
   $$("#langBtn button").forEach(b=>b.classList.toggle("on",b.dataset.lang===lang));
   TXT_CACHE.clear();
   buildLibrary();
@@ -10665,7 +10690,7 @@ document.addEventListener("click",(e)=>{
   function build(){
     const body=document.getElementById("inspBody"); if(!body) return;
     const prev=document.getElementById("msEaseRow"); if(prev) prev.remove();
-    const chip=body.querySelector("[data-gokf]");
+    const chip=document.querySelector("#inspBody [data-gokf],#msPop [data-gokf]");
     const grp=chip?chip.closest(".grp"):null;
     if(!grp) return;
     const box=grp.querySelector(".body")||grp;
@@ -10722,83 +10747,69 @@ document.addEventListener("click",(e)=>{
   if(window.__motion){ window.__motion.msEasePanel=build; }
 })();
 
-/* ======================= INSPECTOR FOLD (popover) ======================= */
+/* ======================= INSPECTOR: every group opens as a popover =======================
+   The side panel never grows: groups stay collapsed in the flow and open in a floating
+   panel over the inspector, so the panel height is the same whatever is open. */
 (function(){
-  const RARE=["المؤثرات","أدوات المشهد","تفاعل مع الصوت","ثلاثي الأبعاد","حركة النص","الشكل","Effects","Scene tools","Audio reaction","3D layer","Text animation","Shape"];
   function titleOf(g){ const s=g.querySelector("summary"); return s?s.textContent.trim():""; }
-  let popTitle=null, popLeft=0, popTop=0;
+  let popTitle=null,popLeft=0,popTop=0;
   function closePop(){
+    const pop=document.getElementById("msPop"); if(!pop) return;
+    const g=pop.querySelector(".grp"), ph=document.getElementById("msPh");
+    if(g&&ph&&ph.parentNode){ ph.parentNode.replaceChild(g,ph); }
     popTitle=null;
-    const pop=document.getElementById("msPop");
-    if(!pop) return;
-    const g=pop.querySelector(".grp"), store=document.getElementById("msFoldStore");
-    if(g&&store) store.appendChild(g);
     pop.remove();
   }
   function openPop(g,title,anchor){
     const keep=popTitle===title&&document.getElementById("msPop");
-    if(!keep) closePop();
-    else { const old=document.getElementById("msPop"); if(old) old.remove(); }
+    if(keep){ const old=document.getElementById("msPop"); if(old) old.remove(); }
+    else closePop();
     const pop=document.createElement("div"); pop.id="msPop";
-    const r=anchor?anchor.getBoundingClientRect():{left:popLeft,bottom:popTop-6};
-    const W=Math.min(320,innerWidth-24);
-    const left=keep?popLeft:Math.min(Math.max(8,r.left),innerWidth-W-8);
-    const top=keep?popTop:Math.round(Math.min(r.bottom+6,innerHeight-120));
+    const r=anchor?anchor.getBoundingClientRect():null;
+    const W=Math.min(330,innerWidth-24);
+    const left=keep?popLeft:(r?Math.min(Math.max(8,r.left),innerWidth-W-8):popLeft||8);
+    const top=keep?popTop:(r?Math.round(Math.min(r.bottom+4,innerHeight-140)):popTop||120);
     popTitle=title; popLeft=left; popTop=top;
-    pop.style.cssText="position:fixed;z-index:99999;left:"+Math.round(left)+"px;top:"+top+"px;width:"+W+"px;max-height:70vh;overflow:auto;background:var(--panel2,#151922);border:1px solid var(--line2,#2f3746);border-radius:12px;box-shadow:0 18px 50px #000a;padding:10px";
+    pop.style.cssText="position:fixed;z-index:99999;left:"+Math.round(left)+"px;top:"+top+"px;width:"+W+"px;max-height:72vh;overflow:auto;background:var(--panel2,#151922);border:1px solid var(--line2,#2f3746);border-radius:12px;box-shadow:0 18px 50px #000a;padding:10px";
     const h=document.createElement("div");
     h.style.cssText="display:flex;align-items:center;gap:8px;margin-bottom:6px";
     const t=document.createElement("b"); t.style.cssText="flex:1;font-size:12px"; t.textContent=title;
     const x=document.createElement("button"); x.className="sbtn"; x.style.cssText="height:24px;padding:0 8px;flex:0 0 auto"; x.textContent="✕";
     x.onclick=()=>closePop();
     h.appendChild(t); h.appendChild(x);
-    pop.appendChild(h); pop.appendChild(g);
+    pop.appendChild(h);
+    if(!g.parentNode||g.parentNode!==pop){
+      if(g.parentNode&&!document.getElementById("msPh")){
+        const ph=document.createElement("div"); ph.id="msPh"; ph.style.display="none";
+        g.parentNode.insertBefore(ph,g);
+      }
+      pop.appendChild(g);
+    }
     document.body.appendChild(pop);
   }
   function fold(){
     const body=document.getElementById("inspBody"); if(!body) return;
-    const oldBar=document.getElementById("msFoldBar"); if(oldBar) oldBar.remove();
     const wantPop=popTitle;
     const oldPop=document.getElementById("msPop"); if(oldPop) oldPop.remove();
     const groups=Array.from(body.querySelectorAll(".grp")).filter(g=>g.querySelector("summary"));
-    const rare=groups.filter(g=>{ const t=titleOf(g); return RARE.some(r=>t.indexOf(r)>=0); });
-    if(!rare.length) return;
-    let store=document.getElementById("msFoldStore");
-    if(!store){ store=document.createElement("div"); store.id="msFoldStore"; store.style.display="none"; document.body.appendChild(store); }
-    store.innerHTML="";
-    const bar=document.createElement("div");
-    bar.id="msFoldBar"; bar.className="btns"; bar.style.cssText="margin-bottom:8px;flex-wrap:wrap;gap:4px";
-    rare.forEach(g=>{
-      const t=titleOf(g);
-      const b=document.createElement("button");
-      b.className="sbtn"; b.style.cssText="height:26px;padding:0 8px;font-size:11px;flex:1 1 auto;justify-content:center";
-      b.textContent=t;
-      b.onclick=(ev)=>{ ev.stopPropagation(); openPop(g,t,b); };
-      bar.appendChild(b);
-      store.appendChild(g);
+    groups.forEach(g=>{
+      g.open=false;
+      const s=g.querySelector("summary");
+      if(s&&!s.dataset.msPop){
+        s.dataset.msPop="1"; s.style.cursor="pointer";
+        s.addEventListener("click",(ev)=>{ ev.preventDefault(); ev.stopPropagation(); openPop(g,titleOf(g),s); });
+      }
     });
-    body.insertBefore(bar,body.firstChild);
     if(wantPop){
-      const g2=Array.from(store.querySelectorAll(".grp")).find(x=>titleOf(x)===wantPop);
-      const chip=Array.from(bar.querySelectorAll("button")).find(b=>b.textContent===wantPop);
-      if(g2) openPop(g2,wantPop,chip);
+      const g2=groups.find(x=>titleOf(x)===wantPop);
+      if(g2) openPop(g2,wantPop,null);
     }
-    /* one group open at a time, and only the first one starts open */
-    const ds=Array.from(body.querySelectorAll("details"));
-    ds.forEach((d,i)=>{ if(i>0) d.open=false; });
   }
   document.addEventListener("pointerdown",(e)=>{
     const p=document.getElementById("msPop"); if(!p) return;
     if(p.contains(e.target)) return;
-    if(e.target.closest&&e.target.closest("#msFoldBar")) return;
+    if(e.target.closest&&e.target.closest("#inspBody summary")) return;
     closePop();
-  },true);
-  document.addEventListener("toggle",(e)=>{
-    const d=e.target;
-    if(!d||!d.matches||!d.matches("details")||!d.open) return;
-    const body=document.getElementById("inspBody");
-    if(!body||!body.contains(d)) return;
-    body.querySelectorAll("details").forEach(x=>{ if(x!==d&&x.open) x.open=false; });
   },true);
   const base=renderInspector;
   renderInspector=function(){ base.apply(this,arguments); try{ fold(); }catch(e){} };

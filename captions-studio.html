@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -34,8 +34,8 @@ body{
     "rail top top top"
     "rail left stage right"
     "rail bottom bottom bottom";
-  gap:8px;
-  padding:8px;
+  gap:6px;
+  padding:0;
   height:100vh;
   direction:ltr;
 }
@@ -44,7 +44,7 @@ html[dir="ltr"] body>*{direction:ltr}
 html[dir="ltr"] .brand{flex-direction:row-reverse}
 html[dir="ltr"] .sec::after{order:2}
 /* ============ rail ============ */
-.rail{grid-area:rail;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;overflow:hidden}
+.rail{grid-area:rail;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-left:0;border-radius:0 var(--r) var(--r) 0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;overflow:hidden}
 .rail .logo{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:900;font-size:17px;color:#fff;background:linear-gradient(150deg,var(--acc),var(--acc2));box-shadow:0 6px 18px rgba(137,87,255,.45);text-decoration:none;margin-bottom:4px}
 .rail a.ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#c8d0ea;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);text-decoration:none;transition:.15s}
 .rail a.ic:hover{background:rgba(255,255,255,.1);transform:translateY(-1px)}
@@ -52,7 +52,7 @@ html[dir="ltr"] .sec::after{order:2}
 .rail .sp{flex:1}
 .rail svg{width:18px;height:18px;fill:currentColor}
 /* ============ top ============ */
-.top{grid-area:top;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:0 12px;overflow-x:auto;overflow-y:hidden}
+.top{grid-area:top;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-top:0;border-right:0;border-radius:0 0 var(--r) var(--r);padding:0 12px;overflow-x:auto;overflow-y:hidden}
 .brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
 .brand b{font-size:15px;letter-spacing:.5px}
 .langbtn{display:flex;gap:2px;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:9px;padding:2px;flex:none}
@@ -84,7 +84,7 @@ html[dir="ltr"] .sec::after{order:2}
 .pophead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:11px;font-weight:800;color:var(--ink2)}
 .pophead button{width:22px;height:22px;border-radius:7px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;font-size:11px;line-height:1}
 .panel.left{grid-area:left}
-.panel.right{grid-area:right}
+.panel.right{grid-area:right;border-right:0;border-radius:var(--r) 0 0 var(--r)}
 .ph{display:flex;align-items:center;gap:6px;padding:5px 9px;border-bottom:1px solid var(--line);font-weight:800;font-size:12.5px;flex:none}
 .ph small{font-weight:400;color:var(--ink3);font-size:10.5px}
 .ptabs{display:flex;gap:3px;margin-inline-start:auto}
@@ -134,7 +134,7 @@ html[dir="ltr"] .sec::after{order:2}
 .mini:hover{background:rgba(255,255,255,.12)}
 .mini svg{width:14px;height:14px;fill:currentColor}
 /* ============ bottom ============ */
-.bottom{grid-area:bottom;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden}
+.bottom{grid-area:bottom;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-bottom:0;border-right:0;border-radius:var(--r) var(--r) 0 0;display:flex;flex-direction:column;overflow:hidden}
 .chips{display:flex;gap:6px;align-items:center;padding:7px 9px;overflow-x:auto;overflow-y:hidden;flex:none;border-bottom:1px solid var(--line);min-height:52px}
 .chips::-webkit-scrollbar{height:6px}
 .chips::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
@@ -205,6 +205,7 @@ body.fs .panel,body.fs .bottom{display:none}
 @media (max-width:900px){
   html,body{overflow:auto}
   body{display:grid;grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"rail" "top" "stage" "bottom" "left" "right";height:auto;padding:6px;gap:6px}
+  .rail,.top,.panel.right,.bottom{border:1px solid var(--line);border-radius:var(--r)}
   .rail{flex-direction:row;height:46px;overflow-x:auto;padding:4px 6px}
   .rail .sp{display:none}
   .rail a.ic,.rail .logo{flex:none}
@@ -255,7 +256,7 @@ body.fs .panel,body.fs .bottom{display:none}
   <button class="btn pri" id="btnPick"><svg viewBox="0 0 24 24"><path d="M12 4v10.2l3.6-3.6L17 12l-5 5-5-5 1.4-1.4L12 14.2V4zM5 18h14v2H5z"/></svg><span data-i18n="pick">ارفع فيديو</span></button>
   <button class="btn" id="btnAuto" disabled><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 9a1 1 0 0 1 2 0 9 9 0 0 1-8 8.94V23h-2v-2.06A9 9 0 0 1 3 12a1 1 0 0 1 2 0 7 7 0 0 0 14 0z"/></svg><span data-i18n="auto">اكتب الكابشن تلقائي</span></button>
   <button class="btn ghost" id="btnSrt" disabled data-i18n-title="srtT" title="نزّل ملف SRT">SRT</button>
-  <div class="langbtn" id="langBtn"><button data-lang="ar" class="on">ع</button><button data-lang="en">EN</button></div>
+  <div class="langbtn" id="langBtn"><button data-lang="ar">ع</button><button data-lang="en" class="on">EN</button></div>
   <button class="btn" id="btnExport" disabled data-i18n-title="exportT" title="نزّل الفيديو بالكابشن محروق عليه"><svg viewBox="0 0 24 24"><path d="M12 16 7 11l1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zM5 18h14v2H5z"/></svg><span data-i18n="export">تحميل الفيديو</span></button>
   <input type="file" id="file" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v" hidden>
 </header>
@@ -1434,16 +1435,31 @@ function tp(k, vars) {
   return out;
 }
 function savedLang() {
-  try { const v = localStorage.getItem(LANG_KEY); return v === "en" ? "en" : "ar"; } catch { return "ar"; }
+  /* English is the site default; Arabic is one click away and the choice persists. */
+  try { const v = localStorage.getItem(LANG_KEY); return v === "ar" ? "ar" : "en"; } catch { return "en"; }
 }
 function applyLang(lang) {
   LANG = lang === "en" ? "en" : "ar";
   try { localStorage.setItem(LANG_KEY, LANG); } catch {}
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
-  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
-  document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
-  document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  /* the markup carries the Arabic original; keep it the first time we touch an element
+     so a key with no Arabic entry still shows Arabic instead of the key itself */
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    if (el.dataset.i18nAr === undefined) el.dataset.i18nAr = el.textContent;
+    const v = t(el.dataset.i18n);
+    el.textContent = v === el.dataset.i18n ? el.dataset.i18nAr : v;
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    if (el.dataset.i18nTitleAr === undefined) el.dataset.i18nTitleAr = el.title;
+    const v = t(el.dataset.i18nTitle);
+    el.title = v === el.dataset.i18nTitle ? el.dataset.i18nTitleAr : v;
+  });
+  document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
+    if (el.dataset.i18nPhAr === undefined) el.dataset.i18nPhAr = el.placeholder;
+    const v = t(el.dataset.i18nPh);
+    el.placeholder = v === el.dataset.i18nPh ? el.dataset.i18nPhAr : v;
+  });
   document.querySelectorAll("#langBtn button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
   /* everything drawn in JS is rebuilt from the dictionary */
   if (typeof buildFontList === "function") buildFontList();

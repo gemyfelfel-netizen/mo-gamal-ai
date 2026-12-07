@@ -2883,18 +2883,23 @@ function blendGroupHTML(c){
   const here=(P.tracks.find(t=>t.id===c.trackId)||{});
   const onOverlay = c.trackId && here.kind==='overlay';
   const other = onOverlay ? vt.find(t=>t.kind==='overlay'&&t.id!==c.trackId) : target;
-  let btnLbl;
-  if(onOverlay && other) btnLbl='انقل المقطع لمسار طبقات تاني ('+esc(other.name||other.id)+')';
-  else if(onOverlay) btnLbl='المقطع على مسار الطبقات ('+esc(here.name||here.id)+') — جاهز للدمج';
-  else if(other) btnLbl='انقل المقطع لمسار الطبقات ('+esc(other.name||other.id)+')';
-  else btnLbl='اعمل مسار طبقات وانقل المقطع عليه';
-  const btnDis = (onOverlay && !other) ? ' disabled style="width:100%;padding:5px;opacity:.55;cursor:default"' : ' style="width:100%;padding:5px"';
+  /* One row, because the panel has a fixed height: the full sentence lives in the tooltips and
+     the button says only where the clip is going. */
+  let btnLbl, btnTip;
+  if(onOverlay && other){ btnLbl='نقل لطبقة '+esc(other.name||other.id); btnTip='المقطع دلوقتي على مسار الطبقات '+esc(here.name||here.id)+' — انقله للمسار التاني.'; }
+  else if(onOverlay){ btnLbl='جاهز للدمج'; btnTip='المقطع على مسار الطبقات '+esc(here.name||here.id)+' ومفيش مسار طبقات تاني.'; }
+  else if(other){ btnLbl='نقل لطبقة '+esc(other.name||other.id); btnTip='انقل المقطع لمسار الطبقات ('+esc(other.name||other.id)+') عشان يبقى فوق حاجة تانية ويبان الدمج.'; }
+  else { btnLbl='مسار طبقات'; btnTip='اعمل مسار طبقات وانقل المقطع عليه.'; }
+  const btnDis = (onOverlay && !other)
+    ? ' disabled title="'+btnTip+'" style="flex:0 0 auto;white-space:nowrap;padding:4px 7px;opacity:.55;cursor:default"'
+    : ' title="'+btnTip+'" style="flex:0 0 auto;white-space:nowrap;padding:4px 7px"';
   return grp('الدمج والطبقة العلوية',
-    '<div class="row"><label>وضع الدمج</label><div class="ctl"><select id="s2Blend">'+
-      Object.keys(BLENDS).map(b=>'<option value="'+b+'"'+(bl===b?' selected':'')+'>'+BLENDS[b]+'</option>').join('')+
-    '</select></div></div>'+
-    '<div class="row"><button class="mini" id="s2ToOverlay"'+btnDis+'>'+btnLbl+'</button></div>'+
-    '<div style="font-size:10.5px;color:var(--muted2);line-height:1.8">الدمج بيبان لما المقطع يبقى فوق حاجة تانية. سكرين للملع والنيون، أوفرلاي للتباين، ضوء ناعم للألوان الهادية.</div>');
+    '<div class="row" style="margin-bottom:0"><label>الدمج</label><div class="ctl" style="gap:5px;align-items:center">'+
+      '<select id="s2Blend" title="الدمج بيبان لما المقطع يبقى فوق حاجة تانية. سكرين للملع والنيون، أوفرلاي للتباين، ضوء ناعم للألوان الهادية." style="flex:1 1 auto;min-width:0">'+
+        Object.keys(BLENDS).map(b=>'<option value="'+b+'"'+(bl===b?' selected':'')+'>'+BLENDS[b]+'</option>').join('')+
+      '</select>'+
+      '<button class="mini" id="s2ToOverlay"'+btnDis+'>'+btnLbl+'</button>'+
+    '</div></div>');
 }
 function bindBlendGroup(c){
   const bls=$('#s2Blend');
@@ -5399,6 +5404,108 @@ function renderLibPanel(host, cat){
   inp.oninput=paint; paint();
 }
 /* ============================================================
+   LANGUAGE LAYER — English by default, Arabic one click away.
+   Same scheme as the other standalone studios: a STR table, t(key) that falls back to
+   Arabic when an English key is missing, data-i18n attributes on static markup, and
+   applyLang() that rewrites the document, flips the toggle and re-renders what JS drew.
+   The choice persists in localStorage['ais.lang.v1'] so the shell and the studios agree.
+   ============================================================ */
+const AIS_LANG_LS='ais.lang.v1';
+const STR={
+  ar:{
+    /* header */
+    project:'المشروع', projects:'المشاريع', shortcuts:'الاختصارات', templates:'القوالب', library:'المكتبة',
+    help:'مركز المساعدة', settings:'الإعدادات', newProject:'مشروع جديد', download:'داونلود',
+    /* home */
+    homeTitle:'استوديو المونتاج',
+    homeSub:'محرر فيديو كامل داخل المتصفح: تايم لاين متعدد المسارات، انتقالات ومؤثرات وأصوات، نصوص وكابشن، وداونلود ملف فيديو حقيقي.',
+    continueLast:'متابعة آخر مشروع', templatesReady:'قوالب جاهزة', importProject:'استيراد مشروع', openSaved:'فتح مشروع سابق',
+    searchProjects:'ابحث عن مشروع…', sortBy:'ترتيب:', sortUpdated:'آخر تعديل', sortCreated:'تاريخ الإنشاء', sortName:'الاسم',
+    tabProjects:'المشاريع', tabFav:'المفضلة', tabTrash:'سلة المحذوفات',
+    startFirst:'ابدأ أول مشروع',
+    startFirstBody:'اضغط «مشروع جديد» واختار مقاس الفيديو، وبعدها استورد ملفاتك وابدأ المونتاج. المشروع بيتحفظ تلقائيًا هنا.',
+    startFromTemplate:'ابدأ من قالب جاهز', importSaved:'استورد مشروع محفوظ',
+    newTile:'مشروع جديد', newTileSub:'ابدأ من الصفر أو من قالب',
+    stripTitle:'عايز تبدأ حاجة تانية؟',
+    stripBody:'قالب جاهز أسرع من الصفر، ومشروع مستورد بيفتح بكل إعداداته.',
+    noMatch:'لا يوجد مشروع بهذا الاسم.', trashEmpty:'سلة المحذوفات فارغة.',
+    storageLine:'الحفظ تلقائي داخل المتصفح (IndexedDB) — ملفات الوسائط تبقى على جهازك.',
+    open:'فتح', duplicate:'نسخة', del:'حذف',
+    /* generic */
+    close:'إغلاق', cancel:'إلغاء', save:'حفظ', ok:'تم'
+  },
+  en:{
+    project:'Project', projects:'Projects', shortcuts:'Shortcuts', templates:'Templates', library:'Library',
+    help:'Help center', settings:'Settings', newProject:'New project', download:'Download',
+    homeTitle:'Editing Studio',
+    homeSub:'A full video editor in the browser: multi-track timeline, transitions, effects and sound, text and captions, and a real video file to download.',
+    continueLast:'Continue last project', templatesReady:'Templates', importProject:'Import project', openSaved:'Open a saved project',
+    searchProjects:'Search projects…', sortBy:'Sort:', sortUpdated:'Last edited', sortCreated:'Date created', sortName:'Name',
+    tabProjects:'Projects', tabFav:'Favourites', tabTrash:'Trash',
+    startFirst:'Start your first project',
+    startFirstBody:'Choose a video size, bring in your files, and start cutting. The project saves itself here as you work.',
+    startFromTemplate:'Start from a template', importSaved:'Import a saved project',
+    newTile:'New project', newTileSub:'From scratch or from a template',
+    stripTitle:'Want to start something else?',
+    stripBody:'A template is faster than a blank timeline, and an imported project opens with all its settings.',
+    noMatch:'No project with that name.', trashEmpty:'Trash is empty.',
+    storageLine:'Saves automatically in the browser (IndexedDB) — your media files stay on your device.',
+    open:'Open', duplicate:'Duplicate', del:'Delete',
+    close:'Close', cancel:'Cancel', save:'Save', ok:'Done'
+  }
+};
+let AIS_LANG=(function(){
+  try{ const v=localStorage.getItem(AIS_LANG_LS); if(v==='ar'||v==='en') return v; }catch(e){}
+  return 'en';   /* the site is English by default; Arabic stays one click away */
+})();
+function t(key){
+  const L=STR[AIS_LANG]||STR.en, A=STR.ar;
+  if(L && L[key]!=null) return L[key];
+  if(A && A[key]!=null) return A[key];
+  return key;
+}
+function langBtnHTML(){
+  return '<div class="langbtn" role="group" aria-label="Language">'+
+    '<button data-lang="ar" type="button" class="'+(AIS_LANG==='ar'?'on':'')+'" title="العربية">ع</button>'+
+    '<button data-lang="en" type="button" class="'+(AIS_LANG==='en'?'on':'')+'" title="English">EN</button>'+
+    '</div>';
+}
+function langCSS(){
+  if(document.getElementById('langCSS')) return;
+  const st=document.createElement('style'); st.id='langCSS';
+  st.textContent=`
+  .langbtn{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--panel2);flex:0 0 auto}
+  .langbtn button{padding:0 8px;height:26px;font-size:11px;font-weight:700;color:var(--muted);background:transparent;border:0;cursor:pointer;line-height:26px}
+  .langbtn button.on{background:rgba(56,189,248,.18);color:#fff}
+  .langbtn button:hover{color:#fff}
+  `;
+  document.head.appendChild(st);
+}
+function applyLang(lang){
+  AIS_LANG=(lang==='ar')?'ar':'en';
+  try{ localStorage.setItem(AIS_LANG_LS,AIS_LANG); }catch(e){}
+  const de=document.documentElement;
+  de.lang=AIS_LANG; de.dir=(AIS_LANG==='ar')?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.title=t(el.dataset.i18nTitle); });
+  document.querySelectorAll('.langbtn button').forEach(b=>b.classList.toggle('on',b.dataset.lang===AIS_LANG));
+  try{ document.dispatchEvent(new CustomEvent('langchange',{detail:{lang:AIS_LANG}})); }catch(e){}
+  /* what JS drew has to be drawn again */
+  try{ if(typeof homeRender==='function' && document.querySelector('#home.on')) homeRender(); }catch(e){}
+  try{ if(typeof renderInspector==='function') renderInspector(); }catch(e){}
+  try{ if(typeof renderTrackHeads==='function') renderTrackHeads(); }catch(e){}
+  try{ if(typeof renderAll==='function') renderAll(); }catch(e){}
+}
+function langWire(root){
+  (root||document).querySelectorAll('.langbtn button').forEach(b=>{
+    b.onclick=()=>applyLang(b.dataset.lang);
+  });
+}
+function langInit(){
+  langCSS();
+  applyLang(AIS_LANG);
+}
+/* ============================================================
    HOME SCREEN — spec §2 (landing page) + new-project dialog
    Sits above the editor as a full-screen layer. The editor is
    untouched underneath; every card opens a real saved project.
@@ -5502,36 +5609,41 @@ function homeInit(){
       '<div class="hm-brand"><div class="hm-mark">M</div><div><b>MO GAMAL STUDIO</b><span>ستوديو المونتاج</span></div></div>'+
       '<div class="hm-user"><i>م</i><span>محمد جمال</span></div>'+
       '<div class="hm-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'+
-        '<input id="hmSearch" placeholder="ابحث عن مشروع…" spellcheck="false"></div>'+
-      '<button class="hm-btn" id="hmSettings">الإعدادات</button>'+
-      '<button class="hm-btn" id="hmHelp">مركز المساعدة</button>'+
+        '<input id="hmSearch" placeholder="'+t('searchProjects')+'" spellcheck="false"></div>'+
+      '<div id="hmLangSlot"></div>'+
+      '<button class="hm-btn" id="hmSettings">'+t('settings')+'</button>'+
+      '<button class="hm-btn" id="hmHelp">'+t('help')+'</button>'+
     '</div>'+
     '<div class="hm-hero">'+
-      '<div><h1>استوديو المونتاج</h1>'+
-        '<p>محرر فيديو كامل داخل المتصفح: تايم لاين متعدد المسارات، انتقالات ومؤثرات وأصوات، نصوص وكابشن، وداونلود ملف فيديو حقيقي.</p>'+
+      '<div><h1>'+t('homeTitle')+'</h1>'+
+        '<p>'+t('homeSub')+'</p>'+
         '<div class="hm-actions">'+
-          '<button class="hm-btn primary" id="hmNew">+ مشروع جديد</button>'+
+          '<button class="hm-btn primary" id="hmNew">+ '+t('newProject')+'</button>'+
           '<span class="hm-sep"></span>'+
-          '<button class="hm-btn" id="hmContinue">متابعة آخر مشروع</button>'+
-          '<button class="hm-btn" id="hmTemplates">قوالب جاهزة</button>'+
-          '<button class="hm-btn" id="hmImportProj">استيراد مشروع</button>'+
-          '<button class="hm-btn" id="hmOpenFile">فتح مشروع سابق</button>'+
+          '<button class="hm-btn" id="hmContinue">'+t('continueLast')+'</button>'+
+          '<button class="hm-btn" id="hmTemplates">'+t('templatesReady')+'</button>'+
+          '<button class="hm-btn" id="hmImportProj">'+t('importProject')+'</button>'+
+          '<button class="hm-btn" id="hmOpenFile">'+t('openSaved')+'</button>'+
         '</div>'+
       '</div>'+
     '</div>'+
     '<div class="hm-bar">'+
-      '<button class="hm-tab on" data-tab="all">المشاريع<span class="n" id="hmN1"></span></button>'+
-      '<button class="hm-tab" data-tab="fav">المفضلة<span class="n" id="hmN2"></span></button>'+
-      '<button class="hm-tab" data-tab="trash">سلة المحذوفات<span class="n" id="hmN3"></span></button>'+
-      '<span class="hm-sortlbl">ترتيب:</span>'+
-      '<select id="hmSort" dir="rtl" title="ترتيب المشاريع: بتعديل، بإنشاء، أو بالاسم">'+
-        '<option value="updated">آخر تعديل</option><option value="created">تاريخ الإنشاء</option><option value="name">الاسم</option>'+
+      '<button class="hm-tab on" data-tab="all">'+t('tabProjects')+'<span class="n" id="hmN1"></span></button>'+
+      '<button class="hm-tab" data-tab="fav">'+t('tabFav')+'<span class="n" id="hmN2"></span></button>'+
+      '<button class="hm-tab" data-tab="trash">'+t('tabTrash')+'<span class="n" id="hmN3"></span></button>'+
+      '<span class="hm-sortlbl">'+t('sortBy')+'</span>'+
+      '<select id="hmSort" dir="rtl" title="'+t('sortBy')+'">'+
+        '<option value="updated">'+t('sortUpdated')+'</option><option value="created">'+t('sortCreated')+'</option><option value="name">'+t('sortName')+'</option>'+
       '</select>'+
     '</div>'+
     '<div class="hm-grid" id="hmGrid"></div>'+
-    '<div class="hm-foot"><span>الحفظ تلقائي داخل المتصفح (IndexedDB) — ملفات الوسائط تبقى على جهازك.</span>'+
+    '<div class="hm-foot"><span>'+t('storageLine')+'</span>'+
       '<span id="hmStore"></span></div>';
   document.body.appendChild(d);
+  try{
+    const slot=$('#hmLangSlot'); if(slot){ slot.innerHTML=langBtnHTML(); langWire(slot); }
+    langCSS(); applyLang(AIS_LANG);
+  }catch(e){}
 
   $('#hmSearch').addEventListener('input', debounce(()=>{ HOME.q=$('#hmSearch').value.trim(); homeRender(); },160));
   $('#hmSort').addEventListener('change',()=>{ HOME.sort=$('#hmSort').value; homeRender(); });
@@ -5606,19 +5718,19 @@ async function homeRender(){
 
   if(!list.length){
     if(HOME.q || HOME.tab==='trash'){
-      grid.innerHTML='<div class="hm-empty">'+(HOME.tab==='trash'?'سلة المحذوفات فارغة.':'لا يوجد مشروع بهذا الاسم.')+'</div>';
+      grid.innerHTML='<div class="hm-empty">'+(HOME.tab==='trash'?t('trashEmpty'):t('noMatch'))+'</div>';
       return;
     }
     /* Nothing saved yet: the empty state is the whole screen, and it holds the one action worth
        taking plus the two real ways to start. No grey line and then nothing. */
     grid.innerHTML='<div class="hm-zero">'+
       '<div class="ic">▶</div>'+
-      '<h2>ابدأ أول مشروع</h2>'+
-      '<p>اضغط «مشروع جديد» واختار مقاس الفيديو، وبعدها استورد ملفاتك وابدأ المونتاج. المشروع بيتحفظ تلقائيًا هنا.</p>'+
-      '<button class="hm-btn primary go" id="hmZeroNew">+ مشروع جديد</button>'+
+      '<h2>'+t('startFirst')+'</h2>'+
+      '<p>'+t('startFirstBody')+'</p>'+
+      '<button class="hm-btn primary go" id="hmZeroNew">+ '+t('newProject')+'</button>'+
       '<div class="ways">'+
-        '<button class="hm-btn" id="hmZeroTpl">ابدأ من قالب جاهز</button>'+
-        '<button class="hm-btn" id="hmZeroImp">استورد مشروع محفوظ</button>'+
+        '<button class="hm-btn" id="hmZeroTpl">'+t('startFromTemplate')+'</button>'+
+        '<button class="hm-btn" id="hmZeroImp">'+t('importSaved')+'</button>'+
       '</div>'+
     '</div>';
     const zn=$('#hmZeroNew'), zt=$('#hmZeroTpl'), zi=$('#hmZeroImp');
@@ -5628,7 +5740,7 @@ async function homeRender(){
     return;
   }
   const newTile=(HOME.tab==='all' && !HOME.q)
-    ? '<div class="hm-newtile" id="hmNewTile"><div class="plus">+</div><b>مشروع جديد</b><span>ابدأ من الصفر أو من قالب</span></div>'
+    ? '<div class="hm-newtile" id="hmNewTile"><div class="plus">+</div><b>'+t('newTile')+'</b><span>'+t('newTileSub')+'</span></div>'
     : '';
   grid.innerHTML=newTile+list.map(r=>{
     const d=r.data||{}, th=prjThumb(d), m=meta[r.id]||{};
@@ -5657,10 +5769,10 @@ async function homeRender(){
   if(n<4 && !HOME.q && HOME.tab==='all'){
     const strip=document.createElement('div');
     strip.className='hm-strip';
-    strip.innerHTML='<b>عايز تبدأ حاجة تانية؟</b><span>قالب جاهز أسرع من الصفر، ومشروع مستورد بيفتح بكل إعداداته.</span>'+
-      '<div class="sp"></div><button class="hm-btn" id="hmStripTpl">قالب جاهز</button>'+
-      '<button class="hm-btn" id="hmStripImp">استيراد مشروع</button>'+
-      '<button class="hm-btn" id="hmStripNew">+ مشروع جديد</button>';
+    strip.innerHTML='<b>'+t('stripTitle')+'</b><span>'+t('stripBody')+'</span>'+
+      '<div class="sp"></div><button class="hm-btn" id="hmStripTpl">'+t('templatesReady')+'</button>'+
+      '<button class="hm-btn" id="hmStripImp">'+t('importProject')+'</button>'+
+      '<button class="hm-btn" id="hmStripNew">+ '+t('newProject')+'</button>';
     grid.appendChild(strip);
     const t2=$('#hmStripTpl'), i2=$('#hmStripImp'), n2=$('#hmStripNew');
     if(t2) t2.onclick=()=>{ try{ tplCSS(); tplPanel(); }catch(e){ toast('تعذر فتح القوالب','err'); } };
@@ -8653,6 +8765,205 @@ try{
   window.clipKindOf=clipKindOf; window.trackAcceptsClip=trackAcceptsClip;
   window.makeTrack=makeTrack; window.ensureCoreTracks=ensureCoreTracks;
 }catch(e){}
+/* ============================================================
+   INSPECTOR SECTIONS — the panel never grows past the fold.
+   A clip's inspector used to stack every group at once (16 groups,
+   ~1,600px of content in a 435px box). Now one section shows at a
+   time behind a chip row, so the panel holds still at 1366x768.
+   The blend group stays visible in every section: it is the one
+   control he reaches for while working.
+   ============================================================ */
+const INSP_SEC_LS='mogamal.studio.inspsec.v1';
+let INSP_SEC=(function(){ try{ return localStorage.getItem(INSP_SEC_LS)||'basic'; }catch(e){ return 'basic'; } })();
+const INSP_SECTIONS=[
+  {id:'basic', label:'أساسي',  match:/التوقيت|المدة|التنسيق|النص/},
+  {id:'move',  label:'الموضع', match:/الموضع|الحجم|الحركة/},
+  {id:'bg',    label:'الخلفية', match:/إزالة الخلفية/},
+  {id:'img',   label:'الصورة', match:/الفلتر|ضبط الصورة|قناع|قص|كروب/},
+  {id:'color', label:'الألوان', match:/الألوان|HSL/},
+  {id:'fx',    label:'مؤثرات', match:/المؤثرات|أنماط|مؤثر|السرعة|رامب/},
+  {id:'tr',    label:'انتقال', match:/الانتقال/},
+  {id:'sound', label:'الصوت',  match:/الصوت/},
+  {id:'acts',  label:'إجراءات', match:/إجراءات/},
+  {id:'more',  label:'المزيد', match:/.*/}
+];
+/* The blend group rides along with the two sections that are about placing a clip, so the
+   section that shows it still fits the panel. */
+const INSP_BLEND_SECS=['basic','move'];
+function inspSecCSS(){
+  if(document.getElementById('inspSecCSS')) return;
+  const st=document.createElement('style'); st.id='inspSecCSS';
+  st.textContent=`
+  .inspSecs{display:flex!important;gap:4px;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;padding:0 8px 8px;margin:0 -2px 6px;border-bottom:1px solid var(--line);scrollbar-width:none}
+  .inspSecs::-webkit-scrollbar{display:none}
+  .inspSec{flex:0 0 auto;font-size:11px;padding:4px 9px;border-radius:7px;border:1px solid var(--line2);
+    background:var(--panel2);color:var(--muted);white-space:nowrap;cursor:pointer}
+  .inspSec:hover{color:#fff;border-color:var(--sky-dim)}
+  .inspSec.on{background:rgba(56,189,248,.16);border-color:var(--sky);color:#fff;font-weight:700}
+  `;
+  document.head.appendChild(st);
+}
+function inspGroupTitle(g){
+  const gh=g.querySelector('.gh');
+  return gh?String(gh.textContent||'').replace(/^▼\s*/,'').trim():'';
+}
+function inspSecOf(title){
+  for(const s of INSP_SECTIONS){ if(s.match.test(title)) return s.id; }
+  return 'more';
+}
+function inspApply(host){
+  if(!host) return;
+  const secs=host.querySelector('.inspSecs');
+  if(secs) [...secs.children].forEach(b=>b.classList.toggle('on',b.dataset.sec===INSP_SEC));
+  let shown=0;
+  [...host.children].forEach(g=>{
+    if(!g.classList || !g.classList.contains('igroup')) return;
+    if(g.dataset.keep==='1'){
+      const show=INSP_BLEND_SECS.indexOf(INSP_SEC)>=0;
+      g.style.display=show?'':'none';
+      if(show) shown++;
+      return;
+    }
+    const sec=g.dataset.sec||'basic';
+    g.style.display=(sec===INSP_SEC)?'':'none';
+    if(sec===INSP_SEC) shown++;
+  });
+  const empty=host.querySelector('.inspSecEmpty');
+  if(empty) empty.style.display=shown?'none':'';
+  /* Whatever a section holds, the panel itself must not grow: if the open groups are taller
+     than the panel, the last ones fold to their headers. Nothing is hidden - each one opens
+     with a click - and the panel never shows a scrollbar. */
+  requestAnimationFrame(()=>inspFit(host));
+}
+function inspFit(host){
+  if(!host || !host.clientHeight) return;
+  const vis=[...host.children].filter(el=>el.classList&&el.classList.contains('igroup')
+    && el.style.display!=='none' && el.dataset.keep!=='1');
+  for(const g of vis) g.classList.remove('closed');
+  if(host.scrollHeight<=host.clientHeight+1) return;
+  for(let i=vis.length-1;i>=0;i--){
+    vis[i].classList.add('closed');
+    if(host.scrollHeight<=host.clientHeight+1) return;
+  }
+}
+function inspSections(host){
+  if(!host) return;
+  inspSecCSS();
+  const groups=[...host.children].filter(el=>el.classList&&el.classList.contains('igroup'));
+  if(!groups.length){ const old=host.querySelector('.inspSecs'); if(old) old.remove(); return; }
+  /* the blend group keeps its place in every section */
+  const blend=groups.find(g=>/الدمج/.test(inspGroupTitle(g)));
+  if(blend) blend.dataset.keep='1';
+  for(const g of groups){
+    if(g.dataset.keep==='1') continue;
+    if(g.dataset.sec) continue;
+    const t=g.dataset.tab;
+    g.dataset.sec = t==='bg' ? 'bg' : (t==='mask' ? 'img' : (t==='color' ? 'color' : inspSecOf(inspGroupTitle(g))));
+  }
+  /* only offer the sections this clip actually has */
+  /* The old tab row (أساسي/إزالة الخلفية/قناع/الألوان) filtered the same groups my chips now
+     filter, so two rows did the same job. The chips take over and the tab row steps aside. */
+  const tabs=[...host.children].find(el=>el.classList&&el.classList.contains('inspTabs'));
+  if(tabs) tabs.style.display='none';
+  if(host.hasAttribute('data-itab')) host.removeAttribute('data-itab');
+  const present=new Set(groups.filter(g=>g.dataset.keep!=='1').map(g=>g.dataset.sec));
+  let row=host.querySelector('.inspSecs');
+  if(!row){
+    row=document.createElement('div'); row.className='inspSecs';
+    const anchor=tabs||host.firstChild;
+    host.insertBefore(row, anchor&&anchor.nextSibling?anchor.nextSibling:host.firstChild);
+  }
+  row.innerHTML=INSP_SECTIONS.filter(s=>present.has(s.id)).map(s=>
+    '<button class="inspSec'+(s.id===INSP_SEC?' on':'')+'" data-sec="'+s.id+'">'+s.label+'</button>').join('');
+  [...row.children].forEach(b=>{
+    b.onclick=()=>{
+      INSP_SEC=b.dataset.sec;
+      try{ localStorage.setItem(INSP_SEC_LS,INSP_SEC); }catch(e){}
+      inspApply(host);
+    };
+  });
+  if(!present.has(INSP_SEC)){
+    /* the remembered section is not on this clip (an audio clip has no picture section) */
+    INSP_SEC=present.has('basic')?'basic':([...present][0]||'basic');
+  }
+  inspApply(host);
+}
+
+/* A shorter window must reflow the panel, not clip it: the fold is recomputed whenever the
+   viewport changes size. */
+try{
+  let inspRzT=null;
+  window.addEventListener('resize',function(){
+    clearTimeout(inspRzT);
+    inspRzT=setTimeout(function(){
+      const h=document.getElementById('inspBody');
+      if(h && typeof inspFit==='function') inspFit(h);
+    },140);
+  });
+}catch(e){}
+/* ============================================================
+   TIMELINE ROWS FIT THE STRIP — the track column never grows a scrollbar.
+   The rows were a fixed 42px (36px for audio), so six tracks needed 246px in a 201px
+   strip and the bottom track heads sat out of reach. The row height is now derived from
+   the strip's own height and the number of tracks, inside a readable range, and recomputed
+   whenever tracks or the window change. The timeline stays solid and high-contrast: this
+   only changes how tall a row is.
+   ============================================================ */
+(function(){
+  let lastV=0, lastA=0, busy=false, t=null;
+  function tracks(){
+    try{ return (typeof P!=='undefined' && P.tracks)?P.tracks:[]; }catch(e){ return []; }
+  }
+  function tlFitRows(){
+    if(busy) return;
+    const body=document.querySelector('.tl-body');
+    if(!body) return;
+    const list=tracks();
+    if(!list.length) return;
+    const H=body.clientHeight;
+    if(!H) return;
+    const audioN=list.filter(x=>x.kind==='audio').length;
+    const videoN=Math.max(0,list.length-audioN);
+    const AUDIO_RATIO=0.86;
+    /* every row carries a 1px divider, so the dividers come out of the budget first */
+    const usable=Math.max(60,H-list.length);
+    const raw=Math.floor(usable/(videoN+audioN*AUDIO_RATIO));
+    const vh=Math.max(18,Math.min(42,raw));
+    const ah=Math.max(16,Math.min(36,Math.round(vh*AUDIO_RATIO)));
+    if(vh===lastV && ah===lastA) return;
+    lastV=vh; lastA=ah;
+    /* set it, then believe the measurement rather than the arithmetic: if the heads still
+       overflow the strip, take a pixel off each row until they do not. */
+    const heads=document.querySelector('.tl-heads');
+    let v=vh, a=ah;
+    for(let i=0;i<14;i++){
+      document.documentElement.style.setProperty('--rowH',v+'px');
+      document.documentElement.style.setProperty('--rowH-audio',a+'px');
+      if(!heads || heads.scrollHeight<=heads.clientHeight+1) break;
+      v=Math.max(15,v-1); a=Math.max(13,a-1);
+      if(v<=15 && a<=13) break;
+    }
+    lastV=v; lastA=a;
+    /* clip rectangles are positioned in JS, so they have to be drawn again at the new row height */
+    busy=true;
+    try{ if(typeof renderAll==='function') renderAll(); }catch(e){}
+    setTimeout(function(){ busy=false; },60);
+  }
+  function queue(){ clearTimeout(t); t=setTimeout(tlFitRows,80); }
+  window.addEventListener('resize',queue);
+  document.addEventListener('DOMContentLoaded',queue);
+  /* tracks are added and removed while he works */
+  function watch(){
+    const host=document.querySelector('.tl-heads')||document.querySelector('.tl-body');
+    if(!host){ setTimeout(watch,400); return; }
+    try{
+      new MutationObserver(function(){ if(!busy) queue(); }).observe(host,{childList:true,subtree:true});
+    }catch(e){}
+    queue();
+  }
+  setTimeout(watch,600);
+  window.TL_FIT={apply:tlFitRows};
+})();
 
 /* ---------------- inspector ---------------- */
 let inspHist=false;
@@ -8773,6 +9084,7 @@ function renderInspector(){
   if(isVisual) bindColor(c);
   if(hasKeyframes(c)) bindBez(c);
   bindInspTabs(host);
+  try{ if(typeof inspSections==='function') inspSections(host); }catch(e){}
   try{ cropOverlayShow(!!(c && c.crop && c.crop.on)); }catch(e){}
 }
 function bindInspector(c,m){
