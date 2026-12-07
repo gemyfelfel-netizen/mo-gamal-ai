@@ -5488,6 +5488,7 @@ function applyLang(lang){
   de.lang=AIS_LANG; de.dir=(AIS_LANG==='ar')?'rtl':'ltr';
   document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent=t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-title]').forEach(el=>{ el.title=t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder=t(el.dataset.i18nPh); });
   document.querySelectorAll('.langbtn button').forEach(b=>b.classList.toggle('on',b.dataset.lang===AIS_LANG));
   try{ document.dispatchEvent(new CustomEvent('langchange',{detail:{lang:AIS_LANG}})); }catch(e){}
   /* what JS drew has to be drawn again */
@@ -5609,35 +5610,35 @@ function homeInit(){
       '<div class="hm-brand"><div class="hm-mark">M</div><div><b>MO GAMAL STUDIO</b><span>ستوديو المونتاج</span></div></div>'+
       '<div class="hm-user"><i>م</i><span>محمد جمال</span></div>'+
       '<div class="hm-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'+
-        '<input id="hmSearch" placeholder="'+t('searchProjects')+'" spellcheck="false"></div>'+
+        '<input id="hmSearch" data-i18n-ph="searchProjects" placeholder="'+t('searchProjects')+'" spellcheck="false"></div>'+
       '<div id="hmLangSlot"></div>'+
-      '<button class="hm-btn" id="hmSettings">'+t('settings')+'</button>'+
-      '<button class="hm-btn" id="hmHelp">'+t('help')+'</button>'+
+      '<button class="hm-btn" id="hmSettings" data-i18n="settings">'+t('settings')+'</button>'+
+      '<button class="hm-btn" id="hmHelp" data-i18n="help">'+t('help')+'</button>'+
     '</div>'+
     '<div class="hm-hero">'+
-      '<div><h1>'+t('homeTitle')+'</h1>'+
-        '<p>'+t('homeSub')+'</p>'+
+      '<div><h1 data-i18n="homeTitle">'+t('homeTitle')+'</h1>'+
+        '<p data-i18n="homeSub">'+t('homeSub')+'</p>'+
         '<div class="hm-actions">'+
-          '<button class="hm-btn primary" id="hmNew">+ '+t('newProject')+'</button>'+
+          '<button class="hm-btn primary" id="hmNew">+ <span data-i18n="newProject">'+t('newProject')+'</span></button>'+
           '<span class="hm-sep"></span>'+
-          '<button class="hm-btn" id="hmContinue">'+t('continueLast')+'</button>'+
-          '<button class="hm-btn" id="hmTemplates">'+t('templatesReady')+'</button>'+
-          '<button class="hm-btn" id="hmImportProj">'+t('importProject')+'</button>'+
-          '<button class="hm-btn" id="hmOpenFile">'+t('openSaved')+'</button>'+
+          '<button class="hm-btn" id="hmContinue" data-i18n="continueLast">'+t('continueLast')+'</button>'+
+          '<button class="hm-btn" id="hmTemplates" data-i18n="templatesReady">'+t('templatesReady')+'</button>'+
+          '<button class="hm-btn" id="hmImportProj" data-i18n="importProject">'+t('importProject')+'</button>'+
+          '<button class="hm-btn" id="hmOpenFile" data-i18n="openSaved">'+t('openSaved')+'</button>'+
         '</div>'+
       '</div>'+
     '</div>'+
     '<div class="hm-bar">'+
-      '<button class="hm-tab on" data-tab="all">'+t('tabProjects')+'<span class="n" id="hmN1"></span></button>'+
-      '<button class="hm-tab" data-tab="fav">'+t('tabFav')+'<span class="n" id="hmN2"></span></button>'+
-      '<button class="hm-tab" data-tab="trash">'+t('tabTrash')+'<span class="n" id="hmN3"></span></button>'+
-      '<span class="hm-sortlbl">'+t('sortBy')+'</span>'+
+      '<button class="hm-tab on" data-tab="all"><span data-i18n="tabProjects">'+t('tabProjects')+'</span><span class="n" id="hmN1"></span></button>'+
+      '<button class="hm-tab" data-tab="fav"><span data-i18n="tabFav">'+t('tabFav')+'</span><span class="n" id="hmN2"></span></button>'+
+      '<button class="hm-tab" data-tab="trash"><span data-i18n="tabTrash">'+t('tabTrash')+'</span><span class="n" id="hmN3"></span></button>'+
+      '<span class="hm-sortlbl" data-i18n="sortBy">'+t('sortBy')+'</span>'+
       '<select id="hmSort" dir="rtl" title="'+t('sortBy')+'">'+
-        '<option value="updated">'+t('sortUpdated')+'</option><option value="created">'+t('sortCreated')+'</option><option value="name">'+t('sortName')+'</option>'+
+        '<option value="updated" data-i18n="sortUpdated">'+t('sortUpdated')+'</option><option value="created" data-i18n="sortCreated">'+t('sortCreated')+'</option><option value="name" data-i18n="sortName">'+t('sortName')+'</option>'+
       '</select>'+
     '</div>'+
     '<div class="hm-grid" id="hmGrid"></div>'+
-    '<div class="hm-foot"><span>'+t('storageLine')+'</span>'+
+    '<div class="hm-foot"><span data-i18n="storageLine">'+t('storageLine')+'</span>'+
       '<span id="hmStore"></span></div>';
   document.body.appendChild(d);
   try{
@@ -5727,7 +5728,7 @@ async function homeRender(){
       '<div class="ic">▶</div>'+
       '<h2>'+t('startFirst')+'</h2>'+
       '<p>'+t('startFirstBody')+'</p>'+
-      '<button class="hm-btn primary go" id="hmZeroNew">+ '+t('newProject')+'</button>'+
+      '<button class="hm-btn primary go" id="hmZeroNew">+ <span data-i18n="newProject">'+t('newProject')+'</span></button>'+
       '<div class="ways">'+
         '<button class="hm-btn" id="hmZeroTpl">'+t('startFromTemplate')+'</button>'+
         '<button class="hm-btn" id="hmZeroImp">'+t('importSaved')+'</button>'+
