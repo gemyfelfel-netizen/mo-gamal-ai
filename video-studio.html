@@ -3187,6 +3187,14 @@ function dimsForShort(side, ar){
   return (r>=1)?{w:Math.round(s*r/2)*2, h:s}:{w:s, h:Math.round(s/r/2)*2};
 }
 const RES_LIST=[{label:'480p',h:480},{label:'720p',h:720},{label:'1080p',h:1080},{label:'1440p',h:1440},{label:'4K',h:2160}];
+/* Preselect the export size that matches the project, so a 4K or vertical timeline is not
+   silently downscaled to 1080p and a small one is not upscaled. Nearest short side wins. */
+function defaultResShort(ar){
+  const short=Math.min(P.width,P.height)||1080;
+  let best=RES_LIST[0], bd=1e9;
+  for(const r of RES_LIST){ const d=Math.abs(r.h-short); if(d<bd){ bd=d; best=r; } }
+  return best.h;
+}
 
 function exportDialog(){
   const fmts=exportFormats();
@@ -3200,7 +3208,7 @@ function exportDialog(){
     '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
       fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
     '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
-      RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
+      RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===defaultResShort(ar)?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
       '</select></div></div>'+
     '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps" dir="ltr">'+
       [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
@@ -3487,7 +3495,7 @@ function finishExport(mime){
   if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
   EXPORT.url=URL.createObjectURL(blob);
   EXPORT.name=(EXPORT.opts&&EXPORT.opts.name)?sanitizeFileName(EXPORT.opts.name, mime):exportFileName(mime);
-  openModal({title:'الملف جاهز', wide:true, body:
+  const closeReady=openModal({title:'الملف جاهز', wide:true, body:
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       (EXPORT.opts&&EXPORT.opts.mode==='audio'
         ? '<audio src="'+EXPORT.url+'" controls style="width:100%;border-radius:8px"></audio>'
@@ -3500,6 +3508,43 @@ function finishExport(mime){
       {label:'إغلاق', onClick:c=>c()}
     ]});
   toast('جاهز للداونلود: '+fmtSize(blob.size),'ok');
+  audioCheckAfterExport(blob, closeReady);
+}
+/* Read the file we just made back and listen to its audio. If the timeline had sound and the
+   recorded audio is silent, say it plainly instead of reporting a clean success. */
+async function audioCheckAfterExport(blob, closeReady){
+  try{
+    const o=EXPORT.opts||{};
+    if(!o.audio) return;
+    const wantAudio=P.clips.some(c=>{ const t=trackById(c.trackId); return t && t.kind==='audio' && !c.muted && !t.muted; });
+    if(!wantAudio) return;
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const ac=new AC();
+    let buf=null;
+    try{ buf=await ac.decodeAudioData(await blob.arrayBuffer()); }catch(e){ try{ ac.close(); }catch(_){} return; }
+    let peak=0;
+    for(let ch=0;ch<buf.numberOfChannels;ch++){
+      const d=buf.getChannelData(ch);
+      for(let i=0;i<d.length;i+=3){ const v=Math.abs(d[i]); if(v>peak) peak=v; if(peak>0.001) break; }
+      if(peak>0.001) break;
+    }
+    try{ ac.close(); }catch(_){}
+    EXPORT.audioPeak=peak;
+    if(peak>0.001) return;
+    const host=document.querySelector('#modalBox .modal-b')||document.querySelector('#modalBox');
+    if(host){
+      const w=document.createElement('div');
+      w.style.cssText='border:1px solid #b45309;background:rgba(180,83,9,.16);color:#fed7aa;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.9';
+      w.textContent='الملف جاهز، لكن مسار الصوت فيه طالع ساكت خالص — والتايم لاين فيه صوت. لو حمّلته كده مش هيبقى فيه صوت. جرّب الداونلود تاني، ولو فضل ساكت قوللي.';
+      host.insertBefore(w, host.firstChild);
+      const retry=document.createElement('button');
+      retry.className='mini'; retry.textContent='أعد الداونلود مرة كمان';
+      retry.style.cssText='margin-top:6px;width:100%;padding:6px';
+      retry.onclick=()=>{ try{ if(typeof closeReady==='function') closeReady(); }catch(e){} try{ runExport(EXPORT.opts); }catch(e){} };
+      w.appendChild(document.createElement('div')).appendChild(retry);
+    }
+    toast('الملف طلع بدون صوت — جرّب تاني','err');
+  }catch(e){}
 }
 function sanitizeFileName(raw, mime){
   const ext=(mime||'').indexOf('mp4')>=0?'mp4':((mime||'').indexOf('audio')===0?'weba':'webm');
@@ -5882,7 +5927,7 @@ function exportDialog(){
       '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
         fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
       '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
-        RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===1080?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
+        RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===defaultResShort(ar)?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
         '</select></div></div>'+
       '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps" dir="ltr">'+
         [24,25,30,50,60].map(f=>'<option value="'+f+'"'+(f===P.fps?' selected':'')+'>'+f+' fps</option>').join('')+'</select></div></div>'+
