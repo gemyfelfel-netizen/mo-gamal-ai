@@ -5443,10 +5443,11 @@ function homeCSS(){
   .hm-tab{padding:6px 12px;border-radius:8px;font-size:12px;color:var(--muted);border:1px solid transparent}
   .hm-tab.on{background:var(--panel3);border-color:var(--line2);color:#fff}
   .hm-tab .n{font-size:10px;color:var(--muted2);margin-inline-start:5px}
-  .hm-bar select{height:30px;font-size:11.5px;min-width:152px;padding:0 10px}
+  .hm-bar select{height:30px;font-size:11.5px;min-width:150px;padding:0 10px}
+  .hm-sortlbl{font-size:11px;color:var(--muted2);margin-inline-start:6px}
   .hm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:16px;padding:4px 26px 26px;flex:1 1 auto;align-content:start}
   .hm-newtile{border:1px dashed var(--line2);border-radius:12px;background:rgba(56,189,248,.04);cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:196px;color:var(--muted);transition:border-color .12s,color .12s,background .12s}
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:282px;color:var(--muted);transition:border-color .12s,color .12s,background .12s}
   .hm-newtile:hover{border-color:var(--sky);color:#fff;background:rgba(56,189,248,.09)}
   .hm-newtile .plus{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:24px;font-weight:800;
     color:#04121b;background:linear-gradient(135deg,var(--sky),var(--violet))}
@@ -5454,7 +5455,7 @@ function homeCSS(){
   .hm-newtile span{font-size:11px;color:var(--muted2)}
   .hm-card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;cursor:pointer;transition:transform .12s,border-color .12s}
   .hm-card:hover{transform:translateY(-2px);border-color:var(--sky-dim)}
-  .hm-thumb{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,#101820,#1b2330);display:grid;place-items:center;overflow:hidden}
+  .hm-thumb{position:relative;height:212px;background:linear-gradient(135deg,#101820,#1b2330);display:grid;place-items:center;overflow:hidden}
   .hm-thumb img{width:100%;height:100%;object-fit:cover;display:block}
   .hm-thumb .ph{font-size:22px;font-weight:800;color:rgba(56,189,248,.5)}
   .hm-badge{position:absolute;bottom:6px;inset-inline-start:6px;font-size:10px;padding:2px 6px;border-radius:5px;background:rgba(4,10,18,.78);color:#dbe6f5;border:1px solid rgba(255,255,255,.08)}
@@ -5477,6 +5478,12 @@ function homeCSS(){
   .hm-zero p{margin:0 0 18px;font-size:12.5px;color:var(--muted);line-height:1.9;max-width:440px}
   .hm-zero .go{height:42px;padding:0 22px;font-size:14px}
   .hm-zero .ways{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;justify-content:center}
+  /* fewer projects than a screenful: the starting points stay on the screen, in one slim row */
+  .hm-strip{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;
+    padding:14px 16px;border:1px dashed var(--line2);border-radius:12px;background:rgba(255,255,255,.02)}
+  .hm-strip b{font-size:12.5px}
+  .hm-strip span{font-size:11.5px;color:var(--muted2)}
+  .hm-strip .sp{flex:1 1 auto}
   .hm-foot{padding:0 26px 24px;color:var(--muted2);font-size:10.5px;display:flex;gap:14px;flex-wrap:wrap}
   .hm-chips{display:flex;gap:6px;flex-wrap:wrap}
   .hm-chip{padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--panel3);font-size:11.5px;color:var(--muted)}
@@ -5516,9 +5523,9 @@ function homeInit(){
       '<button class="hm-tab on" data-tab="all">المشاريع<span class="n" id="hmN1"></span></button>'+
       '<button class="hm-tab" data-tab="fav">المفضلة<span class="n" id="hmN2"></span></button>'+
       '<button class="hm-tab" data-tab="trash">سلة المحذوفات<span class="n" id="hmN3"></span></button>'+
-      '<div style="flex:1 1 auto"></div>'+
+      '<span class="hm-sortlbl">ترتيب:</span>'+
       '<select id="hmSort" dir="rtl" title="ترتيب المشاريع: بتعديل، بإنشاء، أو بالاسم">'+
-        '<option value="updated">تعديل</option><option value="created">إنشاء</option><option value="name">الاسم</option>'+
+        '<option value="updated">آخر تعديل</option><option value="created">تاريخ الإنشاء</option><option value="name">الاسم</option>'+
       '</select>'+
     '</div>'+
     '<div class="hm-grid" id="hmGrid"></div>'+
@@ -5641,7 +5648,25 @@ async function homeRender(){
   }).join('');
 
   $$('#hmGrid [data-openp]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); await loadProjectById(b.dataset.openp); homeHide(); });
+  /* With one or two projects a four-column grid leaves the screen looking half-built, so the cards
+     take the width they need; the grid falls back to auto-fill once there are enough to fill it. */
+  const n=list.length+((HOME.tab==='all'&&!HOME.q)?1:0);
+  grid.style.gridTemplateColumns = n<=2 ? 'repeat('+n+',minmax(0,1fr))'
+    : (n===3 ? 'repeat(3,minmax(0,1fr))' : '');
   const nt=$('#hmNewTile'); if(nt) nt.onclick=()=>openNewProjectDialog();
+  if(n<4 && !HOME.q && HOME.tab==='all'){
+    const strip=document.createElement('div');
+    strip.className='hm-strip';
+    strip.innerHTML='<b>عايز تبدأ حاجة تانية؟</b><span>قالب جاهز أسرع من الصفر، ومشروع مستورد بيفتح بكل إعداداته.</span>'+
+      '<div class="sp"></div><button class="hm-btn" id="hmStripTpl">قالب جاهز</button>'+
+      '<button class="hm-btn" id="hmStripImp">استيراد مشروع</button>'+
+      '<button class="hm-btn" id="hmStripNew">+ مشروع جديد</button>';
+    grid.appendChild(strip);
+    const t2=$('#hmStripTpl'), i2=$('#hmStripImp'), n2=$('#hmStripNew');
+    if(t2) t2.onclick=()=>{ try{ tplCSS(); tplPanel(); }catch(e){ toast('تعذر فتح القوالب','err'); } };
+    if(i2) i2.onclick=()=>{ homeHide(); importProjectFlow(); };
+    if(n2) n2.onclick=()=>openNewProjectDialog();
+  }
   $$('#hmGrid [data-card]').forEach(c=>c.onclick=async ()=>{ if(HOME.tab==='trash') return; const id=c.dataset.card; await loadProjectById(id); homeHide(); });
   $$('#hmGrid [data-fav]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.dataset.fav; const m=hmMeta()[id]||{}; hmMetaSet(id,{fav:!m.fav}); homeRender(); });
   $$('#hmGrid [data-trash]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.dataset.trash;

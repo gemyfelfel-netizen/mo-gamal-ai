@@ -40,6 +40,9 @@ body{
   direction:ltr;
 }
 body>*{direction:rtl}
+html[dir="ltr"] body>*{direction:ltr}
+html[dir="ltr"] .brand{flex-direction:row-reverse}
+html[dir="ltr"] .sec::after{order:2}
 /* ============ rail ============ */
 .rail{grid-area:rail;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;overflow:hidden}
 .rail .logo{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:900;font-size:17px;color:#fff;background:linear-gradient(150deg,var(--acc),var(--acc2));box-shadow:0 6px 18px rgba(137,87,255,.45);text-decoration:none;margin-bottom:4px}
@@ -52,6 +55,10 @@ body>*{direction:rtl}
 .top{grid-area:top;display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:0 12px;overflow-x:auto;overflow-y:hidden}
 .brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
 .brand b{font-size:15px;letter-spacing:.5px}
+.langbtn{display:flex;gap:2px;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:9px;padding:2px;flex:none}
+.langbtn button{appearance:none;border:0;background:transparent;color:var(--ink2);font-family:inherit;font-size:11px;font-weight:800;padding:3px 8px;border-radius:7px;cursor:pointer;line-height:1.2}
+.langbtn button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.langbtn button.on{background:linear-gradient(150deg,var(--acc),var(--acc2));color:#fff}
 .brand i{font-style:normal;color:var(--ink2);font-size:12px}
 .top .grow{flex:1}
 .btn{appearance:none;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s}
@@ -238,23 +245,24 @@ body.fs .panel,body.fs .bottom{display:none}
 </aside>
 
 <header class="top">
-  <div class="brand"><b>MO GAMAL</b><i>استوديو الكابشن</i></div>
+  <div class="brand"><b>MO GAMAL</b><i data-i18n="sub">استوديو الكابشن</i></div>
   <div class="job" id="job">
-    <span id="jobTxt">جاهز</span>
+    <span id="jobTxt" data-i18n="ready">جاهز</span>
     <div class="bar"><i id="jobBar"></i></div>
     <button class="mini" id="jobCancel" title="إلغاء">✕</button>
   </div>
   <div class="grow"></div>
-  <button class="btn pri" id="btnPick"><svg viewBox="0 0 24 24"><path d="M12 4v10.2l3.6-3.6L17 12l-5 5-5-5 1.4-1.4L12 14.2V4zM5 18h14v2H5z"/></svg>ارفع فيديو</button>
-  <button class="btn" id="btnAuto" disabled><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 9a1 1 0 0 1 2 0 9 9 0 0 1-8 8.94V23h-2v-2.06A9 9 0 0 1 3 12a1 1 0 0 1 2 0 7 7 0 0 0 14 0z"/></svg>اكتب الكابشن تلقائي</button>
-  <button class="btn ghost" id="btnSrt" disabled title="نزّل ملف SRT">SRT</button>
-  <button class="btn" id="btnExport" disabled title="نزّل الفيديو بالكابشن محروق عليه"><svg viewBox="0 0 24 24"><path d="M12 16 7 11l1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zM5 18h14v2H5z"/></svg>تحميل الفيديو</button>
+  <button class="btn pri" id="btnPick"><svg viewBox="0 0 24 24"><path d="M12 4v10.2l3.6-3.6L17 12l-5 5-5-5 1.4-1.4L12 14.2V4zM5 18h14v2H5z"/></svg><span data-i18n="pick">ارفع فيديو</span></button>
+  <button class="btn" id="btnAuto" disabled><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm7 9a1 1 0 0 1 2 0 9 9 0 0 1-8 8.94V23h-2v-2.06A9 9 0 0 1 3 12a1 1 0 0 1 2 0 7 7 0 0 0 14 0z"/></svg><span data-i18n="auto">اكتب الكابشن تلقائي</span></button>
+  <button class="btn ghost" id="btnSrt" disabled data-i18n-title="srtT" title="نزّل ملف SRT">SRT</button>
+  <div class="langbtn" id="langBtn"><button data-lang="ar" class="on">ع</button><button data-lang="en">EN</button></div>
+  <button class="btn" id="btnExport" disabled data-i18n-title="exportT" title="نزّل الفيديو بالكابشن محروق عليه"><svg viewBox="0 0 24 24"><path d="M12 16 7 11l1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zM5 18h14v2H5z"/></svg><span data-i18n="export">تحميل الفيديو</span></button>
   <input type="file" id="file" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v" hidden>
 </header>
 
 <section class="panel left">
-  <div class="ph">الستايلات والخطوط
-    <div class="ptabs"><div class="ptab on" data-pane="styles">ستايلات</div><div class="ptab" data-pane="fonts">خطوط</div></div>
+  <div class="ph"><span data-i18n="stylesHead">الستايلات والخطوط</span>
+    <div class="ptabs"><div class="ptab on" data-pane="styles"><span data-i18n="tabStyles">ستايلات</span></div><div class="ptab" data-pane="fonts"><span data-i18n="tabFonts">خطوط</span></div></div>
   </div>
   <div class="pb">
     <div id="paneStyles"><div class="styles" id="styleGrid"></div></div>
@@ -268,41 +276,41 @@ body.fs .panel,body.fs .bottom{display:none}
     <div class="cvwrap"><canvas id="ov"></canvas></div>
     <div class="empty" id="empty">
       <div class="big"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h9A1.5 1.5 0 0 1 15 6.5v11A1.5 1.5 0 0 1 13.5 19h-9A1.5 1.5 0 0 1 3 17.5zM16.4 9.2l4-2.3v10.2l-4-2.3z"/></svg></div>
-      <h3>ارفع الفيديو بتاعك</h3>
-      <p>اسحب الفيديو هنا أو دوس «ارفع فيديو». أول ما ييجي، دوس «اكتب الكابشن تلقائي» والسيرفر يسمع الصوت ويكتب الكلام بتوقيته على الفيديو. ولو حبيت، اكتب الكابشن بإيدك من الشريط اللي تحت.</p>
-      <button class="btn pri" id="btnPick2">اختار فيديو من جهازك</button>
+      <h3 data-i18n="dropTitle">ارفع الفيديو بتاعك</h3>
+      <p data-i18n="dropBody">اسحب الفيديو هنا أو دوس «ارفع فيديو». أول ما ييجي، دوس «اكتب الكابشن تلقائي» والسيرفر يسمع الصوت ويكتب الكلام بتوقيته على الفيديو. ولو حبيت، اكتب الكابشن بإيدك من الشريط اللي تحت.</p>
+      <button class="btn pri" id="btnPick2"><span data-i18n="chooseFile">اختار فيديو من جهازك</span></button>
     </div>
   </div>
   <div class="scrub">
-    <button class="mini" id="btnPlay" title="تشغيل/إيقاف"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="mini" id="btnPlay" data-i18n-title="playT" title="تشغيل/إيقاف"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
     <span class="tc" id="tcNow">0:00.0</span>
     <input type="range" id="seek" min="0" max="1000" value="0" step="1">
     <span class="tc" id="tcAll">0:00.0</span>
-    <button class="mini" id="btnFs" title="شاشة كاملة"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zm16 0V4h-5v2h3v3zM4 15v5h5v-2H6v-3zm16 0v5h-5v-2h3v-3z"/></svg></button>
+    <button class="mini" id="btnFs" data-i18n-title="fsT" title="شاشة كاملة"><svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3zm16 0V4h-5v2h3v3zM4 15v5h5v-2H6v-3zm16 0v5h-5v-2h3v-3z"/></svg></button>
   </div>
 </section>
 
 <section class="panel right">
-  <div class="ph">تعديل الستايل <small id="styleName">—</small></div>
+  <div class="ph"><span data-i18n="editStyle">تعديل الستايل</span> <small id="styleName">—</small></div>
   <div class="pb" id="props"></div>
 </section>
 
 <section class="bottom">
   <div class="chips" id="chips"></div>
   <div class="editor">
-    <textarea id="capText" placeholder="اكتب الكابشن هنا… وهو بيظهر على الفيديو وإنت بتكتب" spellcheck="false"></textarea>
+    <textarea id="capText" data-i18n-ph="capPh" placeholder="اكتب الكابشن هنا… وهو بيظهر على الفيديو وإنت بتكتب" spellcheck="false"></textarea>
     <div class="times">
-      <div class="tline"><label>من</label><input class="tin" id="tStart" value="0:00.0"><button class="mini" id="btnSetStart" title="خُد وقت البداية من مكان المؤشر" style="width:auto;padding:0 6px;font-size:10.5px;font-weight:700">الآن</button></div>
-      <div class="tline"><label>لـ</label><input class="tin" id="tEnd" value="0:02.0"><button class="mini" id="btnSetEnd" title="خُد وقت النهاية من مكان المؤشر" style="width:auto;padding:0 6px;font-size:10.5px;font-weight:700">الآن</button></div>
+      <div class="tline"><label data-i18n="from">من</label><input class="tin" id="tStart" value="0:00.0"><button class="mini" id="btnSetStart" title="خُد وقت البداية من مكان المؤشر" style="width:auto;padding:0 6px;font-size:10.5px;font-weight:700" data-i18n="now">الآن</button></div>
+      <div class="tline"><label data-i18n="to">لـ</label><input class="tin" id="tEnd" value="0:02.0"><button class="mini" id="btnSetEnd" title="خُد وقت النهاية من مكان المؤشر" style="width:auto;padding:0 6px;font-size:10.5px;font-weight:700" data-i18n="now">الآن</button></div>
     </div>
     <div class="acts">
       <div class="row">
-        <button class="btn sm" id="btnAdd">+ كابشن</button>
-        <button class="btn sm" id="btnDel">مسح</button>
+        <button class="btn sm" id="btnAdd" data-i18n="+ كابشن">+ كابشن</button>
+        <button class="btn sm" id="btnDel"><span data-i18n="del">مسح</span></button>
       </div>
       <div class="row">
-        <button class="btn sm ghost" id="btnSplit" title="اقسم الكابشن عند المؤشر">اقسم</button>
-        <button class="btn sm ghost" id="btnDistribute" title="وزّع الكابشن كلها على طول الفيديو">وزّع</button>
+        <button class="btn sm ghost" id="btnSplit" data-i18n-title="splitT" title="اقسم الكابشن عند المؤشر"><span data-i18n="split">اقسم</span></button>
+        <button class="btn sm ghost" id="btnDistribute" data-i18n-title="distT" title="وزّع الكابشن كلها على طول الفيديو"><span data-i18n="distribute">وزّع</span></button>
       </div>
     </div>
   </div>
@@ -314,9 +322,9 @@ body.fs .panel,body.fs .bottom{display:none}
   <div class="gcard">
     <div class="logo">M</div>
     <h2>MO GAMAL</h2>
-    <p>اكتب كلمة السر عشان تدخل استوديو الكابشن.</p>
+    <p data-i18n="gateLine">اكتب كلمة السر عشان تدخل استوديو الكابشن.</p>
     <input id="gpass" type="password" placeholder="كلمة السر" autocomplete="current-password">
-    <button class="btn pri" id="gbtn">دخول</button>
+    <button class="btn pri" id="gbtn"><span data-i18n="login">دخول</span></button>
     <div class="gerr" id="gerr"></div>
   </div>
 </div>
@@ -368,12 +376,14 @@ async function api(path, body, opts) {
 /* ---------- small ui helpers ---------- */
 let toastTimer = 0;
 function toast(msg, ms) {
+  msg = t(msg);
   const box = $("toast").firstElementChild;
   box.textContent = msg; box.classList.add("on");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => box.classList.remove("on"), ms || 3200);
 }
 function job(text, pct) {
+  text = text === null ? null : t(text);
   const w = $("job");
   if (text == null) { w.classList.remove("on"); return; }
   w.classList.add("on");
@@ -758,7 +768,7 @@ function buildFontList() {
 function ctlRow(label, node, value) {
   const row = document.createElement("div");
   row.className = "ctl";
-  const l = document.createElement("label"); l.textContent = label;
+  const l = document.createElement("label"); l.textContent = t(label);
   row.appendChild(l); row.appendChild(node);
   if (value !== undefined) { const v = document.createElement("span"); v.className = "val"; v.textContent = value; row.appendChild(v); }
   return row;
@@ -773,14 +783,14 @@ function mkSelect(opts, val, onChange) {
   const s = document.createElement("select");
   for (const o of opts) {
     const op = document.createElement("option");
-    op.value = Array.isArray(o) ? o[0] : o; op.textContent = Array.isArray(o) ? o[1] : o;
+    op.value = Array.isArray(o) ? o[0] : o; op.textContent = Array.isArray(o) ? t(o[1]) : o;
     s.appendChild(op);
   }
   s.value = val;
   s.addEventListener("change", () => onChange(s.value));
   return s;
 }
-function sec(t) { const d = document.createElement("div"); d.className = "sec"; d.textContent = t; return d; }
+function sec(title) { const d = document.createElement("div"); d.className = "sec"; d.textContent = t(title); return d; }
 function swatchRow(target, onPick) {
   const wrap = document.createElement("div"); wrap.className = "swatches";
   const colors = ["#ffffff", "#FFD400", "#00E5FF", "#FF4D9D", "#FF7A00", "#B15CFF"];
@@ -827,7 +837,7 @@ function buildProps() {
   const cText = document.createElement("input"); cText.type = "color"; cText.value = S.color === "transparent" ? "#ffffff" : S.color;
   cText.addEventListener("input", () => { S.color = cText.value; upd(); });
   const colorRow = document.createElement("div"); colorRow.className = "ctl";
-  const colorLb = document.createElement("label"); colorLb.textContent = "لون النص";
+  const colorLb = document.createElement("label"); colorLb.textContent = t("لون النص");
   colorRow.appendChild(colorLb); colorRow.appendChild(cText);
   colorRow.appendChild(swatchRow(S.color, (c) => { S.color = c; cText.value = c; upd(); }));
   p.appendChild(colorRow);
@@ -842,15 +852,15 @@ function buildProps() {
 
   p.appendChild(sec("الموضع"));
   const segs = document.createElement("div"); segs.className = "segs";
-  [["فوق", 0.2], ["وسط", 0.5], ["تحت", 0.8]].forEach(([t, y]) => {
-    const b = document.createElement("div"); b.className = "seg" + (Math.abs(S.y - y) < 0.06 ? " on" : ""); b.textContent = t;
+  [["فوق", 0.2], ["وسط", 0.5], ["تحت", 0.8]].forEach(([lbl, y]) => {
+    const b = document.createElement("div"); b.className = "seg" + (Math.abs(S.y - y) < 0.06 ? " on" : ""); b.textContent = t(lbl);
     b.addEventListener("click", () => { S.y = y; segs.querySelectorAll(".seg").forEach((x) => x.classList.remove("on")); b.classList.add("on"); upd(); });
     segs.appendChild(b);
   });
   const yRow = document.createElement("div"); yRow.className = "ctl"; yRow.appendChild(segs);
   const al = document.createElement("div"); al.className = "segs";
-  [["يمين", "start"], ["وسط", "center"], ["شمال", "end"]].forEach(([t, v]) => {
-    const b = document.createElement("div"); b.className = "seg" + ((S.align || "center") === v ? " on" : ""); b.textContent = t;
+  [["يمين", "start"], ["وسط", "center"], ["شمال", "end"]].forEach(([lbl, v]) => {
+    const b = document.createElement("div"); b.className = "seg" + ((S.align || "center") === v ? " on" : ""); b.textContent = t(lbl);
     b.addEventListener("click", () => { S.align = v; al.querySelectorAll(".seg").forEach((x) => x.classList.remove("on")); b.classList.add("on"); upd(); });
     al.appendChild(b);
   });
@@ -862,7 +872,7 @@ function buildProps() {
 
   /* --- secondary controls, folded away so nothing important sits below the fold --- */
   const rStag = mkRange(0, 1, 0.05, S.stagger, (v, el) => { S.stagger = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
-  more.appendChild(ctlRow("طول الكابشن", mkSelect([["4", "قصير"], ["7", "متوسط"], ["10", "طويل"]], "7", (v) => { pushUndo(); resplit(+v); toast("اتقسمت على " + v + " كلمات."); })));
+  more.appendChild(ctlRow("طول الكابشن", mkSelect([["4", "قصير"], ["7", "متوسط"], ["10", "طويل"]], "7", (v) => { pushUndo(); resplit(+v); toast(tp("splitDone", { n: v })); })));
   more.appendChild(ctlRow("تعاقب الكلمات", rStag, Math.round(S.stagger * 100) + "%"));
   const rGap = mkRange(1, 1.7, 0.02, S.lineGap, (v, el) => { S.lineGap = v; el.parentNode.querySelector(".val").textContent = v.toFixed(2); upd(); });
   more.appendChild(ctlRow("تباعد السطور", rGap, S.lineGap.toFixed(2)));
@@ -879,8 +889,8 @@ function buildProps() {
   pop.className = "pop" + (state.moreOpen ? " on" : "");
   const head = document.createElement("div");
   head.className = "pophead";
-  const title = document.createElement("b"); title.textContent = "المزيد";
-  const close = document.createElement("button"); close.textContent = "✕"; close.title = "قفل";
+  const title = document.createElement("b"); title.textContent = t("المزيد");
+  const close = document.createElement("button"); close.textContent = "✕"; close.title = t("قفل");
   close.addEventListener("click", () => { pop.classList.remove("on"); syncMore(); });
   head.appendChild(title); head.appendChild(close);
   pop.appendChild(head);
@@ -891,7 +901,7 @@ function buildProps() {
   const tog = document.createElement("div");
   tog.className = "sec"; tog.style.cursor = "pointer"; tog.style.marginTop = "2px";
   tog.dataset.more = "1";
-  tog.textContent = state.moreOpen ? "المزيد ▴" : "المزيد ▾";
+  tog.textContent = state.moreOpen ? t("المزيد") + " ▴" : t("المزيد") + " ▾";
   tog.addEventListener("click", () => {
     pop.classList.toggle("on");
     syncMore();
@@ -906,13 +916,13 @@ function renderChips() {
   const box = $("chips");
   box.innerHTML = "";
   const add = document.createElement("div");
-  add.className = "chip add"; add.textContent = "+ كابشن جديد";
+  add.className = "chip add"; add.textContent = t("+ كابشن جديد");
   add.addEventListener("click", () => addCaption());
   box.appendChild(add);
-  const t = vid.currentTime || 0;
+  const now = vid.currentTime || 0;
   for (const c of state.caps) {
     const el = document.createElement("div");
-    const live = t >= c.start && t < c.end;
+    const live = now >= c.start && now < c.end;
     el.className = "chip" + (state.sel === c.id ? " on" : "") + (live ? " live" : "");
     el.innerHTML = "<b>" + esc(c.text || "(فاضي)") + "</b><i>" + fmt(c.start) + " → " + fmt(c.end) + "</i>";
     el.addEventListener("click", () => { selectCaption(c.id, true); });
@@ -1058,7 +1068,7 @@ function onVideoReady() {
   if (state.caps.length) { state.caps = state.caps.filter((c) => c.start < state.duration); }
   renderChips(); drawStage();
   vid.currentTime = 0.01;
-  toast("الفيديو جاهز (" + fmt(state.duration) + "). دوس «اكتب الكابشن تلقائي».");
+  toast(tp("videoReady", { dur: fmt(state.duration) }));
 }
 
 /* ---------- audio → wav ---------- */
@@ -1190,7 +1200,7 @@ async function transcribe() {
       const from = Math.floor(s * ab.sampleRate), to = Math.floor(e * ab.sampleRate);
       const slice = new AudioBuffer({ length: Math.max(1, to - from), sampleRate: ab.sampleRate, numberOfChannels: 1 });
       slice.copyToChannel(ab.getChannelData(0).slice(from, to), 0);
-      job("بسمع الصوت… جزء " + (i + 1) + " من " + n, 6 + (i / n) * 86);
+      job(tp("listenPart", { i: i + 1, n: n }), 6 + (i / n) * 86);
       let res = null, tries = 0;
       while (tries < 7) {
         if (state.cancel) throw new Error("cancel");
@@ -1199,7 +1209,7 @@ async function transcribe() {
           if (err instanceof Quota || err instanceof NeedAuth) throw err;
           if (err.gap) {                       // the server asks for a short pause between calls
             const wait = Math.min(30, Math.max(2, err.gap));
-            job("السيرفر طلب استراحة " + Math.ceil(wait) + " ثانية…", 6 + (i / n) * 86);
+            job(tp("serverGap", { s: Math.ceil(wait) }), 6 + (i / n) * 86);
             await new Promise((r) => setTimeout(r, wait * 1000 + 600));
             continue;
           }
@@ -1224,7 +1234,7 @@ async function transcribe() {
     saveProject();
     job("تم", 100);
     setTimeout(() => job(null), 1200);
-    toast("كتبت " + state.caps.length + " كابشن على الفيديو. عدّل أي واحد من تحت.");
+    toast(state.caps.length === 1 ? tp("capsWritten1", { n: 1 }) : tp("capsWritten", { n: state.caps.length }));
   } catch (err) {
     job(null);
     if (String(err.message) === "cancel") { toast("اتلغى."); }
@@ -1232,7 +1242,7 @@ async function transcribe() {
       state.caps = old;
       toast("خلصت حصة الكتابة التلقائية النهاردة. تقدر تكتب الكابشن بإيدك من تحت.", 6000);
     } else if (err instanceof NeedAuth) { state.caps = old; openGate("انتهت الجلسة. اكتب كلمة السر تاني."); }
-    else { state.caps = old; toast("الكتابة التلقائية وقفت: " + (err.message || "خطأ") + " — تقدر تكتب بإيدك من تحت.", 6000); }
+    else { state.caps = old; toast(tp("autoFailed", { err: err.message || t("خطأ") }), 6000); }
     renderChips();
   } finally {
     state.busy = false; state.cancel = false;
@@ -1299,7 +1309,7 @@ async function exportVideo() {
       const t = vid.currentTime;
       for (const c of state.caps) if (t >= c.start - 0.02 && t <= c.end + 0.02) drawCaption(cx, c, t, state.style, W, H);
       const pct = Math.min(99, (t / Math.max(0.1, state.duration)) * 100);
-      job("بسجّل الفيديو… " + Math.round(pct) + "%", pct);
+      job(tp("recording", { p: Math.round(pct) }), pct);
       if (!vid.ended && !vid.paused) requestAnimationFrame(paint);
     };
     paint();
@@ -1314,10 +1324,10 @@ async function exportVideo() {
     const blob = new Blob(parts, { type: mime.split(";")[0] || "video/webm" });
     const ext = (mime || "").includes("mp4") ? "mp4" : "webm";
     downloadBlob(blob, baseName() + "-كابشن." + ext);
-    toast("الفيديو نزل بالكابشن (" + ext + "). لو هترفعه على يوتيوب، يوتيوب بيقبله عادي.", 5000);
+    toast(tp("exported", { ext: ext }), 5000);
   } catch (err) {
     job(null);
-    toast("التسجيل وقف: " + (err.message || "خطأ"));
+    toast(tp("recFailed", { err: err.message || t("خطأ") }));
   } finally {
     state.busy = false;
     vid.muted = wasMuted;
@@ -1326,6 +1336,123 @@ async function exportVideo() {
 }
 </script>
 <script>
+
+/* ============================================================
+   Language - same shape as motion-studio so the standalone
+   studios agree: STR + t() + data-i18n + applyLang, persisted
+   in the shell's own key.
+   ============================================================ */
+const LANG_KEY = "ais.lang.v1";
+const STR = {
+  ar: {
+    splitDone: "اتقسمت على {n} كلمات.",
+    videoReady: "الفيديو جاهز ({dur}). دوس «اكتب الكابشن تلقائي».",
+    listenPart: "بسمع الصوت… جزء {i} من {n}",
+    serverGap: "السيرفر طلب استراحة {s} ثانية…",
+    capsWritten: "كتبت {n} كابشن على الفيديو. عدّل أي واحد من تحت.",
+    capsWritten1: "كتبت كابشن واحد على الفيديو. عدّله من تحت.",
+    autoFailed: "الكتابة التلقائية وقفت: {err} — تقدر تكتب بإيدك من تحت.",
+    recording: "بسجّل الفيديو… {p}%",
+    exported: "الفيديو نزل بالكابشن ({ext}). لو هترفعه على يوتيوب، يوتيوب بيقبله عادي.",
+    recFailed: "التسجيل وقف: {err}",
+    restored: "رجّعت شغلك اللي قبل كده ({n} كابشن). ارفع نفس الفيديو."
+  },
+  en: {
+    /* shell + header */
+    sub: "Caption Studio", ready: "Ready", pick: "Upload video", auto: "Auto captions",
+    export: "Download video", srtT: "Download an SRT file",
+    /* panels */
+    stylesHead: "Styles & fonts", tabStyles: "Styles", tabFonts: "Fonts",
+    editStyle: "Edit style", addCap: "+ New caption", del: "Clear", split: "Split", distribute: "Spread",
+    /* empty state */
+    dropTitle: "Upload your video",
+    dropBody: "Drag the video here or press «Upload video». Once it lands, press «Auto captions» and the server listens to the audio and writes the words at their own timing. You can also type captions by hand from the bar below.",
+    chooseFile: "Choose a video from your device",
+    /* gate */
+    gateLine: "Type the password to open Caption Studio.", login: "Enter",
+    /* section headers + controls */
+    "الحركة": "Animation", "النعومة": "Easing", "المدة": "Duration", "الخط": "Font",
+    "السُمك": "Weight", "الحجم": "Size", "الألوان والتأثير": "Colour & effects",
+    "لون النص": "Text colour", "التمييز": "Highlight", "الحدود": "Outline",
+    "سُمك الحدود": "Outline width", "الظل": "Shadow", "الموضع": "Position",
+    "فوق": "Top", "وسط": "Middle", "تحت": "Bottom",
+    "يمين": "Right", "شمال": "Left",
+    "ارتفاع": "Height", "عرض": "Width", "المزيد": "More", "قفل": "Close",
+    "طول الكابشن": "Caption length", "قصير": "Short", "متوسط": "Medium", "طويل": "Long",
+    "تعاقب الكلمات": "Word stagger", "تباعد السطور": "Line spacing",
+    "الخلفية": "Background", "مفيش": "None", "سطر": "Line", "بلوك": "Block",
+    "لمعة": "Glow", "شفافية الخلفية": "Background opacity",
+    "عادي": "Regular", "عريض": "Bold", "أعرض": "Heavier", "أسمن": "Black",
+    /* editor */
+    "من": "From", "الآن": "Now", "لـ": "To",
+    "اكتب الكابشن هنا… وهو بيتطور على الفيديو وأنت بتكتب": "Type the caption here… it updates on the video as you type",
+    "(فاضي)": "(empty)",
+    from: "From", to: "To", now: "Now",
+    capPh: "Type the caption here… it shows on the video as you type",
+    "+ كابشن جديد": "+ New caption", "+ كابشن": "+ Caption",
+    splitDone: "Split into {n}-word captions.",
+    videoReady: "Video ready ({dur}). Press «Auto captions».",
+    listenPart: "Listening… part {i} of {n}",
+    serverGap: "Server asked for a {s} second pause…",
+    capsWritten: "Wrote {n} captions onto the video. Edit any of them below.",
+    capsWritten1: "Wrote 1 caption onto the video. Edit it below.",
+    autoFailed: "Auto captions stopped: {err} - you can still type them below.",
+    recording: "Recording the video… {p}%",
+    exported: "Video downloaded with the captions ({ext}). YouTube accepts this file as it is.",
+    recFailed: "Recording stopped: {err}",
+    restored: "Brought back your earlier work ({n} captions). Upload the same video.",
+    "مفيش خطوة ترجع لها.": "Nothing to undo.",
+    "رجعت خطوة لورا.": "Undid one step.",
+    "ده مش فيديو. اختار ملف فيديو (mp4 / mov / webm).": "That is not a video. Pick an mp4, mov or webm file.",
+    "الملف مش متسجل. ارفع الفيديو تاني.": "The file is not loaded any more. Upload the video again.",
+    "اتلغى.": "Cancelled.",
+    "خلصت حصة الكتابة التلقائية النهاردة. تقدر تكتب الكابشن بإيدك من تحت.": "The auto-caption quota is used up for today. You can type the captions yourself below.",
+    "مفيش كابشن تتنزّل.": "There are no captions to download.",
+    "نزل ملف SRT.": "SRT file downloaded.",
+    "المتصفح ده مش بيسجل فيديو. استخدم Chrome.": "This browser cannot record video. Use Chrome.",
+    "اتلغى التسجيل، والفيديو ما اتنزّلش.": "Recording cancelled, the video was not downloaded.",
+    "حرّك المؤشر جوّه الكابشن الأول.": "Move the playhead inside the caption first.",
+    "مفيش كابشن يتوزّع.": "There are no captions to spread.",
+    "ارفع فيديو الأول.": "Upload a video first.",
+    "اتوزّعت على طول الفيديو.": "Spread across the whole video.",
+    "بفك صوت الفيديو…": "Reading the video's audio…",
+    "برتّب الكابشن على الفيديو…": "Lining the captions up with the video…",
+    "تم": "Done",
+    "جاري": "Working"
+  }
+};
+let LANG = "ar";
+function t(k) {
+  if (k === undefined || k === null) return k;
+  const d = STR[LANG] || STR.ar;
+  return d[k] !== undefined ? d[k] : (STR.ar[k] !== undefined ? STR.ar[k] : k);
+}
+function tp(k, vars) {
+  const d = STR[LANG] || STR.ar;
+  let out = d[k] !== undefined ? d[k] : (STR.ar[k] !== undefined ? STR.ar[k] : k);
+  if (vars) for (const key of Object.keys(vars)) out = out.split("{" + key + "}").join(String(vars[key]));
+  return out;
+}
+function savedLang() {
+  try { const v = localStorage.getItem(LANG_KEY); return v === "en" ? "en" : "ar"; } catch { return "ar"; }
+}
+function applyLang(lang) {
+  LANG = lang === "en" ? "en" : "ar";
+  try { localStorage.setItem(LANG_KEY, LANG); } catch {}
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll("#langBtn button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+  /* everything drawn in JS is rebuilt from the dictionary */
+  if (typeof buildFontList === "function") buildFontList();
+  if (typeof buildProps === "function") buildProps();
+  if (typeof renderChips === "function") renderChips();
+  if (typeof drawStage === "function") drawStage(true);
+  saveProject();
+}
+
 /* ============================================================
    Gate, wiring, init
    ============================================================ */
@@ -1333,7 +1460,7 @@ function syncMore() {
   const pop = document.querySelector(".panel .pop");
   const on = !!pop && pop.classList.contains("on");
   state.moreOpen = on;
-  document.querySelectorAll('.sec[data-more]').forEach((t) => { t.textContent = on ? "المزيد ▴" : "المزيد ▾"; });
+  document.querySelectorAll('.sec[data-more]').forEach((el) => { el.textContent = on ? t("المزيد") + " ▴" : t("المزيد") + " ▾"; });
 }
 function openGate(msg) {
   $("gate").classList.add("on");
@@ -1471,6 +1598,7 @@ function wire() {
     if (e.target.dataset && e.target.dataset.more) return;
     pop.classList.remove("on"); syncMore();
   });
+  document.querySelectorAll("#langBtn button").forEach((b) => b.addEventListener("click", () => applyLang(b.dataset.lang)));
   document.querySelectorAll(".ptab").forEach((t) => t.addEventListener("click", () => {
     document.querySelectorAll(".ptab").forEach((x) => x.classList.toggle("on", x === t));
     const pane = t.dataset.pane;
@@ -1517,8 +1645,9 @@ async function init() {
   renderChips();
   if (state.sel) selectCaption(state.sel, false);
   wire();
+  applyLang(savedLang());
   requestAnimationFrame(loop);
-  if (saved && state.caps.length) toast("رجّعت شغلك اللي قبل كده (" + state.caps.length + " كابشن). ارفع نفس الفيديو.", 5000);
+  if (saved && state.caps.length) toast(tp("restored", { n: state.caps.length }), 5000);
   const ok = await checkSession();
   if (!ok) openGate("");
   // warm the fonts so the first frame is not drawn with a fallback face

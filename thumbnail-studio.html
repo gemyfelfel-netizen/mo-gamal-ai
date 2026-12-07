@@ -2000,6 +2000,158 @@ document.addEventListener('DOMContentLoaded', boot);
       else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
     }, true);
 
+
+    /* ---------- عنوان من الوصف: اختيار العنوان الرئيسي ---------- */
+    const HP_PREP = ['في','من','عن','على','الى','إلى','مع','بين','حول','عشان','لأن','لان','بسبب','ضد','عند','عندما','بعد','قبل','خلال','بدون','ليه','لماذا','ازاي','إزاي','كيف','ايه','إيه','هل'];
+    const HP_CONJ = ['و','أو','او','ثم','لكن','بس','ده','دي','دا','اللي','التي','الذي','هو','هي','ان','أن','إن','كل','ف'];
+    const HP_STOP = new Set(HP_PREP.concat(HP_CONJ));
+    const HP_FILLER = ['فيديو','فيديوهات','شرح','حلقة','حلقه','مقطع','كليب','ريلز','شورت','وصفة','وصفه','مقال','بودكاست'];
+    const HP_COUNT = ['طرق','طريقة','طريقه','أخطاء','اخطاء','أسرار','اسرار','أسباب','اسباب','خطوات','نصائح','حيل','أدوات','ادوات','أفكار','افكار','أسئلة','اسئله','حقائق','قواعد','مفاتيح','أهداف','اهداف','نقاط','فوائد','مميزات','تجارب','أمثلة','امثله','علامات','خرافات','معلومات','مراحل','خطأ','خطا','سبب','طريق','أكلات','اكلات','أماكن','اماكن','سيارات','ألعاب','العاب'];
+    const HP_TIME = ['دقيقة','دقايق','دقائق','ثانية','ثواني','ساعة','ساعات','يوم','ايام','أيام','شهر','شهور','سنة','سنين','سنه','أسبوع','اسبوع'];
+    const HP_STRONG = ['أخطر','اقوى','أقوى','أكبر','اكبر','سر','أسرار','اسرار','كارثة','صدمة','ممنوع','خطير','حقيقة','لأول','اول','جديد','مجانا','مجاني','ببلاش','خسارة','ربح','موت','نهاية','أفضل','افضل','غلط','أغرب','اغرب','أغلى','اغلى','مستحيل','وحش','رعب','مخيف'];
+    const HP_ATTR = ['حقيقة','معلومة','معلومات','قصة','قصه','سالفة','موضوع','فكرة','فكره'];
+    const HP_ADJ = ['قديم','جديد','كبير','صغير','حقيقي','حقيقية','مثير','مثيرة','مجاني','مجانية','غريب','غريبة','خطير','خطيرة','قوي','قوية','مهم','مهمة','بسيط','مبسط','مختلف','مختلفة','عجيب','عجيبة'];
+    const HP_DROP = ['قديم','جديد','كبير','صغير','حقيقي','حقيقية','مثير','مثيرة','مجاني','مجانية','غريب','غريبة'];
+    const HP_GENERIC = ['خطوة','بخطوة','بالتفصيل','كامل','كاملة','أولا','أولاً','بسهولة','بسرعة','جدا','جداً'];
+
+    const hpDigit = w => /^[0-9\u0660-\u0669]+$/.test(String(w).replace(/[.,%]/g, ''));
+    const hpWords = t => String(t || '').trim().split(/\s+/).filter(Boolean);
+    const hpBare = w => w.replace(/^[لبك]/, '');
+    const hpStop = w => HP_STOP.has(w) || HP_STOP.has(hpBare(w));
+    const hpVerb = w => w.indexOf('ال') < 0 && w.length > 3 && /^(بت|بي|بن|هي|هو|ب|ت|ي|ن)/.test(w);
+
+    function hpPhrase(ws, s0) {
+      const take = [];
+      for (let i = s0; i < ws.length && take.length < 3; i++) {
+        if (hpStop(ws[i])) break;
+        take.push(ws[i]);
+      }
+      if (take.length < 2) return null;
+      if (hpDigit(take[0]) && HP_COUNT.indexOf(take[1]) >= 0) {
+        if (take[2] && !hpVerb(take[2]) && (take[2].indexOf('ل') !== 0 || take[2].indexOf('لل') === 0)) return take.slice(0, 3);
+        return take.slice(0, 2);
+      }
+      if (take.length === 3 && hpVerb(take[2])) take.pop();
+      if (take[0] && take[0].length > 4 && take[0].charAt(0) === 'ل' && take[0].indexOf('لل') !== 0 && !hpStop(take[0].slice(1))) take[0] = take[0].slice(1);
+      if (take.length === 3 && HP_DROP.indexOf(take[2]) >= 0 && HP_COUNT.indexOf(take[1]) < 0) take.pop();
+      return take.length >= 2 ? take : null;
+    }
+
+    function hpStart(ws) {
+      let s = 0;
+      while (s < ws.length) {
+        const w = ws[s], nxt = ws[s + 1];
+        const filler = HP_FILLER.indexOf(w) >= 0;
+        const prep = hpStop(w);
+        const label = nxt && (HP_PREP.indexOf(nxt) >= 0 || HP_PREP.indexOf(hpBare(nxt)) >= 0) && !hpDigit(w);
+        const adjLead = HP_ADJ.indexOf(w) >= 0 && nxt && !hpDigit(nxt) && !hpStop(nxt);
+        if (filler || prep || label || adjLead) s++; else break;
+      }
+      return s;
+    }
+
+    function hpCandidates(clause, ci) {
+      const ws = hpWords(clause);
+      const out = [];
+      const s = hpStart(ws);
+      const starts = [];
+      if (s < ws.length) starts.push(s);
+      let d = -1;
+      for (let i = s; i < ws.length - 1; i++) {
+        if (hpDigit(ws[i]) && HP_COUNT.indexOf(ws[i + 1]) >= 0) { d = i; break; }
+      }
+      if (d >= 0 && d !== s) starts.push(d);
+      for (const s0 of starts) {
+        const ph = hpPhrase(ws, s0);
+        if (!ph) continue;
+        let sc = 0;
+        if (s0 === s) sc += 30;
+        if (s0 === s && ci === 0) sc += 14;
+        if (d >= 0 && s0 === d) sc += 34;
+        if (hpDigit(ph[0]) && HP_COUNT.indexOf(ph[1]) >= 0) sc += 26;
+        if (hpDigit(ph[0]) && HP_TIME.indexOf(ph[1]) >= 0) sc -= 45;
+        if (ph.some(w => HP_COUNT.indexOf(w) >= 0)) sc += 10;
+        if (ph.some(w => HP_STRONG.indexOf(w) >= 0)) sc += 8;
+        if (ph.every(w => HP_ATTR.indexOf(w) >= 0 || HP_STRONG.indexOf(w) >= 0 || HP_ADJ.indexOf(w) >= 0)) sc -= 32;
+        if (ph.some(w => HP_TIME.indexOf(w) >= 0)) sc -= 20;
+        if (ph.length === 3) sc -= 3;
+        if (ph.some(w => HP_GENERIC.indexOf(w) >= 0)) sc -= 16;
+        sc += Math.max(0, 3 - ci) * 2;
+        out.push({ h: ph.join(' '), sc, from: clause });
+      }
+      return out;
+    }
+
+    function hookScore(h) {
+      const hw = hpWords(h);
+      let sc = 0;
+      if (hpDigit(hw[0]) && HP_COUNT.indexOf(hw[1]) >= 0) sc += 26;
+      if (hw.some(w => HP_COUNT.indexOf(w) >= 0)) sc += 10;
+      if (hw.length === 2) sc += 12; else if (hw.length === 3) sc += 6; else if (hw.length > 3) sc -= 16;
+      if (hw.every(w => HP_ATTR.indexOf(w) >= 0 || HP_STRONG.indexOf(w) >= 0 || HP_ADJ.indexOf(w) >= 0)) sc -= 32;
+      if (hw.some(w => HP_TIME.indexOf(w) >= 0)) sc -= 20;
+      return sc;
+    }
+
+    function hookPick(desc) {
+      const clean = String(desc || '').replace(/[•\-–—*#]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!clean) return { hook: '', sub: '' };
+      const clauses = clean.split(/[.!?؟،,\n]+/).map(s => s.trim()).filter(s => hpWords(s).length > 1);
+      const cands = [];
+      clauses.forEach((c, i) => cands.push.apply(cands, hpCandidates(c, i)));
+      cands.sort((a, b) => b.sc - a.sc || hpWords(a.h).length - hpWords(b.h).length);
+      const best = cands[0];
+      const hook = best ? best.h : hpWords(clean).slice(0, 3).join(' ');
+      let sub = '';
+      if (best) {
+        const cw = hpWords(best.from), hw = hpWords(best.h);
+        let idx = -1;
+        for (let i = 0; i + hw.length <= cw.length; i++) {
+          if (cw.slice(i, i + hw.length).join(' ') === best.h) { idx = i; break; }
+        }
+        let tail = idx >= 0 ? cw.slice(idx + hw.length) : [];
+        tail = tail.map(w => w.replace(/[،,.!?؟]+$/, '')).filter(Boolean);
+        while (tail.length && (hpStop(tail[0]) || HP_FILLER.indexOf(tail[0]) >= 0 || HP_DROP.indexOf(tail[0]) >= 0)) tail = tail.slice(1);
+        if (tail.length >= 2) sub = tail.slice(0, 8).join(' ');
+      }
+      const others = clauses.filter(c => c !== (best ? best.from : ''));
+      if (!sub) sub = others.length ? hpWords(others[0]).slice(0, 9).join(' ') : '';
+      if (hpWords(sub).length < 2 || sub === hook) {
+        let rest = hpWords(clean).filter(w => hpWords(hook).indexOf(w) < 0 && HP_FILLER.indexOf(w) < 0);
+        while (rest.length && (hpStop(rest[0]) || HP_DROP.indexOf(rest[0]) >= 0)) rest = rest.slice(1);
+        rest = rest.map(w => w.replace(/[،,.!?؟]+$/, '')).filter(Boolean);
+        sub = rest.slice(0, 8).join(' ');
+      }
+      if (hpWords(sub).length < 2) sub = '';
+      const map = new Map();
+      cands.forEach(c => { if (!map.has(c.h) || map.get(c.h) < c.sc) map.set(c.h, c.sc); });
+      return { hook, sub, bestSc: best ? best.sc : -99, map };
+    }
+
+    const _genFromDesc = window.generateFromDescription;
+    window.generateFromDescription = function () {
+      const r = _genFromDesc.apply(this, arguments);
+      try {
+        const desc = (q('#desc').value || '').trim();
+        if (!desc || r === false) return r;
+        const pick = hookPick(desc);
+        if (!pick.hook || pick.hook === S.hook) return r;
+        const liveSc = pick.map.has(S.hook) ? pick.map.get(S.hook) : hookScore(S.hook) - 20;
+        if (pick.bestSc - liveSc < 8) return r;
+        push();
+        S.hook = pick.hook;
+        if (pick.sub) S.sub = pick.sub;
+        S.dir = isArabic(S.hook) ? 'rtl' : 'ltr';
+        if (!isArabic(S.hook)) S.fontId = 'anton';
+        syncControls();
+        renderAll();
+        toast('العنوان من الوصف: ' + S.hook);
+        T.hook = { pick: hookPick, score: hookScore };
+      } catch (e) { }
+      return r;
+    };
+    T.hook = { pick: hookPick, score: hookScore };
+
     paintBtns();
     T.compare = openCompare;
     T.emph = { setWord: w => { S.emphWord = w; buildEmphChips(); T.renderAll(); }, undo, redo, drawEmph };
