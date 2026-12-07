@@ -123,10 +123,10 @@ select{cursor:pointer;appearance:none;padding-inline-end:22px;
 
 /* ---- Library ---- */
 #library{width:var(--libW);flex:0 0 auto}
-.lib-tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--panel2);flex:0 0 auto;scrollbar-width:thin}
+.lib-tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel2);flex:0 0 auto;row-gap:0}
 .lib-tab{
-  flex:0 0 auto;padding:9px 10px;font-size:11.5px;color:var(--muted);border-bottom:2px solid transparent;
-  display:flex;align-items:center;gap:5px;white-space:nowrap;
+  flex:0 0 auto;padding:6px 5px;font-size:10.5px;color:var(--muted);border-bottom:2px solid transparent;
+  display:flex;align-items:center;gap:4px;white-space:nowrap;line-height:1.55;
 }
 .lib-tab:hover{color:var(--text);background:var(--panel3)}
 .lib-tab.active{color:var(--sky);border-bottom-color:var(--sky);background:rgba(56,189,248,.06)}
