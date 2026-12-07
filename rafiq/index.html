@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark" data-scale="md" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رفيق المسلم</title>
+<meta name="theme-color" content="#0D4938">
+<meta name="description" content="رفيق المسلم — رفيقك في طريق الطاعة. مواقيت الصلاة والأذان والأذكار والقرآن والمسبحة.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="رفيق المسلم">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="splash">
+    <div class="splash-inner">
+        <div class="splash-mark">رفيق المسلم</div>
+        <div class="splash-tag">رفيقك في طريق الطاعة</div>
+        <div class="splash-line"></div>
+    </div>
+</div>
+<div id="shell"></div>
+<script src="data/adhkar.js"></script>
+<script src="data/quran.js"></script>
+<script src="app.js"></script>
+<style>
+#splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(165deg, #0D4938 0%, #092F27 65%, #101B17 100%);
+    transition: opacity 220ms ease-out;
+}
+#splash.hidden { opacity: 0; pointer-events: none; }
+.splash-inner { text-align: center; }
+.splash-mark { font-size: 1.6rem; font-weight: 700; color: #F7F5EF; }
+.splash-tag { font-size: 0.8rem; color: #D5B36A; margin-top: 6px; }
+.splash-line { width: 56px; height: 1px; background: rgba(213,179,106,0.5); margin: 18px auto 0; }
+</style>
+</body>
+</html>
