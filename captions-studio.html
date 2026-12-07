@@ -836,8 +836,16 @@ function addCaption() {
   saveProject();
 }
 function applyEdit() {
-  const c = state.caps.find((x) => x.id === state.sel);
-  if (!c) { if ($("capText").value.trim()) addCaption(); return; }
+  const typed = $("capText").value;
+  let c = state.caps.find((x) => x.id === state.sel);
+  if (!c) {
+    if (!typed.trim()) return;
+    addCaption();
+    c = state.caps.find((x) => x.id === state.sel);
+    if (!c) return;
+    $("capText").value = typed;
+    $("capText").setSelectionRange(typed.length, typed.length);
+  }
   c.text = $("capText").value;
   c.start = clamp(parseTime($("tStart").value), 0, state.duration || 1e9);
   c.end = clamp(parseTime($("tEnd").value), c.start + 0.15, state.duration || 1e9);
