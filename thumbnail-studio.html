@@ -288,6 +288,11 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
   #tab-font .fCard{padding:5px 6px}
   #tab-font .fCard b{font-size:15px}
 }
+
+/* ---------- ع/EN ---------- */
+.langbtn{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;height:30px;flex:0 0 auto}
+.langbtn button{padding:0 9px;font-size:11.5px;font-weight:700;color:var(--dim);background:var(--panel2)}
+.langbtn button.on{background:rgba(109,93,252,.22);color:#c9c3ff}
 </style>
 </head>
 <body>
@@ -384,6 +389,7 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
   <header>
     <div class="brand"><div class="dot">M</div><div>MO GAMAL<small>THUMBNAIL STUDIO</small></div></div>
     <h1>استوديو الصورة المصغّرة</h1>
+    <div class="langbtn" id="langBtn"><button data-lang="ar" class="on">ع</button><button data-lang="en">EN</button></div>
     <div class="spacer"></div>
     <div class="hbtns">
     <button class="hbtn" id="btnFeed" title="شوف الصورة بحجم يوتيوب الحقيقي">
@@ -2001,6 +2007,454 @@ document.addEventListener('DOMContentLoaded', boot);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+
+</script>
+<script>
+/* ============ ع/EN — نفس نمط motion-studio ============ */
+/* المفاتيح دي هي نفس شكل بقية الاستوديوهات: STR.ar / STR.en + t(key) + data-i18n */
+const STR = /*__STR__*/
+{
+  ar: {
+    thumbnailStudio: "استوديو الصورة المصغّرة",
+    n336pxPreview: "معاينة 336 بكسل",
+    safeZones: "المناطق الآمنة",
+    compare: "قارن",
+    export: "تصدير الصورة",
+    undoCtrlZ: "تراجع (Ctrl+Z)",
+    redoCtrlY: "إعادة (Ctrl+Y)",
+    seeAllFourStylesSideBySide: "شوف الأربع ستايلات جنب بعض",
+    seeItAtRealYoutubeSize: "شوف الصورة بحجم يوتيوب الحقيقي",
+    theAreasYoutubeCovers: "المناطق اللي يوتيوب بيغطيها",
+    onYoutube: "على يوتيوب",
+    howItLooksOnYoutube: "شكلها على يوتيوب",
+    theDescriptionBuildsTheImage: "الوصف اللي بيبني الصورة",
+    videoDescription: "وصف الفيديو",
+    n0Chars: "0 حرف",
+    whatIsTheVideoAboutWhatMustS: "اكتب الفيديو عن إيه، وإيه اللي لازم يبان في الصورة، والإحساس اللي عايزه.\nمثال: فيديو رعب عن بيت مهجور في الصحرا، بالليل، صوت صراخ، وخوف في عين البطل",
+    buildTheImageFromTheDescript: "اعمل الصورة من الوصف",
+    imageBackgroundFromTheDescri: "خلفية صورة من الوصف (AI)",
+    imageText: "نص الصورة",
+    n0Words: "0 كلمة",
+    n3WordsBeatAWholeTitle: "٣ كلمات أقوى من العنوان",
+    lineUnderTheText: "سطر تحت النص",
+    optional: "(اختياري)",
+    aSmallLineUnderTheBigWords: "سطر صغير تحت الكلام الكبير",
+    fitTheText: "وزّع النص",
+    sizesTheTextToTheSpace: "يظبّط حجم النص على المساحة",
+    directionAuto: "اتجاه: تلقائي",
+    directionArabic: "اتجاه: عربي",
+    directionEnglish: "اتجاه: إنجليزي",
+    textDirection: "اتجاه النص",
+    clear: "مسح",
+    scoreBeforePublishing: "تقييم الصورة قبل النشر",
+    writeTheDescriptionAndBuildT: "اكتب الوصف واعمل الصورة الأول",
+    readyToPublish: "جاهزة للنشر",
+    weak: "ضعيفة",
+    seeTheTipsBelow: "شوف النصايح تحت",
+    noTextOnTheImageAnImageWithN: "مفيش نص على الصورة — الصورة من غير كلمة بتضيع.",
+    theTextWouldReadBetterALittl: "النص ممكن يبقى أوضح لو كبّرته شوية.",
+    noFaceOrPersonImagesWithAFac: "مفيش وش أو شخصية — الصور اللي فيها وش بتاخد نقرات أكتر.",
+    theImageAppearsHereOnItsOwn: "الصورة هتظهر هنا لوحدها",
+    writeTheVideoDescriptionThen: "اكتب وصف الفيديو على اليمين، وبعدها دوس «اعمل الصورة من الوصف».",
+    theImageYouUploadIsKeptAside: "الصورة اللي ترفعها بتتحفظ على جنب كمرجع، مش هنا.",
+    style: "الستايل",
+    fontColours: "الخط والألوان",
+    image: "الصورة",
+    readyStyles: "ستايلات جاهزة",
+    tapAndItChangesInstantly: "اضغط واتغيّر فورًا",
+    backgroundColour: "لون الخلفية",
+    clearTheAiBackground: "امسح خلفية الـ AI",
+    extraShape: "شكل إضافي",
+    smallBarOnTop: "شريط صغير فوق",
+    newEpisode32026: "جديد · الحلقة 3 · 2026",
+    channelNameOnTheImage: "اسم القناة على الصورة",
+    font: "الخط",
+    abjadHawaz: "أبجد هوّز",
+    textSize: "حجم النص",
+    textColour: "لون النص",
+    textOutline: "حدود النص",
+    glow: "توهّج",
+    shadow: "ظل",
+    textPosition: "مكان النص",
+    alignment: "المحاذاة",
+    textTilt: "ميل النص",
+    top: "فوق",
+    middle: "وسط",
+    bottom: "تحت",
+    right: "يمين",
+    left: "شمال",
+    referenceImage: "الصورة المرجعية",
+    none: "مفيش",
+    uploadAnImage: "ارفع صورة",
+    dragItHereOrTap: "اسحبها هنا أو اضغط",
+    yourFaceScreenshotAFrameFrom: "وشك · سكرين شوت · صورة من الفيديو",
+    theImageIsKeptHereAsideAsARe: "الصورة بتتحفظ هنا على جنب كمرجع، ومابتاخدش مكان النتيجة.",
+    whatShouldTheImageDo: "الصورة تعمل إيه؟",
+    away: "بعيد",
+    person: "شخصية",
+    background: "خلفية",
+    sidePanel: "لوحة جانبية",
+    itsSize: "حجمها",
+    imageSide: "ناحية الصورة",
+    nothingCutsTheFaceOutAutomat: "مفيش ذكاء اصطناعي بيقص الوش أوتوماتيك. لو محتاج خلفية شفافة، ارفع صورة مقصوصة (PNG) وهي هتقع على الصورة كشخصية.",
+    neonRed: "نيون أحمر",
+    youtubeClassic: "يوتيوب كلاسيك",
+    whiteOnRed: "أبيض على أحمر",
+    luxuryGold: "ذهبي فخم",
+    longShadow: "ظل طويل",
+    brush: "برشام",
+    pill: "كبسولة",
+    slantedBand: "شريط مائل",
+    fire: "نار",
+    tech: "تقني",
+    comic: "كوميك",
+    minimal: "مينيمال",
+    none2: "بدون",
+    burst: "انفجار",
+    circle: "دايرة",
+    arrow: "سهم",
+    underline: "خط تحت",
+    band: "شريط",
+    frame: "إطار",
+    colouredFrame: "إطار ملوّن",
+    grid: "شبكة",
+    black: "أسود",
+    red: "أحمر",
+    blue: "أزرق",
+    gold: "ذهبي",
+    purple: "بنفسجي",
+    green: "أخضر",
+    teal: "تركواز",
+    sepia: "سيبيا",
+    grey: "رمادي",
+    cairoBlack: "كايرو بلاك",
+    changa: "تشانجا",
+    lalezar: "لاله زار",
+    almarai: "المراعي",
+    antonEnglish: "Anton (إنجليزي)",
+    horror: "رعب",
+    money: "فلوس",
+    tech2: "تقنية",
+    history: "تاريخ",
+    sport: "رياضة",
+    food: "أكل",
+    emphasiseAWord: "تمييز كلمة",
+    colourTheWord: "لون الكلمة",
+    blockBehindIt: "بلوك وراها",
+    close: "قفل",
+    theImageIsReadyToUpload: "الصورة جاهزة للرفع",
+    n1280720Under2MbJpgYoutubeAcc: "مقاس 1280 × 720، أقل من 2 ميجا، ملف JPG — يقبلها يوتيوب من الموبايل ومن الكمبيوتر من غير أي تعديل.",
+    size: "المقاس",
+    fileSize: "حجم الملف",
+    format: "الصيغة",
+    fileName: "اسم الملف",
+    downloadTheImage: "داونلود الصورة",
+    youCanUploadItAsItIs: "تقدر ترفعها زي ما هي",
+    theFourSideBySide: "الأربعة جنب بعض",
+    sameTextSameImageFourStylesA: "نفس النص ونفس الصورة، أربع ستايلات بحجم واضح. اضغط أي واحد يتحول للمسرح.",
+    welcomeToMoGamal: "أهلاً بيك في موقع مو جمال",
+    thisAppIsLockedWithAPassword: "التطبيق ده مقفول بكلمة سر. اكتبها عشان تدخل.",
+    password: "كلمة السر",
+    enter: "دخول",
+    signingIn: "بيدخل…",
+    tooManyAttemptsWaitAMomentAn: "محاولات كتير. استنى شوية وجرّب تاني.",
+    wrongPasswordTryAgain: "كلمة السر غلط. جرّب تاني.",
+    serverProblemTryAgain: "حصلت مشكلة في السيرفر. جرّب تاني.",
+    noConnectionToTheServerTryAg: "مفيش اتصال بالسيرفر. جرّب تاني.",
+    diagBand2: "شريط مايل",
+  },
+  en: {
+    thumbnailStudio: "Thumbnail Studio",
+    n336pxPreview: "336px preview",
+    safeZones: "Safe zones",
+    compare: "Compare",
+    export: "Export",
+    undoCtrlZ: "Undo (Ctrl+Z)",
+    redoCtrlY: "Redo (Ctrl+Y)",
+    seeAllFourStylesSideBySide: "See all four styles side by side",
+    seeItAtRealYoutubeSize: "See it at real YouTube size",
+    theAreasYoutubeCovers: "The areas YouTube covers",
+    onYoutube: "On YouTube",
+    howItLooksOnYoutube: "How it looks on YouTube",
+    theDescriptionBuildsTheImage: "The description builds the image",
+    videoDescription: "Video description",
+    n0Chars: "0 chars",
+    whatIsTheVideoAboutWhatMustS: "What is the video about, what must show in the image, and the feeling you want.\nExample: a horror video about an abandoned house in the desert, at night, screaming, fear in the hero's eyes",
+    buildTheImageFromTheDescript: "Build the image from the description",
+    imageBackgroundFromTheDescri: "Image background from the description (AI)",
+    imageText: "Image text",
+    n0Words: "0 words",
+    n3WordsBeatAWholeTitle: "3 words beat a whole title",
+    lineUnderTheText: "Line under the text",
+    optional: "(optional)",
+    aSmallLineUnderTheBigWords: "A small line under the big words",
+    fitTheText: "Fit the text",
+    sizesTheTextToTheSpace: "Sizes the text to the space",
+    directionAuto: "Direction: auto",
+    directionArabic: "Direction: Arabic",
+    directionEnglish: "Direction: English",
+    textDirection: "Text direction",
+    clear: "Clear",
+    scoreBeforePublishing: "Score before publishing",
+    writeTheDescriptionAndBuildT: "Write the description and build the image first",
+    readyToPublish: "Ready to publish",
+    weak: "Weak",
+    seeTheTipsBelow: "See the tips below",
+    noTextOnTheImageAnImageWithN: "No text on the image - an image with no words gets lost.",
+    theTextWouldReadBetterALittl: "The text would read better a little bigger.",
+    noFaceOrPersonImagesWithAFac: "No face or person - images with a face get more clicks.",
+    theImageAppearsHereOnItsOwn: "The image appears here on its own",
+    writeTheVideoDescriptionThen: "Write the video description, then hit \"Build the image from the description\".",
+    theImageYouUploadIsKeptAside: "The image you upload is kept aside as a reference, not here.",
+    style: "Style",
+    fontColours: "Font & colours",
+    image: "Image",
+    readyStyles: "Ready styles",
+    tapAndItChangesInstantly: "Tap and it changes instantly",
+    backgroundColour: "Background colour",
+    clearTheAiBackground: "Clear the AI background",
+    extraShape: "Extra shape",
+    smallBarOnTop: "Small bar on top",
+    newEpisode32026: "New · Episode 3 · 2026",
+    channelNameOnTheImage: "Channel name on the image",
+    font: "Font",
+    abjadHawaz: "Abjad Hawaz",
+    textSize: "Text size",
+    textColour: "Text colour",
+    textOutline: "Text outline",
+    glow: "Glow",
+    shadow: "Shadow",
+    textPosition: "Text position",
+    alignment: "Alignment",
+    textTilt: "Text tilt",
+    top: "Top",
+    middle: "Middle",
+    bottom: "Bottom",
+    right: "Right",
+    left: "Left",
+    referenceImage: "Reference image",
+    none: "None",
+    uploadAnImage: "Upload an image",
+    dragItHereOrTap: "Drag it here or tap",
+    yourFaceScreenshotAFrameFrom: "Your face · screenshot · a frame from the video",
+    theImageIsKeptHereAsideAsARe: "The image is kept here aside as a reference, it never takes the result's place.",
+    whatShouldTheImageDo: "What should the image do?",
+    away: "Away",
+    person: "Person",
+    background: "Background",
+    sidePanel: "Side panel",
+    itsSize: "Its size",
+    imageSide: "Image side",
+    nothingCutsTheFaceOutAutomat: "Nothing cuts the face out automatically. If you need a transparent background, upload a cut-out (PNG) and it lands on the image as the person.",
+    neonRed: "Neon red",
+    youtubeClassic: "YouTube classic",
+    whiteOnRed: "White on red",
+    luxuryGold: "Luxury gold",
+    longShadow: "Long shadow",
+    brush: "Brush",
+    pill: "Pill",
+    slantedBand: "Slanted band",
+    fire: "Fire",
+    tech: "Tech",
+    comic: "Comic",
+    minimal: "Minimal",
+    none2: "None",
+    burst: "Burst",
+    circle: "Circle",
+    arrow: "Arrow",
+    underline: "Underline",
+    band: "Band",
+    frame: "Frame",
+    colouredFrame: "Coloured frame",
+    grid: "Grid",
+    black: "Black",
+    red: "Red",
+    blue: "Blue",
+    gold: "Gold",
+    purple: "Purple",
+    green: "Green",
+    teal: "Teal",
+    sepia: "Sepia",
+    grey: "Grey",
+    cairoBlack: "كايرو بلاك · Cairo Black",
+    changa: "تشانجا · Changa",
+    lalezar: "لاله زار · Lalezar",
+    almarai: "المراعي · Almarai",
+    antonEnglish: "Anton (إنجليزي) · Anton (English)",
+    horror: "Horror",
+    money: "Money",
+    tech2: "Tech",
+    history: "History",
+    sport: "Sport",
+    food: "Food",
+    emphasiseAWord: "Emphasise a word",
+    colourTheWord: "Colour the word",
+    blockBehindIt: "Block behind it",
+    close: "Close",
+    theImageIsReadyToUpload: "The image is ready to upload",
+    n1280720Under2MbJpgYoutubeAcc: "1280 × 720, under 2 MB, JPG - YouTube accepts it from phone or desktop with no edits.",
+    size: "Size",
+    fileSize: "File size",
+    format: "Format",
+    fileName: "File name",
+    downloadTheImage: "Download the image",
+    youCanUploadItAsItIs: "You can upload it as it is",
+    theFourSideBySide: "The four side by side",
+    sameTextSameImageFourStylesA: "Same text, same image, four styles at a readable size. Tap one and it moves to the stage.",
+    welcomeToMoGamal: "Welcome to MO GAMAL",
+    thisAppIsLockedWithAPassword: "This app is locked with a password. Enter it to get in.",
+    password: "Password",
+    enter: "Enter",
+    signingIn: "Signing in…",
+    tooManyAttemptsWaitAMomentAn: "Too many attempts. Wait a moment and try again.",
+    wrongPasswordTryAgain: "Wrong password. Try again.",
+    serverProblemTryAgain: "Server problem. Try again.",
+    noConnectionToTheServerTryAg: "No connection to the server. Try again.",
+    diagBand2: "Slanted band",
+  }
+};
+
+let LANG = 'ar';
+const LANG_KEY = 'ais.lang.v1';          /* مفتاح الشِل نفسه */
+
+function t(k) {
+  const d = STR[LANG] || STR.ar;
+  return d[k] !== undefined ? d[k] : (STR.ar[k] !== undefined ? STR.ar[k] : k);
+}
+
+/* عربي → مفتاح، عشان النصوص اللي بتترسم من الجافاسكريبت (أسماء الستايلات، النصايح، التيبس) */
+const AR2KEY = (() => {
+  const m = {};
+  for (const k in STR.ar) m[STR.ar[k]] = k;
+  return m;
+})();
+
+/* أنماط فيها أرقام أو قيم متغيّرة */
+const RULES = [
+  [/^(\d+) حرف$/, (m, n) => LANG === 'en' ? n + ' chars' : m[0]],
+  [/^(\d+) كلمة$/, (m, n) => LANG === 'en' ? n + ' words' : m[0]],
+  [/^(\d+) كيلو بايت$/, (m, n) => LANG === 'en' ? n + ' KB' : m[0]],
+  [/^(\d+) ميجا بايت$/, (m, n) => LANG === 'en' ? n + ' MB' : m[0]],
+  [/^اتجاه: (.+)$/, (m, s) => {
+    if (LANG !== 'en') return m[0];
+    const map = { 'تلقائي': 'auto', 'عربي': 'Arabic', 'إنجليزي': 'English' };
+    return 'Direction: ' + (map[s] || s);
+  }],
+  [/^الصورة اتعملت — ستايل (.+)$/, (m, s) => {
+    if (LANG !== 'en') return m[0];
+    return 'Done - style ' + (STR.en[AR2KEY[s]] || s);
+  }],
+  [/^طول النص مظبوط \((\d+) كلمة\)\.$/, (m, n) => LANG === 'en' ? 'Text length is right (' + n + ' words).' : m[0]],
+  [/^(\d+) كلمات\. أحسن حاجة ٣\.$/, (m, n) => LANG === 'en' ? n + ' words. 3 is the sweet spot.' : m[0]],
+];
+
+function translateText(str) {
+  const lead = (str.match(/^\s*/) || [''])[0];
+  const tail = (str.match(/\s*$/) || [''])[0];
+  const core = str.trim();
+  if (!core) return null;
+  if (LANG === 'en') {
+    const key = AR2KEY[core];
+    if (key) return lead + t(key) + tail;
+    for (const [re, fn] of RULES) { const m = core.match(re); if (m) return lead + fn(m, m[1]) + tail; }
+    return null;
+  }
+  /* رجوع للعربي */
+  for (const k in STR.en) {
+    if (STR.en[k] === core) return lead + t(k) + tail;
+  }
+  for (const [re, fn] of RULES) { const m = core.match(re); if (m) { const back = fn(m, m[1]); if (back && back !== core) { /* مش محتاج */ } } }
+  return null;
+}
+
+const ATTRS = ['title', 'placeholder', 'aria-label'];
+const origText = new WeakMap();
+const origAttr = new WeakMap();
+
+function translateTree(root) {
+  if (!root || root.nodeType === 3) {
+    if (root && root.nodeType === 3) {
+      const p = root.parentNode && root.parentNode.nodeName;
+      if (p === 'SCRIPT' || p === 'STYLE' || p === 'TEXTAREA') return;
+      const cur = root.nodeValue || '';
+      if (!origText.has(root)) {
+        if (!/[\u0600-\u06FF]/.test(cur)) return;
+        origText.set(root, cur);
+      }
+      const base = origText.get(root);
+      const out = translateText(base);
+      const want = out === null ? base : out;
+      if (root.nodeValue !== want) root.nodeValue = want;
+      return;
+    }
+    return;
+  }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(n) {
+      const p = n.parentNode && n.parentNode.nodeName;
+      if (p === 'SCRIPT' || p === 'STYLE' || p === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let n;
+  while ((n = w.nextNode())) translateTree(n);
+
+  const els = root.querySelectorAll ? [root, ...root.querySelectorAll('*')] : [root];
+  for (const el of els) {
+    if (!el.getAttribute) continue;
+    for (const a of ATTRS) {
+      const v = el.getAttribute(a);
+      if (v === null) continue;
+      let store = origAttr.get(el);
+      if (!store) { store = {}; origAttr.set(el, store); }
+      if (store[a] === undefined) {
+        if (!/[\u0600-\u06FF]/.test(v)) continue;
+        store[a] = v;
+      }
+      const base = store[a];
+      const out = translateText(base);
+      const want = out === null ? base : out;
+      if (v !== want) el.setAttribute(a, want);
+    }
+  }
+}
+
+function applyLang(lang) {
+  LANG = lang === 'en' ? 'en' : 'ar';
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('#langBtn button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
+  translateTree(document.body);
+  if (window.__thumb && window.__thumb.renderAll) { try { window.__thumb.renderAll(); } catch (e) { } }
+  setTimeout(() => translateTree(document.body), 60);
+  try { localStorage.setItem(LANG_KEY, LANG); } catch (e) { }
+}
+
+(function initLang() {
+  function start() {
+    const btn = document.getElementById('langBtn');
+    if (btn) btn.querySelectorAll('button').forEach(b => {
+      b.onclick = () => applyLang(b.dataset.lang);
+    });
+    let saved = 'ar';
+    try { saved = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { }
+    /* كل عقدة جديدة تتضاف بعد كده تترجم وهي داخلة */
+    const mo = new MutationObserver(muts => {
+      if (LANG !== 'en') return;
+      for (const m of muts) {
+        if (m.type === 'characterData') { translateTree(m.target); continue; }
+        m.addedNodes && m.addedNodes.forEach(nd => translateTree(nd));
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    applyLang(saved);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 0));
+  else setTimeout(start, 0);
 })();
 
 </script>
