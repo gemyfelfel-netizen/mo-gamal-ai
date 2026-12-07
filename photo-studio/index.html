@@ -101,8 +101,11 @@
     + '.mg-head button{background:none;border:0;color:#bbb;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}'
     + '.mg-head button:hover{color:#fff}'
     + '#mg-list{overflow:auto;padding:6px;flex:1}'
-    + '.mg-item{border:1px solid #3a3a3a;border-radius:10px;padding:8px 10px;margin:0 0 6px}'
+    + '.mg-item{display:flex;gap:9px;align-items:flex-start;border:1px solid #3a3a3a;border-radius:10px;padding:8px 10px;margin:0 0 6px}'
     + '.mg-item:hover{border-color:#5a5a5a;background:rgba(255,255,255,.03)}'
+    + '.mg-body{flex:1;min-width:0}'
+    + '.mg-thumb{width:78px;height:58px;flex:none;border-radius:7px;border:1px solid #3f3f3f;background:#1b1b1b;object-fit:cover;display:block}'
+    + '.mg-thumb.mg-none{display:flex;align-items:center;justify-content:center;color:#5f5f5f;font-size:11px}'
     + '.mg-name{font-size:14px;font-weight:700;word-break:break-word}'
     + '.mg-name input{width:100%;box-sizing:border-box;background:#1b1b1b;color:#fff;border:1px solid #6a6a6a;border-radius:6px;padding:3px 6px;font:inherit}'
     + '.mg-meta{color:#9a9a9a;font-size:11.5px;margin:2px 0 7px}'
@@ -209,7 +212,9 @@
       lastRows = rows;
       ui.badge.textContent = String(rows.length);
       ui.badge.hidden = rows.length === 0;
-      ui.count.textContent = rows.length ? rows.length + ' مشروع' : '';
+      var total = rows.reduce(function (a, r) { return a + (r.size || 0); }, 0);
+      ui.count.textContent = rows.length ? rows.length + ' مشروع · ' + fmtSize(total) : '';
+      if (rows.length) showQuota();
       ui.list.textContent = '';
       if (!rows.length) {
         ui.list.appendChild(el('div', { class: 'mg-empty' },
@@ -218,20 +223,26 @@
       }
       rows.forEach(function (r) {
         var item = el('div', { class: 'mg-item', 'data-id': r.id });
-        var name = el('div', { class: 'mg-name' }, r.name);
-        item.appendChild(name);
+        var body = el('div', { class: 'mg-body' });
+        body.appendChild(el('div', { class: 'mg-name' }, r.name));
         var meta = el('div', { class: 'mg-meta' });
         meta.appendChild(document.createTextNode(fmtDate(r.updatedAt) + ' · '));
-        var size = el('bdi', { dir: 'ltr' }, fmtSize(r.size));
-        meta.appendChild(size);
-        item.appendChild(meta);
+        meta.appendChild(el('bdi', { dir: 'ltr' }, fmtSize(r.size)));
+        body.appendChild(meta);
         var acts = el('div', { class: 'mg-actions' });
         acts.appendChild(el('button', { type: 'button', 'data-act': 'open' }, 'فتح'));
         acts.appendChild(el('button', { type: 'button', 'data-act': 'rename' }, 'تسمية'));
         acts.appendChild(el('button', { type: 'button', 'data-act': 'del' }, 'حذف'));
-        item.appendChild(acts);
+        body.appendChild(acts);
+        item.appendChild(body);
+        if (r.thumb) {
+          item.appendChild(el('img', { class: 'mg-thumb', src: r.thumb, alt: '' }));
+        } else {
+          item.appendChild(el('div', { class: 'mg-thumb mg-none', 'data-thumb-for': r.id }, '...'));
+        }
         ui.list.appendChild(item);
       });
+      backfillThumbs(rows);
     }).catch(function (err) {
       console.warn('[projects] list failed', err);
       if (ui.list) {
@@ -298,6 +309,142 @@
       toast('اتحذف المشروع');
       renderList();
     }).catch(function () { toast('مش قادر أحذف المشروع', 'error'); });
+  }
+
+  /* ---------- thumbnails, decoded from each saved PSD's own composite ---- */
+  // The editor writes a flattened PSD; its composite section holds the pixels
+  // as 8-bit planes, raw or RLE packed. Decoding that gives a real preview of
+  // the saved document without asking the editor for one.
+  function decodePsdComposite(bytes, maxPx) {
+    if (!bytes || bytes.length < 40) return null;
+    if (bytes[0] !== 0x38 || bytes[1] !== 0x42 || bytes[2] !== 0x50 || bytes[3] !== 0x53) return null;
+    var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var p = 4;
+    var version = dv.getUint16(p); p += 2;
+    if (version !== 1) return null;
+    p += 6;
+    var channels = dv.getUint16(p); p += 2;
+    var height = dv.getUint32(p); p += 4;
+    var width = dv.getUint32(p); p += 4;
+    var depth = dv.getUint16(p); p += 2;
+    var colorMode = dv.getUint16(p); p += 2;
+    if (depth !== 8 || (colorMode !== 3 && colorMode !== 1)) return null;
+    if (!width || !height || width * height > 60000000) return null;
+    if (channels < 1 || channels > 5) return null;
+    p += 4 + dv.getUint32(p);   // colour mode data
+    p += 4 + dv.getUint32(p);   // image resources
+    p += 4 + dv.getUint32(p);   // layer and mask info
+    var compression = dv.getUint16(p); p += 2;
+    if (compression !== 0 && compression !== 1) return null;  // ZIP variants are not decoded
+    var planes = [], rows = [], c, y, x;
+    if (compression === 1) {
+      for (c = 0; c < channels; c++) {
+        var row = new Array(height);
+        for (y = 0; y < height; y++) { row[y] = dv.getUint16(p); p += 2; }
+        rows.push(row);
+      }
+    }
+    for (c = 0; c < channels; c++) {
+      var plane = new Uint8Array(width * height);
+      for (y = 0; y < height; y++) {
+        if (compression === 0) {
+          plane.set(bytes.subarray(p, p + width), y * width);
+          p += width;
+          continue;
+        }
+        var n = rows[c][y], start = p, i = 0;
+        x = 0;
+        while (i < n && x < width) {
+          var h = bytes[start + i]; i++;
+          if (h < 128) {
+            var count = h + 1;
+            for (var k = 0; k < count && x < width; k++) plane[y * width + x++] = bytes[start + i + k];
+            i += count;
+          } else if (h > 128) {
+            var run = 257 - h, v = bytes[start + i]; i++;
+            for (var j = 0; j < run && x < width; j++) plane[y * width + x++] = v;
+          }
+        }
+        p = start + n;
+      }
+      planes.push(plane);
+    }
+    // box-sample straight into thumbnail size, so a large document never
+    // becomes a full-resolution RGBA buffer in memory
+    var tw = Math.max(1, Math.min(maxPx || 160, width));
+    var th = Math.max(1, Math.round(tw * height / width));
+    var out = new Uint8ClampedArray(tw * th * 4);
+    var bx = width / tw, by = height / th;
+    for (y = 0; y < th; y++) {
+      var y0 = Math.floor(y * by);
+      var y1 = Math.min(height, Math.max(y0 + 1, Math.floor((y + 1) * by)));
+      for (var xx = 0; xx < tw; xx++) {
+        var x0 = Math.floor(xx * bx);
+        var x1 = Math.min(width, Math.max(x0 + 1, Math.floor((xx + 1) * bx)));
+        var r = 0, g = 0, b = 0, a = 0, cnt = 0;
+        for (var yy = y0; yy < y1; yy++) {
+          var base = yy * width;
+          for (var xi = x0; xi < x1; xi++) {
+            var idx = base + xi;
+            if (colorMode === 1) { r += planes[0][idx]; g += planes[0][idx]; b += planes[0][idx]; }
+            else { r += planes[0][idx]; g += planes[1][idx]; b += planes[2][idx]; }
+            a += channels >= 4 ? planes[3][idx] : 255;
+            cnt++;
+          }
+        }
+        var o = (y * tw + xx) * 4;
+        out[o] = r / cnt; out[o + 1] = g / cnt; out[o + 2] = b / cnt; out[o + 3] = a / cnt;
+      }
+    }
+    return { width: tw, height: th, rgba: out };
+  }
+
+  function makeThumb(blob) {
+    if (!blob || typeof blob.arrayBuffer !== 'function') return Promise.resolve(null);
+    return blob.arrayBuffer().then(function (buf) {
+      var img = decodePsdComposite(new Uint8Array(buf), 160);
+      if (!img) return null;
+      var c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      var ctx = c.getContext('2d');
+      var data = ctx.createImageData(img.width, img.height);
+      data.data.set(img.rgba);
+      ctx.putImageData(data, 0, 0);
+      return c.toDataURL('image/jpeg', 0.72);
+    }).catch(function (err) { console.warn('[projects] thumbnail', err); return null; });
+  }
+
+  function setThumbInList(id, thumb) {
+    if (!ui.list || !thumb) return;
+    var holder = ui.list.querySelector('[data-thumb-for="' + id + '"]');
+    if (!holder) return;
+    holder.parentNode.replaceChild(el('img', { class: 'mg-thumb', src: thumb, alt: '' }), holder);
+  }
+
+  var thumbFailed = {};
+  // projects saved before thumbnails existed get one the first time the list shows them
+  function backfillThumbs(rows) {
+    var pending = rows.filter(function (r) { return !r.thumb && r.blob && !thumbFailed[r.id]; });
+    if (!pending.length) return;
+    pending.reduce(function (chain, r) {
+      return chain.then(function () {
+        return makeThumb(r.blob).then(function (thumb) {
+          if (!thumb) { thumbFailed[r.id] = true; return null; }
+          r.thumb = thumb;
+          setThumbInList(r.id, thumb);
+          return putProject(r).catch(function () { return null; });
+        });
+      });
+    }, Promise.resolve());
+  }
+
+  function showQuota() {
+    if (!ui.count || !navigator.storage || !navigator.storage.estimate) return;
+    navigator.storage.estimate().then(function (e) {
+      if (!e || !e.quota) return;
+      ui.count.title = 'المتصفح مسموح له بـ ' + fmtSize(e.quota) + ' · ' + fmtSize(e.usage || 0) + ' مستخدمة';
+    }).catch(function () {});
   }
 
   /* ---------- opening a stored project in the editor -------------------- */
@@ -416,7 +563,10 @@
       next.blob = blob;
       next.size = blob.size;
       next.updatedAt = now;
-      return putProject(next).then(function () {
+      return makeThumb(blob).then(function (thumb) {
+        if (thumb) next.thumb = thumb;
+        return putProject(next);
+      }).then(function () {
         currentId = next.id;
         renderList();
         toast('اتحفظ في مشاريعي: ' + next.name);

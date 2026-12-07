@@ -10390,6 +10390,38 @@ document.addEventListener("click",(e)=>{
   const kids=msExpand(id);
   if(kids) setSelIds(kids,id);
 },true);
+/* ===================== MULTI-EDIT (inspector applies to the whole selection) ===================== */
+function msApplyToAll(prop,raw,srcEl){
+  const ids=msIds();
+  if(ids.length<2) return 0;
+  let v=raw;
+  if(srcEl&&(srcEl.type==="number"||srcEl.type==="range")) v=+raw;
+  let n=0;
+  for(const id of ids){
+    if(id===S.sel) continue;
+    const o=getObj(id);
+    if(!o||o.locked) continue;
+    setProp(o,prop,v);
+    n++;
+  }
+  if(n) renderStage();
+  return n;
+}
+(function(){
+  const ib=document.getElementById("inspBody");
+  if(!ib) return;
+  ib.addEventListener("input",(e)=>{
+    const t=e.target;
+    if(!t||!t.dataset||!t.dataset.prop) return;
+    msApplyToAll(t.dataset.prop,t.value,t);
+  },false);
+  ib.addEventListener("change",(e)=>{
+    const t=e.target;
+    if(!t||!t.dataset||!t.dataset.prop) return;
+    const n=msApplyToAll(t.dataset.prop,t.value,t);
+    if(n) pushHistory();
+  },false);
+})();
 })();
 </script>
 </body>
