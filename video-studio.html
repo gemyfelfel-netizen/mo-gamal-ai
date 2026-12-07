@@ -7868,14 +7868,21 @@ function fxCutTarget(){
   if(c && c.mediaId && hasNext(c)) return c;
   return best;
 }
-function fxApplyTransition(type,dur,soundId){
+async function fxApplyTransition(type,dur,soundId){
   const c=fxCutTarget(); if(!c){ toast('اختر مقطعًا (أو قف قرب نقطة قطع بين مقطعين)','err'); return false; }
   const nxt=P.clips.find(b=>b!==c&&b.trackId===c.trackId&&Math.abs(b.start-(c.start+c.duration))<0.08);
   if(!nxt){ toast('المقطع مفيش بعده مقطع ملاصق — الانتقال محتاج نقطة قطع','err'); return false; }
   const dd=Math.max(0.1,Math.min(5,dur||0.6));
   pushHistory('انتقال على القطع'); c.transitionOut={type:type,duration:dd,intensity:1,speed:(FX_SPD||1)};
-  if(soundId) fxAddSoundAt(soundId, nxt.start-dd/2);
-  renderAll(); scheduleAutosave(); dirty=true; toast('«'+(TRANSITIONS[type]||type)+'» على القطع عند '+fmtTC(c.start+c.duration)+' — '+dd.toFixed(2)+' ث، سرعة '+(FX_SPD||1)+'x','ok'); return true;
+  let sndName='';
+  if(soundId){
+    let sid=String(soundId);
+    if(sid.indexOf('sfx:')===0){ const nm=FX_SFX.find(x=>x.id===sid.slice(4)); sndName=nm?nm.name:''; sid=await fxSfxMedia(sid.slice(4)); }
+    else { const mm=mediaById(sid); sndName=mm?mm.name:''; }
+    if(sid){ const placed=fxAddSoundAt(sid, Math.max(0,nxt.start-dd/2)); if(!placed) sndName=''; }
+  }
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('«'+(TRANSITIONS[type]||type)+'» على القطع عند '+fmtTC(c.start+c.duration)+' — '+dd.toFixed(2)+' ث، سرعة '+(FX_SPD||1)+'x'+(sndName?' + صوت «'+sndName+'»':''),'ok'); return true;
 }
 function fxAddSoundAt(mediaId,at){
   const m=mediaById(mediaId); if(!m) return null; const tr=P.tracks.find(t=>t.kind==='audio'); if(!tr) return null;
@@ -7905,6 +7912,82 @@ function fxDrawTrPrev(g,A,B,p,type){
   const sA=document.createElement('canvas'); sA.width=sw; sA.height=sh; sA.getContext('2d').drawImage(A,0,0,sw,sh);
   const sB=document.createElement('canvas'); sB.width=sw; sB.height=sh; sB.getContext('2d').drawImage(B,0,0,sw,sh);
   drawTransition(g,sA,sB,p,type,1); g.restore();
+}
+/* ---- built-in sound effects, synthesised right here (no third-party media, nothing downloaded) ---- */
+const FX_SFX=[
+  {id:'whoosh',name:'هوا (whoosh)',dur:0.55},
+  {id:'swipe',name:'سحبة سريعة',dur:0.32},
+  {id:'impact',name:'ضربة قوية',dur:0.75},
+  {id:'riser',name:'صعود (riser)',dur:1.25},
+  {id:'drop',name:'سقوط (sub drop)',dur:0.85},
+  {id:'pop',name:'بوب',dur:0.2},
+  {id:'click',name:'تكة',dur:0.1},
+  {id:'shimmer',name:'لمعة',dur:0.95}
+];
+function fxSfxRaw(id){
+  const meta=FX_SFX.find(s=>s.id===id)||{dur:0.5};
+  const SR=44100, N=Math.max(128,Math.round(meta.dur*SR)), out=new Float32Array(N);
+  let seed=987654321; const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff*2-1; };
+  let lp=0;
+  for(let i=0;i<N;i++){
+    const t=i/SR, u=i/N; let v=0;
+    if(id==='whoosh'||id==='swipe'){
+      const n=rnd(); const cut=id==='whoosh'?(0.05+0.45*u):(0.35-0.3*u);
+      lp=lp+(n-lp)*cut; const band=n-lp; const env=Math.sin(Math.PI*Math.pow(u,id==='whoosh'?0.8:0.5));
+      v=band*env*1.2;
+    } else if(id==='impact'){
+      const f=95-55*u; v=Math.sin(2*Math.PI*f*t)*Math.exp(-t*6.5)*0.95 + rnd()*0.35*Math.exp(-t*38);
+    } else if(id==='riser'){
+      const f=180*Math.pow(12,u); v=(Math.sin(2*Math.PI*f*t)*0.35 + rnd()*0.45)*Math.pow(u,0.7);
+    } else if(id==='drop'){
+      const f=320*Math.pow(0.12,u); v=Math.sin(2*Math.PI*f*t)*Math.exp(-t*2.2)*0.9;
+    } else if(id==='pop'){
+      const f=520+700*Math.exp(-t*30); v=Math.sin(2*Math.PI*f*t)*Math.exp(-t*22);
+    } else if(id==='click'){
+      v=(rnd()*0.6+Math.sin(2*Math.PI*1800*t)*0.5)*Math.exp(-t*90);
+    } else if(id==='shimmer'){
+      v=(Math.sin(2*Math.PI*880*t)*0.5+Math.sin(2*Math.PI*1320*t)*0.3+Math.sin(2*Math.PI*1760*t)*0.2)*Math.exp(-t*4.5)*(0.6+0.4*Math.sin(2*Math.PI*9*t));
+    }
+    out[i]=v;
+  }
+  let pk=0; for(let i=0;i<N;i++) pk=Math.max(pk,Math.abs(out[i]));
+  const g=pk>0?0.9/pk:1, f=Math.round(0.003*SR);
+  for(let i=0;i<N;i++){ let x=out[i]*g; if(i<f) x*=i/f; if(i>N-f) x*=(N-i)/f; out[i]=x; }
+  return {data:out, sr:SR};
+}
+function fxWavBlob(d,sr){
+  const n=d.length, ab=new ArrayBuffer(44+n*2), dv=new DataView(ab);
+  const ws=(o,str)=>{ for(let i=0;i<str.length;i++) dv.setUint8(o+i,str.charCodeAt(i)); };
+  ws(0,'RIFF'); dv.setUint32(4,36+n*2,true); ws(8,'WAVE'); ws(12,'fmt ');
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,sr,true); dv.setUint32(28,sr*2,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  ws(36,'data'); dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){ const v=Math.max(-1,Math.min(1,d[i])); dv.setInt16(44+i*2, v<0?v*0x8000:v*0x7fff, true); }
+  return new Blob([ab],{type:'audio/wav'});
+}
+async function fxSfxMedia(id){
+  const have=P.media.find(x=>x.sfxId===id); if(have) return have.id;
+  const meta=FX_SFX.find(s=>s.id===id)||{name:id};
+  const raw=fxSfxRaw(id); const blob=fxWavBlob(raw.data,raw.sr);
+  let f=null; try{ f=new File([blob],'sfx-'+id+'.wav',{type:'audio/wav'}); }catch(e){}
+  if(!f){ f=blob; try{ f.name='sfx-'+id+'.wav'; }catch(e){} }
+  await importFiles([f]);
+  const nm=P.media[P.media.length-1]; if(!nm) return null;
+  nm.sfxId=id; nm.sfx=true; nm.name=meta.name;
+  try{ if(typeof renderLibrary==='function') renderLibrary(); }catch(e){}
+  scheduleAutosave(); dirty=true;
+  return nm.id;
+}
+function fxPlaySfx(id){
+  try{
+    const raw=fxSfxRaw(id); const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false;
+    if(!window.__sfxAC) window.__sfxAC=new AC();
+    const ac=window.__sfxAC; if(ac.state==='suspended') ac.resume();
+    const buf=ac.createBuffer(1,raw.data.length,raw.sr); buf.copyToChannel(raw.data,0);
+    const src=ac.createBufferSource(); src.buffer=buf; const g=ac.createGain(); g.gain.value=0.85;
+    src.connect(g).connect(ac.destination); src.start();
+    return true;
+  }catch(e){ toast('المتصفح مش سامح بالصوت دلوقتي — دوس على الصفحة الأول','err'); return false; }
 }
 /* ---- the dialog ---- */
 const FX_TABS=[{id:'tr',label:'انتقالات'},{id:'tx',label:'نصوص وعناوين'},{id:'ly',label:'طبقات وبلند'},{id:'sh',label:'اهتزاز يد'},{id:'as',label:'أصولي'}];
@@ -7961,18 +8044,25 @@ function fxLabOpen(mode){
       d.appendChild(row); g.appendChild(d); };
     const pcv=()=>{ const cv=document.createElement('canvas'); cv.width=160; cv.height=90; cv.style.cssText='width:100%;border-radius:6px;background:#000'; return cv; };
     if(FX_TAB==='tr'){
-      const soundOpts=P.media.filter(m=>m.kind==='audio');
+      const soundOpts=P.media.filter(m=>m.kind==='audio'&&!m.sfxId);
       const top=document.createElement('div'); top.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:11.5px;flex-wrap:wrap';
       top.innerHTML='<span>مدة الانتقال:</span><input id="fxDur" type="number" min="0.1" max="5" step="0.05" value="'+FX_DUR+'" style="width:64px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-family:inherit">'+
         '<span>ث</span><span>السرعة:</span><select id="fxSpd" dir="ltr" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="0.5"'+(FX_SPD===0.5?' selected':'')+'>0.5×</option><option value="1"'+(FX_SPD===1?' selected':'')+'>1×</option><option value="1.5"'+(FX_SPD===1.5?' selected':'')+'>1.5×</option><option value="2"'+(FX_SPD===2?' selected':'')+'>2×</option><option value="3"'+(FX_SPD===3?' selected':'')+'>3×</option></select>'+
-        '<span>صوت على الانتقال:</span><select id="fxSnd" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="">بدون</option>'+soundOpts.map(m=>'<option value="'+m.id+'"'+(FX_SOUND===m.id?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select>'+
-        (soundOpts.length?'':'<span style="color:var(--muted2)">استورد ملف صوت من تبويب «أصولي» عشان تربطه</span>')+
+        '<span>صوت على الانتقال:</span><select id="fxSnd" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px"><option value="">بدون</option>'+
+          '<optgroup label="مكتبة أصوات (متولّدة هنا)">'+FX_SFX.map(x=>'<option value="sfx:'+x.id+'"'+(FX_SOUND==='sfx:'+x.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</optgroup>'+
+          (soundOpts.length?'<optgroup label="أصوات المشروع">'+soundOpts.map(m=>'<option value="'+m.id+'"'+(FX_SOUND===m.id?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</optgroup>':'')+
+        '</select><button class="mini" id="fxSndPlay" title="اسمع الصوت" style="padding:3px 8px">▶</button>'+
+        '<span style="color:var(--muted2)">أو استورد صوتك من تبويب «أصولي»</span>'+
         '<span style="color:var(--muted2)">الانتقال بيتحط على أقرب نقطة قطع تحت المؤشر — أو على المقطع المحدد لو بعيد عن أي قطع</span>';
       box.appendChild(top);
       const durEl=top.querySelector('#fxDur'), spdEl=top.querySelector('#fxSpd'), sel2=top.querySelector('#fxSnd');
       durEl.onchange=()=>{ const v=parseFloat(durEl.value); FX_DUR=(isFinite(v)?Math.max(0.1,Math.min(5,v)):0.6); durEl.value=FX_DUR; fxSaveTSet(); };
       spdEl.onchange=()=>{ FX_SPD=parseFloat(spdEl.value)||1; fxSaveTSet(); };
       sel2.onchange=()=>{ FX_SOUND=sel2.value; };
+      const pb=top.querySelector('#fxSndPlay');
+      if(pb) pb.onclick=()=>{ const v=sel2.value; if(!v){ toast('اختار صوت من القايمة الأول'); return; }
+        if(v.indexOf('sfx:')===0){ fxPlaySfx(v.slice(4)); return; }
+        try{ const m=mediaById(v); const u=m&&urls.get(m.id); if(u){ const a=new Audio(u); a.volume=0.9; a.play(); } }catch(e){} };
       const g=grid(); const ids=Object.keys(TRANSITIONS).sort((a,b)=>(fav.includes('tr:'+b)?1:0)-(fav.includes('tr:'+a)?1:0));
       for(const id of ids){ const cv=pcv(); const isP=!!PLUGIN_TR[id];
         card(g,TRANSITIONS[id]+(isP?' (إضافة)':''),'طبّق على القطع',()=>fxApplyTransition(id,FX_DUR,FX_SOUND),cv,'tr:'+id);
@@ -8016,8 +8106,11 @@ function fxLabOpen(mode){
       box.appendChild(w);
     } else if(FX_TAB==='as'){
       const w=document.createElement('div'); w.style.cssText='display:flex;flex-direction:column;gap:10px';
-      w.innerHTML='<div style="font-size:11.5px;color:var(--muted);line-height:1.9">استورد ملفاتك من جهازك: PNG أو تسلسل صور PNG، فيديو WebM، أو صوت MP3/WAV. الاستوديو مفيهوش ولا ملف طرف تالت؛ اللي بتحمّله انت بيروح لمكتبة المشروع وتقدر تضيفه للتايم لاين أو تربطه كصوت انتقال.</div>'+
-        '<div><button class="tbtn primary" id="asPick">استيراد ملفات…</button> <input type="file" id="asFile" multiple accept="image/png,image/*,video/webm,video/*,audio/*" style="display:none"></div><div id="asList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px"></div>';
+      w.innerHTML='<div style="font-size:11.5px;color:var(--muted);line-height:1.9">استورد ملفاتك من جهازك: PNG، تسلسل صور PNG، فيديو WebM، أو صوت MP3/WAV. الاستوديو مفيهوش ولا ملف طرف تالت؛ اللي بتحمّله انت بيروح لمكتبة المشروع وتقدر تضيفه للتايم لاين أو تربطه كصوت انتقال.</div>'+
+        '<div style="font-size:11.5px;color:var(--muted2);line-height:1.9">للطبقات العلوية (أوفرلاي): استخدم WebM بترميز VP9 أو صور PNG — دي الحاجات اللي المتصفح بيعرف يشيل شفافيتها. MP4 مش بيشيل شفافية، فلو استوردته هيشتغل فيديو عادي على المسار الأساسي.</div>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="tbtn primary" id="asPick">استيراد ملفات…</button>'+
+        '<button class="tbtn" id="asSeq">أضف تسلسل PNG على التايم لاين</button>'+
+        '<input type="file" id="asFile" multiple accept="image/png,image/*,video/webm,video/*,audio/*" style="display:none"></div><div id="asList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px"></div>';
       box.appendChild(w);
       const list=()=>{ const l=$('#asList'); if(!l) return; l.innerHTML='';
         for(const m of P.media){ const d=document.createElement('div'); d.style.cssText='border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--panel2);font-size:11.5px;display:flex;flex-direction:column;gap:4px';
@@ -8027,6 +8120,16 @@ function fxLabOpen(mode){
           d.appendChild(b); l.appendChild(d); }
         if(!P.media.length) l.innerHTML='<div style="color:var(--muted2);font-size:11.5px">مفيش ملفات في المشروع لسه.</div>'; };
       $('#asPick').onclick=()=>$('#asFile').click();
+      const sq=$('#asSeq');
+      if(sq) sq.onclick=()=>{
+        const imgs=P.media.filter(m=>m.kind==='image').slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'en',{numeric:true}));
+        if(imgs.length<2){ toast('استورد صورتين PNG على الأقل الأول (بأسماء فيها أرقام)','err'); return; }
+        const fps=P.fps||30; let t=cur, made=0;
+        pushHistory('تسلسل صور');
+        for(const m of imgs){ const c=addClipFromMedia(m.id,null,t); if(c){ c.duration=1/fps; c.name=m.name; t+=1/fps; made++; } }
+        renderAll(); scheduleAutosave(); dirty=true;
+        toast('اتضاف تسلسل '+made+' صورة على '+Math.round(fps)+' إطار/ث','ok');
+      };
       $('#asFile').onchange=async e=>{ const fl=[...e.target.files]; if(!fl.length) return; await importFiles(fl); list(); toast('اتستوردت '+fl.length+' ملف','ok'); };
       list();
     }
