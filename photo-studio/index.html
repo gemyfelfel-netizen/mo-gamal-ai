@@ -119,6 +119,8 @@
     + '.mg-import{cursor:pointer;background:#333;color:#eaeaea;border:1px solid #4a4a4a;border-radius:7px;padding:5px 10px;font-size:12.5px}'
     + '.mg-import:hover{background:#414141}'
     + '.mg-import input{display:none}'
+    + '.mg-warn{padding:7px 11px;border-top:1px solid #3a3a3a;color:#f0c060;font-size:12px;line-height:1.5}'
+    + '.mg-warn[hidden]{display:none}'
     + '#mg-toast{position:fixed;left:12px;bottom:56px;z-index:30;max-width:340px;background:#c9a227;color:#1b1b1b;'
     + 'border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5)}'
     + '#mg-toast[hidden]{display:none}'
@@ -145,15 +147,18 @@
     head.appendChild(ui.close);
     ui.list = el('div', { id: 'mg-list' });
     var foot = el('div', { class: 'mg-foot' });
-    var impLabel = el('label', { class: 'mg-import' }, 'استيراد ملف PSD');
-    ui.file = el('input', { id: 'mg-file', type: 'file', accept: '.psd,image/vnd.adobe.photoshop', multiple: '' });
+    var impLabel = el('label', { class: 'mg-import' }, 'افتح من جهازك');
+    impLabel.title = 'صورة PNG أو JPG أو WebP أو ملف PSD';
+    ui.file = el('input', { id: 'mg-file', type: 'file', accept: 'image/*,.psd,image/vnd.adobe.photoshop', multiple: '' });
     impLabel.appendChild(ui.file);
     foot.appendChild(impLabel);
     ui.count = el('span', { id: 'mg-count' });
     foot.appendChild(ui.count);
+    ui.warn = el('div', { class: 'mg-warn', hidden: '' });
     ui.panel.appendChild(head);
     ui.panel.appendChild(ui.list);
     ui.panel.appendChild(foot);
+    ui.panel.appendChild(ui.warn);
 
     ui.btn = el('button', { id: 'mg-btn', type: 'button', title: 'المشاريع المحفوظة على الموقع' });
     ui.btn.appendChild(el('span', null, 'مشاريعي'));
@@ -190,6 +195,7 @@
   function setPanel(open) {
     if (!ui.panel) return;
     ui.panel.hidden = !open;
+    if (open) renderList();   // always show the store as it is now, not as it was
     if (!open) { try { sessionStorage.setItem('mogamal.projects.dismissed', '1'); } catch (e) {} }
   }
 
@@ -218,7 +224,7 @@
       ui.list.textContent = '';
       if (!rows.length) {
         ui.list.appendChild(el('div', { class: 'mg-empty' },
-          'لسه مفيش مشاريع محفوظة على الموقع. افتح صورة واشتغل عليها, ولما تحفظ (Ctrl+S) هتلاقي المشروع هنا في المرة الجاية.'));
+          'لسه مفيش مشاريع محفوظة على الموقع. اضغط "افتح من جهازك" تحت أو اسحب صورة على المحرّر, ولما تحفظ (Ctrl+S) هتلاقي المشروع هنا في المرة الجاية.'));
         return;
       }
       rows.forEach(function (r) {
@@ -440,45 +446,52 @@
   }
 
   function showQuota() {
-    if (!ui.count || !navigator.storage || !navigator.storage.estimate) return;
+    if (!navigator.storage || !navigator.storage.estimate) return;
     navigator.storage.estimate().then(function (e) {
       if (!e || !e.quota) return;
-      ui.count.title = 'المتصفح مسموح له بـ ' + fmtSize(e.quota) + ' · ' + fmtSize(e.usage || 0) + ' مستخدمة';
+      var used = e.usage || 0, quota = e.quota;
+      if (ui.count) ui.count.title = 'المتصفح مسموح له بـ ' + fmtSize(quota) + ' · ' + fmtSize(used) + ' مستخدمة';
+      if (ui.warn) {
+        var tight = used / quota > 0.8;
+        ui.warn.hidden = !tight;
+        if (tight) ui.warn.textContent = 'مساحة المتصفح على وشك تخلص. امسح مشروع قديم من القايمة عشان تقدر تحفظ.';
+      }
     }).catch(function () {});
   }
 
   /* ---------- opening a stored project in the editor -------------------- */
   var currentId = null;
 
+  // hands a file to the editor the same way a drag and drop does
+  function dropFile(file, note) {
+    if (!window.wasmBindings) { toast('المحرّر لسه بيتحمّل, استنى ثانية', 'error'); return false; }
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    var target = document.getElementById('photocraft_canvas') || document.body;
+    var rect = target.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    var init = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, screenX: cx, screenY: cy, dataTransfer: dt };
+    try {
+      target.dispatchEvent(new DragEvent('dragenter', init));
+      target.dispatchEvent(new DragEvent('dragover', init));
+      target.dispatchEvent(new DragEvent('drop', init));
+    } catch (e) {
+      toast('مش قادر أفتح الملف في المحرّر', 'error');
+      return false;
+    }
+    setPanel(false);
+    if (note) toast(note);
+    return true;
+  }
+
   function openProject(rec) {
-    if (!window.wasmBindings) { toast('المحرّر لسه بيتحمّل, استنى ثانية', 'error'); return; }
     var file;
     try {
       file = new File([rec.blob], rec.fileName || (rec.name + '.psd'), {
         type: rec.mime || 'image/vnd.adobe.photoshop', lastModified: rec.updatedAt || Date.now()
       });
     } catch (e) { toast('الملف المحفوظ تالف', 'error'); return; }
-    var dt = new DataTransfer();
-    dt.items.add(file);
-    var target = document.getElementById('photocraft_canvas') || document.body;
-    var rect = target.getBoundingClientRect();
-    var init = {
-      bubbles: true, cancelable: true, composed: true,
-      clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
-      screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2,
-      dataTransfer: dt
-    };
-    try {
-      target.dispatchEvent(new DragEvent('dragenter', init));
-      target.dispatchEvent(new DragEvent('dragover', init));
-      target.dispatchEvent(new DragEvent('drop', init));
-    } catch (e) {
-      toast('مش قادر أفتح المشروع في المحرّر', 'error');
-      return;
-    }
-    currentId = rec.id;
-    setPanel(false);
-    toast('بيفتح: ' + rec.name);
+    if (dropFile(file, 'بيفتح: ' + rec.name)) currentId = rec.id;
   }
 
   /* ---------- capturing the app's own saves ----------------------------- */
@@ -584,24 +597,21 @@
     } catch (e) {}
   }
 
+  // the visitor's own way in: an image opens in the editor, and a PSD also
+  // becomes one of their projects straight away
   function onImport(ev) {
     var files = ev.target.files;
     if (!files || !files.length) return;
     var arr = Array.prototype.slice.call(files);
     ev.target.value = '';
-    arr.reduce(function (chain, f) {
-      return chain.then(function () {
-        return new Promise(function (res) {
-          var reader = new FileReader();
-          reader.onload = function () {
-            var blob = new Blob([reader.result], { type: f.type || 'image/vnd.adobe.photoshop' });
-            queueSave(blob, f.name).then(res, res);
-          };
-          reader.onerror = function () { toast('مش قادر أقرأ الملف: ' + f.name, 'error'); res(); };
-          reader.readAsArrayBuffer(f);
-        });
-      });
-    }, Promise.resolve());
+    arr.forEach(function (f) {
+      var psd = /\.psd$/i.test(f.name) || f.type === 'image/vnd.adobe.photoshop';
+      var image = /^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f.name);
+      if (!psd && !image) { toast('الملف ده مش صورة: ' + f.name, 'error'); return; }
+      currentId = null;
+      if (!dropFile(f, 'بيفتح: ' + prettyName(f.name))) return;
+      if (psd) queueSave(f, f.name);
+    });
   }
 
   /* ---------- start ----------------------------------------------------- */
