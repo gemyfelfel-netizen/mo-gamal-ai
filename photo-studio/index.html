@@ -23,6 +23,111 @@
 (function () {
   'use strict';
 
+  /* ---------- language: English by default, Arabic one click away --------- */
+  var LANG_KEY = 'mogamal.lang.v1';
+  var lang = 'en';
+  try { var savedLang = localStorage.getItem(LANG_KEY); if (savedLang === 'ar' || savedLang === 'en') lang = savedLang; } catch (e) {}
+
+  var STRINGS = {
+    en: {
+      projects: 'Projects',
+      projectsTitle: 'Projects saved in this browser',
+      close: 'Close',
+      openFromDevice: 'Open from your computer',
+      openHint: 'PNG, JPG or WebP image, or a PSD file',
+      stripLead: 'Image editor in your browser: open a photo from Projects below, work on it, and save with Ctrl+S.',
+      stripSub: 'Your work is stored in this browser and stays after you close the page or refresh \u00b7 Export is in the editor File menu \u00b7 ',
+      backToSite: 'Back to the site',
+      hideStrip: 'Hide this bar',
+      otherLang: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629',
+      switchLang: 'Switch to Arabic',
+      help: 'Quick help',
+      helpBtn: '?',
+      help1: 'Open a photo with the Open from your computer button in Projects, or drag an image onto the editor.',
+      help2: 'Save with Ctrl+S. The project is stored in this browser and will be in Projects next time.',
+      help3: 'Want the file on your computer? The Download button next to a project saves it there.',
+      help4: 'The tools are on the left strip inside the editor, and export is in the File menu.',
+      open: 'Open', rename: 'Rename', download: 'Download', del: 'Delete',
+      sure: 'Sure?',
+      empty: 'No projects saved in this browser yet. Use Open from your computer below, or drag an image onto the editor, then save with Ctrl+S and the project will be here next time.',
+      listFailed: 'Could not read your projects from this browser. Try reloading the page.',
+      nameAria: 'Project name',
+      renamed: 'Name updated',
+      renameFailed: 'Could not save the name',
+      deleted: 'Project deleted',
+      deleteFailed: 'Could not delete the project',
+      quotaInfo: 'Browser storage: {used} used of {quota}',
+      quotaWarn: 'Browser storage is almost full. Delete an old project from the list to keep saving.',
+      editorLoading: 'The editor is still loading, give it a second',
+      openFailed: 'Could not open that file in the editor',
+      noFile: 'This project has no stored file',
+      downloading: 'Downloading: ',
+      downloadFailed: 'Could not download the project',
+      corrupt: 'The saved file is damaged',
+      opening: 'Opening: ',
+      project: 'Project ',
+      quotaFull: 'Browser storage is full. Delete an old project and try again',
+      saveFailed: 'Could not save the project to Projects',
+      savedTo: 'Saved to Projects: ',
+      notImage: 'That file is not an image: ',
+      countOne: ' project \u00b7 ',
+      countMany: ' projects \u00b7 '
+    },
+    ar: {
+      projects: '\u0645\u0634\u0627\u0631\u064a\u0639\u064a',
+      projectsTitle: '\u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639 \u0627\u0644\u0645\u062d\u0641\u0648\u0638\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0642\u0639',
+      close: '\u0625\u063a\u0644\u0627\u0642',
+      openFromDevice: '\u0627\u0641\u062a\u062d \u0645\u0646 \u062c\u0647\u0627\u0632\u0643',
+      openHint: '\u0635\u0648\u0631\u0629 PNG \u0623\u0648 JPG \u0623\u0648 WebP \u0623\u0648 \u0645\u0644\u0641 PSD',
+      stripLead: '\u0645\u062d\u0631\u0651\u0631 \u0635\u0648\u0631 \u062c\u0648\u0647 \u0627\u0644\u0645\u062a\u0635\u0641\u062d: \u0627\u0641\u062a\u062d \u0635\u0648\u0631\u0629 \u0645\u0646 \u0645\u0634\u0627\u0631\u064a\u0639\u064a \u062a\u062d\u062a\u060c \u0627\u0634\u062a\u063a\u0644 \u0639\u0644\u064a\u0647\u0627\u060c \u0648\u0627\u062d\u0641\u0638 \u0628\u0640 Ctrl+S.',
+      stripSub: '\u0634\u063a\u0644\u0643 \u0645\u062d\u0641\u0648\u0638 \u0641\u064a \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u062f\u0647 \u0648\u0628\u064a\u0641\u0636\u0644 \u0645\u0648\u062c\u0648\u062f \u0628\u0639\u062f \u0645\u0627 \u062a\u0642\u0641\u0644 \u0627\u0644\u0635\u0641\u062d\u0629 \u0623\u0648 \u062a\u0639\u0645\u0644 \u062a\u062d\u062f\u064a\u062b \u00b7 \u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0646 \u0642\u0627\u064a\u0645\u0629 File \u062c\u0648\u0647 \u0627\u0644\u0645\u062d\u0631\u0651\u0631 \u00b7 ',
+      backToSite: '\u0631\u062c\u0648\u0639 \u0644\u0644\u0645\u0648\u0642\u0639',
+      hideStrip: '\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0634\u0631\u064a\u0637',
+      otherLang: 'English',
+      switchLang: 'Switch to English',
+      help: '\u0645\u0633\u0627\u0639\u062f\u0629 \u0633\u0631\u064a\u0639\u0629',
+      helpBtn: '\u061f',
+      help1: '\u0627\u0641\u062a\u062d \u0635\u0648\u0631\u0629 \u0645\u0646 \u0632\u0631\u0627\u0631 \u0627\u0641\u062a\u062d \u0645\u0646 \u062c\u0647\u0627\u0632\u0643 \u062c\u0648\u0647 \u0645\u0634\u0627\u0631\u064a\u0639\u064a\u060c \u0623\u0648 \u0627\u0633\u062d\u0628 \u0627\u0644\u0635\u0648\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u062d\u0631\u0651\u0631.',
+      help2: '\u0627\u062d\u0641\u0638 \u0628\u0640 Ctrl+S: \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0628\u064a\u062a\u062d\u0641\u0638 \u0647\u0646\u0627 \u0641\u064a \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0648\u064a\u0644\u0627\u0642\u064a\u0647 \u0641\u064a \u0645\u0634\u0627\u0631\u064a\u0639\u064a \u0627\u0644\u0645\u0631\u0629 \u0627\u0644\u062c\u0627\u064a\u0629.',
+      help3: '\u0639\u0627\u064a\u0632 \u0627\u0644\u0645\u0644\u0641 \u0639\u0644\u0649 \u062c\u0647\u0627\u0632\u0643\u061f \u0632\u0631\u0627\u0631 \u062a\u0646\u0632\u064a\u0644 \u062c\u0646\u0628 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0628\u064a\u0646\u0632\u0651\u0644\u0647.',
+      help4: '\u0627\u0644\u0623\u062f\u0648\u0627\u062a \u0639\u0644\u0649 \u0627\u0644\u0634\u0631\u064a\u0637 \u0627\u0644\u0634\u0645\u0627\u0644 \u062c\u0648\u0647 \u0627\u0644\u0645\u062d\u0631\u0651\u0631\u060c \u0648\u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0646 \u0642\u0627\u064a\u0645\u0629 \u0627\u0644\u0645\u0644\u0641.',
+      open: '\u0641\u062a\u062d', rename: '\u062a\u0633\u0645\u064a\u0629', download: '\u062a\u0646\u0632\u064a\u0644', del: '\u062d\u0630\u0641',
+      sure: '\u0645\u062a\u0623\u0643\u062f\u061f',
+      empty: '\u0644\u0633\u0647 \u0645\u0641\u064a\u0634 \u0645\u0634\u0627\u0631\u064a\u0639 \u0645\u062d\u0641\u0648\u0638\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0642\u0639. \u0627\u0636\u063a\u0637 "\u0627\u0641\u062a\u062d \u0645\u0646 \u062c\u0647\u0627\u0632\u0643" \u062a\u062d\u062a \u0623\u0648 \u0627\u0633\u062d\u0628 \u0635\u0648\u0631\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u062d\u0631\u0651\u0631, \u0648\u0644\u0645\u0627 \u062a\u062d\u0641\u0638 (Ctrl+S) \u0647\u062a\u0644\u0627\u0642\u064a \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0647\u0646\u0627 \u0641\u064a \u0627\u0644\u0645\u0631\u0629 \u0627\u0644\u062c\u0627\u064a\u0629.',
+      listFailed: '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0642\u0631\u0623 \u0627\u0644\u0645\u0634\u0627\u0631\u064a\u0639 \u0645\u0646 \u0627\u0644\u0645\u062a\u0635\u0641\u062d. \u062c\u0631\u0651\u0628 \u062a\u0639\u0645\u0644 \u062a\u062d\u062f\u064a\u062b \u0644\u0644\u0635\u0641\u062d\u0629.',
+      nameAria: '\u0627\u0633\u0645 \u0627\u0644\u0645\u0634\u0631\u0648\u0639',
+      renamed: '\u0627\u062a\u063a\u064a\u0631 \u0627\u0644\u0627\u0633\u0645',
+      renameFailed: '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u062d\u0641\u0638 \u0627\u0644\u0627\u0633\u0645',
+      deleted: '\u0627\u062a\u062d\u0630\u0641 \u0627\u0644\u0645\u0634\u0631\u0648\u0639',
+      deleteFailed: '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u062d\u0630\u0641 \u0627\u0644\u0645\u0634\u0631\u0648\u0639',
+      quotaInfo: '\u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0645\u0633\u0645\u0648\u062d \u0644\u0647 \u0628\u0640 {quota} \u00b7 {used} \u0645\u0633\u062a\u062e\u062f\u0645\u0629',
+      quotaWarn: '\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0639\u0644\u0649 \u0648\u0634\u0643 \u062a\u062e\u0644\u0635. \u0627\u0645\u0633\u062d \u0645\u0634\u0631\u0648\u0639 \u0642\u062f\u064a\u0645 \u0645\u0646 \u0627\u0644\u0642\u0627\u064a\u0645\u0629 \u0639\u0634\u0627\u0646 \u062a\u0642\u062f\u0631 \u062a\u062d\u0641\u0638.',
+      editorLoading: '\u0627\u0644\u0645\u062d\u0631\u0651\u0631 \u0644\u0633\u0647 \u0628\u064a\u062a\u062d\u0645\u0651\u0644, \u0627\u0633\u062a\u0646\u0649 \u062b\u0627\u0646\u064a\u0629',
+      openFailed: '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0644\u0641 \u0641\u064a \u0627\u0644\u0645\u062d\u0631\u0651\u0631',
+      noFile: '\u0645\u0641\u064a\u0634 \u0645\u0644\u0641 \u0645\u062d\u0641\u0648\u0638 \u0644\u0644\u0645\u0634\u0631\u0648\u0639 \u062f\u0647',
+      downloading: '\u0628\u064a\u062a\u0646\u0632\u0651\u0644: ',
+      downloadFailed: '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0646\u0632\u0651\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0639',
+      corrupt: '\u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0645\u062d\u0641\u0648\u0638 \u062a\u0627\u0644\u0641',
+      opening: '\u0628\u064a\u0641\u062a\u062d: ',
+      project: '\u0645\u0634\u0631\u0648\u0639 ',
+      quotaFull: '\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u062e\u0644\u0635\u062a. \u0627\u0645\u0633\u062d \u0645\u0634\u0631\u0648\u0639 \u0642\u062f\u064a\u0645 \u0648\u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a',
+      saveFailed: '\u062a\u0639\u0630\u0651\u0631 \u062d\u0641\u0638 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0641\u064a \u0645\u0634\u0627\u0631\u064a\u0639\u064a',
+      savedTo: '\u0627\u062a\u062d\u0641\u0638 \u0641\u064a \u0645\u0634\u0627\u0631\u064a\u0639\u064a: ',
+      notImage: '\u0627\u0644\u0645\u0644\u0641 \u062f\u0647 \u0645\u0634 \u0635\u0648\u0631\u0629: ',
+      countOne: ' \u0645\u0634\u0631\u0648\u0639 \u00b7 ',
+      countMany: ' \u0645\u0634\u0631\u0648\u0639 \u00b7 '
+    }
+  };
+
+  function t(k) {
+    var table = STRINGS[lang] || STRINGS.en;
+    var v = table[k];
+    if (v == null) v = STRINGS.en[k];
+    return v == null ? k : v;
+  }
+  function dirNow() { return lang === 'ar' ? 'rtl' : 'ltr'; }
+  function localeNow() { return lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'; }
+
   /* ---------- owner / schema ------------------------------------------- */
   var BROWSER_KEY = 'mogamal.projects.browserId';
   function getBrowserId() {
@@ -87,65 +192,95 @@
   /* ---------- UI (built here, so the page markup stays the app's own) --- */
   var CSS = ''
     + '@font-face{font-family:"CairoLocal";src:url("./fonts/cairo/Cairo.ttf") format("truetype");font-display:swap}'
-    + '#mg-btn,#mg-panel,#mg-toast,#mg-help,#mg-helpbtn{direction:rtl;font-family:"CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif}'
+    + '#mg-btn,#mg-panel,#mg-toast,#mg-strip,#mg-help,#mg-helpbtn{font-family:"CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif}'
+    /* Frosted glass: translucent surfaces over the editor, a real backdrop blur, a light rim and
+       layered depth. Every box keeps the padding, border width and max-height it had before, so the
+       measured sizes do not move. Text stays near-white for contrast over whatever is behind it. */
     + '#mg-btn{position:fixed;left:12px;bottom:12px;z-index:20;display:flex;align-items:center;gap:8px;'
-    + 'background:rgba(32,32,32,.94);color:#f0f0f0;border:1px solid #4a4a4a;border-radius:999px;'
-    + 'padding:8px 14px;font-size:14px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}'
-    + '#mg-btn:hover{background:#3a3a3a;border-color:#6a6a6a}'
-    + '#mg-btn b{background:#c9a227;color:#1b1b1b;border-radius:999px;padding:2px 7px;font-size:12px;font-weight:700}'
+    + 'background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.06));color:#f5f6f8;'
+    + 'border:1px solid rgba(255,255,255,.22);border-radius:999px;'
+    + 'backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);'
+    + 'padding:8px 14px;font-size:14px;line-height:1;cursor:pointer;'
+    + 'box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.28)}'
+    + '#mg-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09));border-color:rgba(255,255,255,.34)}'
+    + '#mg-btn b{background:linear-gradient(180deg,#e6c452,#c9a227);color:#1b1b1b;border-radius:999px;padding:2px 7px;font-size:12px;font-weight:700;'
+    + 'box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}'
     + '#mg-btn b[hidden]{display:none}'
     + '#mg-panel{position:fixed;left:12px;bottom:56px;z-index:20;width:340px;max-height:min(70vh,560px);display:flex;flex-direction:column;'
-    + 'background:rgba(28,28,28,.98);color:#eee;border:1px solid #4a4a4a;border-radius:12px;box-shadow:0 10px 34px rgba(0,0,0,.55);overflow:hidden}'
+    + 'background:linear-gradient(180deg,rgba(34,36,43,.68),rgba(18,19,23,.74));color:#eef0f3;'
+    + 'border:1px solid rgba(255,255,255,.17);border-radius:14px;'
+    + 'backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);'
+    + 'box-shadow:0 20px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);overflow:hidden}'
     + '#mg-panel[hidden]{display:none}'
-    + '.mg-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #3a3a3a;font-size:15px;font-weight:700}'
-    + '.mg-head button{background:none;border:0;color:#bbb;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}'
+    + '.mg-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.12);font-size:15px;font-weight:700}'
+    + '.mg-head button{background:none;border:0;color:#cfd2d8;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}'
     + '.mg-head button:hover{color:#fff}'
     + '#mg-list{overflow:auto;padding:6px;flex:1}'
-    + '.mg-item{display:flex;gap:9px;align-items:flex-start;border:1px solid #3a3a3a;border-radius:10px;padding:8px 10px;margin:0 0 6px}'
-    + '.mg-item:hover{border-color:#5a5a5a;background:rgba(255,255,255,.03)}'
+    + '.mg-item{display:flex;gap:9px;align-items:flex-start;border:1px solid rgba(255,255,255,.11);border-radius:11px;padding:8px 10px;margin:0 0 6px;'
+    + 'background:rgba(255,255,255,.055);box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}'
+    + '.mg-item:hover{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.09)}'
     + '.mg-body{flex:1;min-width:0}'
-    + '.mg-thumb{width:78px;height:58px;flex:none;border-radius:7px;border:1px solid #3f3f3f;background:#1b1b1b;object-fit:cover;display:block}'
-    + '.mg-thumb.mg-none{display:flex;align-items:center;justify-content:center;color:#5f5f5f;font-size:11px}'
+    + '.mg-thumb{width:78px;height:58px;flex:none;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);object-fit:cover;display:block}'
+    + '.mg-thumb.mg-none{display:flex;align-items:center;justify-content:center;color:#8d9096;font-size:11px}'
     + '.mg-name{font-size:14px;font-weight:700;word-break:break-word}'
     + '.mg-thumb,.mg-name{cursor:pointer}'
-    + '.mg-name input{width:100%;box-sizing:border-box;background:#1b1b1b;color:#fff;border:1px solid #6a6a6a;border-radius:6px;padding:3px 6px;font:inherit}'
-    + '.mg-meta{color:#9a9a9a;font-size:11.5px;margin:2px 0 7px}'
+    + '.mg-name input{width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:3px 6px;font:inherit}'
+    + '.mg-meta{color:#c2c6cd;font-size:11.5px;margin:2px 0 7px}'
     + '.mg-actions{display:flex;gap:6px;flex-wrap:wrap}'
-    + '.mg-actions button{background:#333;color:#eaeaea;border:1px solid #4a4a4a;border-radius:7px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer}'
-    + '.mg-actions button:hover{background:#414141;border-color:#6a6a6a}'
-    + '.mg-actions button[data-act="del"]{color:#e88}'
-    + '.mg-actions button[data-act="del"][data-confirm="1"]{background:#5a1d1d;border-color:#8a3a3a;color:#ffd7d7}'
-    + '.mg-empty{color:#9a9a9a;font-size:13px;line-height:1.7;padding:12px 10px}'
-    + '.mg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-top:1px solid #3a3a3a;font-size:12px;color:#9a9a9a}'
-    + '.mg-import{cursor:pointer;background:#333;color:#eaeaea;border:1px solid #4a4a4a;border-radius:7px;padding:5px 10px;font-size:12.5px}'
-    + '.mg-import:hover{background:#414141}'
+    + '.mg-actions button{background:rgba(255,255,255,.1);color:#f2f3f5;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;'
+    + 'box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}'
+    + '.mg-actions button:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)}'
+    + '.mg-actions button[data-act="del"]{color:#ffb3b3}'
+    + '.mg-actions button[data-act="del"][data-confirm="1"]{background:rgba(150,40,40,.55);border-color:rgba(255,140,140,.5);color:#ffe3e3}'
+    + '.mg-empty{color:#c2c6cd;font-size:13px;line-height:1.7;padding:12px 10px}'
+    + '.mg-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:#c2c6cd}'
+    + '.mg-import{cursor:pointer;background:rgba(255,255,255,.12);color:#f2f3f5;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:5px 10px;font-size:12.5px;'
+    + 'box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}'
+    + '.mg-import:hover{background:rgba(255,255,255,.2)}'
     + '.mg-import input{display:none}'
-    + '.mg-warn{padding:7px 11px;border-top:1px solid #3a3a3a;color:#f0c060;font-size:12px;line-height:1.5}'
+    + '.mg-warn{padding:7px 11px;border-top:1px solid rgba(255,255,255,.12);color:#f3cf7a;font-size:12px;line-height:1.5}'
     + '.mg-warn[hidden]{display:none}'
-    + '#mg-strip{position:fixed;left:0;right:0;top:0;z-index:15;direction:rtl;background:#1f1f1f;color:#eaeaea;'
-    + 'border-bottom:1px solid #3a3a3a;font-size:13px;line-height:1.55;padding:9px 46px 9px 16px}'
+    + '#mg-strip{position:fixed;left:0;right:0;top:0;z-index:15;color:#f4f5f7;'
+    + 'background:linear-gradient(180deg,rgba(38,40,47,.72),rgba(18,19,23,.66));'
+    + 'backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);'
+    + 'border-bottom:1px solid rgba(255,255,255,.16);box-shadow:0 8px 28px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.13);'
+    + 'font-size:13px;line-height:1.55;padding:9px 46px 9px 16px}'
+    + '#mg-strip[dir="ltr"]{padding:9px 16px 9px 96px}'
     + '#mg-strip[hidden]{display:none}'
     + '#mg-strip p{margin:0}'
     + '#mg-strip .mg-lead{font-weight:700}'
-    + '#mg-strip .mg-sub{color:#b9b9b9;font-size:12px;margin-top:3px}'
-    + '#mg-strip a{color:#e8d9a0;text-decoration:underline}'
-    + '#mg-strip .mg-x{position:absolute;left:10px;top:9px;width:24px;height:24px;border-radius:6px;border:1px solid #4a4a4a;'
-    + 'background:#2a2a2a;color:#eaeaea;font:inherit;font-size:14px;line-height:1;cursor:pointer}'
-    + '#mg-strip .mg-x:hover{background:#3a3a3a}'
+    + '#mg-strip .mg-sub{color:#ccd0d7;font-size:12px;margin-top:3px}'
+    + '#mg-strip a{color:#f0dda6;text-decoration:underline}'
+    + '#mg-strip .mg-x{position:absolute;left:10px;top:9px;width:24px;height:24px;border-radius:7px;border:1px solid rgba(255,255,255,.2);'
+    + 'background:rgba(255,255,255,.1);color:#f4f5f7;font:inherit;font-size:14px;line-height:1;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}'
+    + '#mg-strip .mg-x:hover{background:rgba(255,255,255,.2)}'
+    + '#mg-strip .mg-lang{position:absolute;left:40px;top:9px;height:24px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,.2);'
+    + 'background:rgba(255,255,255,.1);color:#f4f5f7;font:inherit;font-size:12px;line-height:1;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}'
+    + '#mg-strip .mg-lang:hover{background:rgba(255,255,255,.2)}'
     + '#mg-helpbtn{position:fixed;left:12px;bottom:52px;z-index:25;width:30px;height:30px;border-radius:50%;'
-    + 'border:1px solid #4a4a4a;background:#2a2a2a;color:#eaeaea;font:inherit;font-size:15px;line-height:1;cursor:pointer}'
-    + '#mg-helpbtn:hover{background:#3a3a3a}'
-    + '#mg-help{position:fixed;left:12px;bottom:132px;z-index:40;width:330px;max-width:calc(100vw - 24px);background:#262626;'
-    + 'color:#eaeaea;border:1px solid #3a3a3a;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);overflow:hidden}'
+    + 'border:1px solid rgba(255,255,255,.22);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));color:#f4f5f7;font:inherit;font-size:15px;line-height:1;cursor:pointer;'
+    + 'backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);box-shadow:0 8px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.26)}'
+    + '#mg-helpbtn:hover{background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1))}'
+    + '#mg-help{position:fixed;left:12px;bottom:132px;z-index:40;width:330px;max-width:calc(100vw - 24px);color:#eef0f3;'
+    + 'background:linear-gradient(180deg,rgba(34,36,43,.7),rgba(18,19,23,.76));'
+    + 'backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);'
+    + 'border:1px solid rgba(255,255,255,.17);border-radius:14px;box-shadow:0 20px 46px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);overflow:hidden}'
     + '#mg-help[hidden]{display:none}'
     + '.mg-helpbody{padding:10px 12px 12px;font-size:13px;line-height:1.7}'
     + '.mg-helpbody p{margin:0 0 9px}'
     + '.mg-helpbody p:last-child{margin:0}'
-    + '.mg-helpbody b{color:#e8d9a0;font-weight:700}'
-    + '#mg-toast{position:fixed;left:12px;bottom:92px;z-index:30;max-width:340px;background:#c9a227;color:#1b1b1b;'
-    + 'border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5)}'
+    + '.mg-helpbody b{color:#f0dda6;font-weight:700}'
+    + '#mg-toast{position:fixed;left:12px;bottom:92px;z-index:30;max-width:340px;color:#1b1b1b;'
+    + 'background:linear-gradient(180deg,rgba(232,201,110,.96),rgba(201,162,39,.96));'
+    + 'backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);'
+    + 'border:1px solid rgba(255,255,255,.35);border-radius:11px;padding:9px 13px;font-size:13px;font-weight:700;'
+    + 'box-shadow:0 12px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.5)}'
     + '#mg-toast[hidden]{display:none}'
-    + '#mg-toast[data-kind="error"]{background:#7a2b2b;color:#ffe9e9}'
+    + '#mg-toast[data-kind="error"]{background:linear-gradient(180deg,rgba(150,52,52,.96),rgba(110,34,34,.96));color:#ffeaea;border-color:rgba(255,160,160,.4)}'
+    /* A browser without backdrop blur gets more opaque glass so nothing turns unreadable. */
+    + '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){'
+    + '#mg-panel,#mg-help{background:rgba(20,21,25,.97)}#mg-strip{background:rgba(22,23,27,.97)}'
+    + '#mg-btn,#mg-helpbtn,#mg-strip .mg-x,#mg-strip .mg-lang{background:rgba(48,50,56,.97)}}'
     + '#photocraft_stopped{z-index:40}';
 
   function el(tag, attrs) {
@@ -161,19 +296,19 @@
 
   var ui = {};
   function buildUi() {
-    var style = el('style');
+    var style = el('style', { id: 'mg-style' });
     style.textContent = CSS;
     document.head.appendChild(style);
 
-    ui.panel = el('div', { id: 'mg-panel', hidden: '', role: 'dialog', 'aria-label': 'مشاريعي' });
+    ui.panel = el('div', { id: 'mg-panel', hidden: '', role: 'dialog', dir: dirNow(), 'aria-label': t('projects') });
     var head = el('div', { class: 'mg-head' });
-    head.appendChild(el('span', null, 'مشاريعي'));
-    ui.close = el('button', { type: 'button', title: 'إغلاق', 'aria-label': 'إغلاق' }, '×');
+    head.appendChild(el('span', null, t('projects')));
+    ui.close = el('button', { type: 'button', title: t('close'), 'aria-label': t('close') }, '×');
     head.appendChild(ui.close);
     ui.list = el('div', { id: 'mg-list' });
     var foot = el('div', { class: 'mg-foot' });
-    var impLabel = el('label', { class: 'mg-import' }, 'افتح من جهازك');
-    impLabel.title = 'صورة PNG أو JPG أو WebP أو ملف PSD';
+    var impLabel = el('label', { class: 'mg-import' }, t('openFromDevice'));
+    impLabel.title = t('openHint');
     ui.file = el('input', { id: 'mg-file', type: 'file', accept: 'image/*,.psd,image/vnd.adobe.photoshop', multiple: '' });
     impLabel.appendChild(ui.file);
     foot.appendChild(impLabel);
@@ -185,34 +320,35 @@
     ui.panel.appendChild(foot);
     ui.panel.appendChild(ui.warn);
 
-    ui.btn = el('button', { id: 'mg-btn', type: 'button', title: 'المشاريع المحفوظة على الموقع' });
-    ui.btn.appendChild(el('span', null, 'مشاريعي'));
+    ui.btn = el('button', { id: 'mg-btn', type: 'button', dir: dirNow(), title: t('projectsTitle') });
+    ui.btn.appendChild(el('span', null, t('projects')));
     ui.badge = el('b', { id: 'mg-badge', hidden: '' }, '0');
     ui.btn.appendChild(ui.badge);
 
-    ui.toast = el('div', { id: 'mg-toast', hidden: '', role: 'status' });
+    ui.toast = el('div', { id: 'mg-toast', hidden: '', role: 'status', dir: dirNow() });
 
-    ui.strip = el('div', { id: 'mg-strip', role: 'note', dir: 'rtl' });
-    ui.strip.appendChild(el('p', { class: 'mg-lead' },
-      'محرّر صور جوه المتصفح: افتح صورة من مشاريعي تحت، اشتغل عليها، واحفظ بـ Ctrl+S.'));
+    ui.strip = el('div', { id: 'mg-strip', role: 'note', dir: dirNow() });
+    ui.strip.appendChild(el('p', { class: 'mg-lead' }, t('stripLead')));
     var sub = el('p', { class: 'mg-sub' });
-    sub.appendChild(document.createTextNode('شغلك محفوظ في المتصفح ده وبيفضل موجود بعد ما تقفل الصفحة أو تعمل تحديث · التصدير من قايمة File جوه المحرّر · '));
-    sub.appendChild(el('a', { href: '../photo-studio.html', target: '_top' }, 'رجوع للموقع'));
+    sub.appendChild(document.createTextNode(t('stripSub')));
+    sub.appendChild(el('a', { href: '../photo-studio.html', target: '_top' }, t('backToSite')));
     ui.strip.appendChild(sub);
-    ui.stripClose = el('button', { class: 'mg-x', type: 'button', title: 'إخفاء الشريط', 'aria-label': 'إخفاء الشريط' }, '×');
+    ui.stripClose = el('button', { class: 'mg-x', type: 'button', title: t('hideStrip'), 'aria-label': t('hideStrip') }, '×');
     ui.strip.appendChild(ui.stripClose);
+    ui.langBtn = el('button', { class: 'mg-lang', type: 'button', title: t('switchLang'), 'aria-label': t('switchLang') }, t('otherLang'));
+    ui.strip.appendChild(ui.langBtn);
     document.body.appendChild(ui.strip);
-    ui.helpBtn = el('button', { id: 'mg-helpbtn', type: 'button', title: 'مساعدة سريعة', 'aria-label': 'مساعدة سريعة' }, '؟');
-    ui.help = el('div', { id: 'mg-help', hidden: '', role: 'dialog', 'aria-label': 'مساعدة سريعة' });
+    ui.helpBtn = el('button', { id: 'mg-helpbtn', type: 'button', title: t('help'), 'aria-label': t('help') }, t('helpBtn'));
+    ui.help = el('div', { id: 'mg-help', hidden: '', role: 'dialog', dir: dirNow(), 'aria-label': t('help') });
     var hhead = el('div', { class: 'mg-head' });
-    hhead.appendChild(el('span', null, 'مساعدة سريعة'));
-    ui.helpClose = el('button', { type: 'button', title: 'إغلاق', 'aria-label': 'إغلاق' }, '×');
+    hhead.appendChild(el('span', null, t('help')));
+    ui.helpClose = el('button', { type: 'button', title: t('close'), 'aria-label': t('close') }, '×');
     hhead.appendChild(ui.helpClose);
     var hbody = el('div', { class: 'mg-helpbody' });
-    hbody.appendChild(el('p', null, 'افتح صورة من زرار ', el('b', null, 'افتح من جهازك'), ' جوه مشاريعي، أو اسحب الصورة على المحرّر.'));
-    hbody.appendChild(el('p', null, 'احفظ بـ ', el('b', null, 'Ctrl+S'), ': المشروع بيتحفظ هنا في المتصفح ويلاقيه في مشاريعي المرة الجاية.'));
-    hbody.appendChild(el('p', null, 'عايز الملف على جهازك؟ زرار ', el('b', null, 'تنزيل'), ' جنب المشروع بينزّله.'));
-    hbody.appendChild(el('p', null, 'الأدوات على الشريط الشمال جوه المحرّر، والتصدير من قايمة الملف.'));
+    hbody.appendChild(el('p', null, t('help1')));
+    hbody.appendChild(el('p', null, t('help2')));
+    hbody.appendChild(el('p', null, t('help3')));
+    hbody.appendChild(el('p', null, t('help4')));
     ui.help.appendChild(hhead);
     ui.help.appendChild(hbody);
     document.body.appendChild(ui.helpBtn);
@@ -231,6 +367,7 @@
     ui.file.addEventListener('change', onImport);
     ui.helpBtn.addEventListener('click', function () { setHelp(ui.help.hidden); });
     ui.stripClose.addEventListener('click', function () { setStrip(false); });
+    ui.langBtn.addEventListener('click', function () { relang(lang === 'ar' ? 'en' : 'ar'); });
     if (window.ResizeObserver) {
       new ResizeObserver(function () { fitCanvas(); }).observe(ui.strip);
     }
@@ -270,6 +407,33 @@
     fitCanvas();
   }
 
+  function removeUi() {
+    ['mg-strip', 'mg-panel', 'mg-btn', 'mg-toast', 'mg-help', 'mg-helpbtn'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e && e.parentNode) e.parentNode.removeChild(e);
+    });
+    var st = document.getElementById('mg-style');
+    if (st && st.parentNode) st.parentNode.removeChild(st);
+  }
+
+  // rebuild every piece of our own UI in the other language, keeping what was open open
+  function relang(next) {
+    lang = next === 'ar' ? 'ar' : 'en';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    var wasOpen = !!(ui.panel && !ui.panel.hidden);
+    var wasHelp = !!(ui.help && !ui.help.hidden);
+    var wasStrip = !!(ui.strip && !ui.strip.hidden);
+    removeUi();
+    buildUi();
+    if (!wasStrip) setStrip(false);
+    fitCanvas();
+    try { document.documentElement.lang = lang; } catch (e) {}
+    renderList().then(function () {
+      if (wasOpen) setPanel(true);
+      if (wasHelp) setHelp(true);
+    });
+  }
+
   var HELP_KEY = 'mogamal.help.seen';
   function setHelp(open) {
     if (!ui.help) return;
@@ -286,7 +450,7 @@
 
   function fmtDate(ts) {
     try {
-      return new Date(ts).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return new Date(ts).toLocaleString(localeNow(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     } catch (e) { return new Date(ts).toISOString().slice(0, 16).replace('T', ' '); }
   }
   function fmtSize(n) {
@@ -304,12 +468,11 @@
       ui.badge.textContent = String(rows.length);
       ui.badge.hidden = rows.length === 0;
       var total = rows.reduce(function (a, r) { return a + (r.size || 0); }, 0);
-      ui.count.textContent = rows.length ? rows.length + ' مشروع · ' + fmtSize(total) : '';
+      ui.count.textContent = rows.length ? rows.length + t(rows.length === 1 ? 'countOne' : 'countMany') + fmtSize(total) : '';
       if (rows.length) showQuota();
       ui.list.textContent = '';
       if (!rows.length) {
-        ui.list.appendChild(el('div', { class: 'mg-empty' },
-          'لسه مفيش مشاريع محفوظة على الموقع. اضغط "افتح من جهازك" تحت أو اسحب صورة على المحرّر, ولما تحفظ (Ctrl+S) هتلاقي المشروع هنا في المرة الجاية.'));
+        ui.list.appendChild(el('div', { class: 'mg-empty' }, t('empty')));
         return;
       }
       rows.forEach(function (r) {
@@ -321,10 +484,10 @@
         meta.appendChild(el('bdi', { dir: 'ltr' }, fmtSize(r.size)));
         body.appendChild(meta);
         var acts = el('div', { class: 'mg-actions' });
-        acts.appendChild(el('button', { type: 'button', 'data-act': 'open' }, 'فتح'));
-        acts.appendChild(el('button', { type: 'button', 'data-act': 'rename' }, 'تسمية'));
-        acts.appendChild(el('button', { type: 'button', 'data-act': 'dl' }, 'تنزيل'));
-        acts.appendChild(el('button', { type: 'button', 'data-act': 'del' }, 'حذف'));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'open' }, t('open')));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'rename' }, t('rename')));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'dl' }, t('download')));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'del' }, t('del')));
         body.appendChild(acts);
         item.appendChild(body);
         if (r.thumb) {
@@ -339,7 +502,7 @@
       console.warn('[projects] list failed', err);
       if (ui.list) {
         ui.list.textContent = '';
-        ui.list.appendChild(el('div', { class: 'mg-empty' }, 'مش قادر أقرأ المشاريع من المتصفح. جرّب تعمل تحديث للصفحة.'));
+        ui.list.appendChild(el('div', { class: 'mg-empty' }, t('listFailed')));
       }
     });
   }
@@ -367,7 +530,7 @@
     var holder = item.querySelector('.mg-name');
     if (!holder || holder.querySelector('input')) return;
     holder.textContent = '';
-    var input = el('input', { type: 'text', value: rec.name, 'aria-label': 'اسم المشروع' });
+    var input = el('input', { type: 'text', value: rec.name, 'aria-label': t('nameAria') });
     holder.appendChild(input);
     input.focus();
     input.select();
@@ -379,8 +542,8 @@
       if (!save || !v || v === rec.name) { renderList(); return; }
       rec.name = v;
       rec.updatedAt = Date.now();
-      putProject(rec).then(function () { toast('اتغير الاسم'); renderList(); })
-        .catch(function () { toast('مش قادر أحفظ الاسم', 'error'); renderList(); });
+      putProject(rec).then(function () { toast(t('renamed')); renderList(); })
+        .catch(function () { toast(t('renameFailed'), 'error'); renderList(); });
     }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); commit(true); }
@@ -392,20 +555,20 @@
   function confirmDelete(btn, item, rec) {
     if (btn.getAttribute('data-confirm') !== '1') {
       btn.setAttribute('data-confirm', '1');
-      btn.textContent = 'متأكد؟';
+      btn.textContent = t('sure');
       setTimeout(function () {
         if (btn.getAttribute('data-confirm') === '1') {
           btn.removeAttribute('data-confirm');
-          btn.textContent = 'حذف';
+          btn.textContent = t('del');
         }
       }, 5000);
       return;
     }
     deleteProject(rec.id).then(function () {
       if (currentId === rec.id) currentId = null;
-      toast('اتحذف المشروع');
+      toast(t('deleted'));
       renderList();
-    }).catch(function () { toast('مش قادر أحذف المشروع', 'error'); });
+    }).catch(function () { toast(t('deleteFailed'), 'error'); });
   }
 
   /* ---------- thumbnails, decoded from each saved PSD's own composite ---- */
@@ -541,11 +704,11 @@
     navigator.storage.estimate().then(function (e) {
       if (!e || !e.quota) return;
       var used = e.usage || 0, quota = e.quota;
-      if (ui.count) ui.count.title = 'المتصفح مسموح له بـ ' + fmtSize(quota) + ' · ' + fmtSize(used) + ' مستخدمة';
+      if (ui.count) ui.count.title = t('quotaInfo').replace('{quota}', fmtSize(quota)).replace('{used}', fmtSize(used));
       if (ui.warn) {
         var tight = used / quota > 0.8;
         ui.warn.hidden = !tight;
-        if (tight) ui.warn.textContent = 'مساحة المتصفح على وشك تخلص. امسح مشروع قديم من القايمة عشان تقدر تحفظ.';
+        if (tight) ui.warn.textContent = t('quotaWarn');
       }
     }).catch(function () {});
   }
@@ -555,7 +718,7 @@
 
   // hands a file to the editor the same way a drag and drop does
   function dropFile(file, note) {
-    if (!window.wasmBindings) { toast('المحرّر لسه بيتحمّل, استنى ثانية', 'error'); return false; }
+    if (!window.wasmBindings) { toast(t('editorLoading'), 'error'); return false; }
     var dt = new DataTransfer();
     dt.items.add(file);
     var target = document.getElementById('photocraft_canvas') || document.body;
@@ -567,7 +730,7 @@
       target.dispatchEvent(new DragEvent('dragover', init));
       target.dispatchEvent(new DragEvent('drop', init));
     } catch (e) {
-      toast('مش قادر أفتح الملف في المحرّر', 'error');
+      toast(t('openFailed'), 'error');
       return false;
     }
     setPanel(false);
@@ -577,7 +740,7 @@
 
   // get the saved file out of the browser without opening it in the editor
   function downloadProject(rec) {
-    if (!rec.blob) { toast('مفيش ملف محفوظ للمشروع ده', 'error'); return; }
+    if (!rec.blob) { toast(t('noFile'), 'error'); return; }
     var url = null;
     try {
       url = URL.createObjectURL(rec.blob);
@@ -587,9 +750,9 @@
       a.setAttribute('data-mg-own', '1');   // keep the save capture off our own download
       document.body.appendChild(a);
       a.click();
-      toast('بيتنزّل: ' + rec.name);
+      toast(t('downloading') + rec.name);
     } catch (e) {
-      toast('مش قادر أنزّل المشروع', 'error');
+      toast(t('downloadFailed'), 'error');
       return;
     }
     var node = document.body.lastElementChild;
@@ -605,8 +768,8 @@
       file = new File([rec.blob], rec.fileName || (rec.name + '.psd'), {
         type: rec.mime || 'image/vnd.adobe.photoshop', lastModified: rec.updatedAt || Date.now()
       });
-    } catch (e) { toast('الملف المحفوظ تالف', 'error'); return; }
-    if (dropFile(file, 'بيفتح: ' + rec.name)) currentId = rec.id;
+    } catch (e) { toast(t('corrupt'), 'error'); return; }
+    if (dropFile(file, t('opening') + rec.name)) currentId = rec.id;
   }
 
   /* ---------- capturing the app's own saves ----------------------------- */
@@ -658,7 +821,7 @@
 
   function prettyName(fileName) {
     var n = (fileName || '').replace(/\.[^.]+$/, '').trim();
-    return n || ('مشروع ' + new Date().toLocaleDateString('ar-EG-u-nu-latn'));
+    return n || (t('project') + new Date().toLocaleDateString(localeNow()));
   }
 
   var saveChain = Promise.resolve();
@@ -668,7 +831,7 @@
       .catch(function (err) {
         console.warn('[projects] save failed', err);
         var quota = err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
-        toast(quota ? 'مساحة المتصفح خلصت. امسح مشروع قديم وجرّب تاني' : 'تعذّر حفظ المشروع في مشاريعي', 'error');
+        toast(quota ? t('quotaFull') : t('saveFailed'), 'error');
       });
     return saveChain;
   }
@@ -698,7 +861,7 @@
       }).then(function () {
         currentId = next.id;
         renderList();
-        toast('اتحفظ في مشاريعي: ' + next.name);
+        toast(t('savedTo') + next.name);
         askPersistence();
       });
     });
@@ -723,15 +886,16 @@
     arr.forEach(function (f) {
       var psd = /\.psd$/i.test(f.name) || f.type === 'image/vnd.adobe.photoshop';
       var image = /^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(f.name);
-      if (!psd && !image) { toast('الملف ده مش صورة: ' + f.name, 'error'); return; }
+      if (!psd && !image) { toast(t('notImage') + f.name, 'error'); return; }
       currentId = null;
-      if (!dropFile(f, 'بيفتح: ' + prettyName(f.name))) return;
+      if (!dropFile(f, t('opening') + prettyName(f.name))) return;
       if (psd) queueSave(f, f.name);
     });
   }
 
   /* ---------- start ----------------------------------------------------- */
   function start() {
+    try { document.documentElement.lang = lang; } catch (e) {}
     buildUi();
     renderList();
     var dismissed = false;
