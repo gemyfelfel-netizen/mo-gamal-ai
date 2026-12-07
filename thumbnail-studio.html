@@ -293,6 +293,118 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 .langbtn{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;height:30px;flex:0 0 auto}
 .langbtn button{padding:0 9px;font-size:11.5px;font-weight:700;color:var(--dim);background:var(--panel2)}
 .langbtn button.on{background:rgba(109,93,252,.22);color:#c9c3ff}
+
+/* ---------- glass: الهوية الزجاجية ---------- */
+:root{
+  --glass:rgba(255,255,255,.055);
+  --rim:rgba(255,255,255,.115);
+  --rim2:rgba(255,255,255,.2);
+  --blur:blur(18px) saturate(150%);
+}
+body{
+  background:
+    radial-gradient(900px 480px at 82% -12%,rgba(109,93,252,.28) 0%,rgba(109,93,252,0) 62%),
+    radial-gradient(760px 420px at 8% 108%,rgba(168,85,247,.22) 0%,rgba(168,85,247,0) 60%),
+    radial-gradient(620px 380px at 50% 55%,rgba(56,189,248,.10) 0%,rgba(56,189,248,0) 65%),
+    #07080e !important;
+  background-attachment:fixed !important;
+}
+header{
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025)) !important;
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border-bottom:1px solid var(--rim) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 26px rgba(0,0,0,.45);
+}
+.panel{
+  background:linear-gradient(158deg,rgba(255,255,255,.075),rgba(255,255,255,.028) 46%,rgba(255,255,255,.05)) !important;
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:1px solid var(--rim) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(255,255,255,.05),0 14px 34px rgba(0,0,0,.42) !important;
+}
+.panelHead,.phead{
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0)) !important;
+  border-bottom:1px solid rgba(255,255,255,.08) !important;
+}
+.tabs{background:rgba(255,255,255,.035) !important;border-bottom:1px solid rgba(255,255,255,.09) !important}
+.tab{background:rgba(255,255,255,.045) !important;border:1px solid rgba(255,255,255,.07) !important;color:#a9b1cd !important}
+.tab.on{
+  background:linear-gradient(180deg,rgba(109,93,252,.42),rgba(109,93,252,.2)) !important;
+  color:#efedff !important;border-color:rgba(168,150,255,.55) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 14px rgba(109,93,252,.35) !important;
+}
+.btn{
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035)) !important;
+  border:1px solid var(--rim) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 8px rgba(0,0,0,.28) !important;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+.btn:hover{border-color:var(--rim2) !important;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.06)) !important}
+.btn:active{transform:translateY(1px)}
+.btn:disabled,.btn.aiwait{opacity:.5;cursor:not-allowed;box-shadow:none !important}
+.btn.pri,.btnPrimary,.btn.primary{
+  background:linear-gradient(180deg,rgba(140,124,255,.95),rgba(109,93,252,.9)) !important;
+  border-color:rgba(190,180,255,.6) !important;color:#fff !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 8px 22px rgba(109,93,252,.4) !important;
+}
+input[type=text],input[type=number],textarea,select{
+  background:rgba(255,255,255,.045) !important;
+  border:1px solid rgba(255,255,255,.1) !important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+input[type=text]:focus,textarea:focus,select:focus{
+  border-color:rgba(168,150,255,.6) !important;
+  box-shadow:0 0 0 3px rgba(109,93,252,.22),inset 0 1px 0 rgba(255,255,255,.08) !important;outline:none;
+}
+.sw,.styleCard,.tile{
+  border:1px solid rgba(255,255,255,.12) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 16px rgba(0,0,0,.35) !important;
+}
+.chip,.pill,.tag,.seg button{
+  background:rgba(255,255,255,.05) !important;border:1px solid rgba(255,255,255,.1) !important;
+}
+#toast{
+  background:rgba(20,22,34,.72) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);
+  border:1px solid rgba(255,255,255,.16) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 16px 40px rgba(0,0,0,.55) !important;
+}
+.modal .card,.cmpCard{
+  background:linear-gradient(158deg,rgba(255,255,255,.1),rgba(255,255,255,.04)) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);
+  border:1px solid rgba(255,255,255,.16) !important;
+}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:8px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.24);background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- ملاءمة الشاشة القصيرة: الليّ مش القص ---------- */
+@media (min-width:1101px) and (max-height:800px){
+  .scroll{padding:8px;gap:6px}
+  #desc{height:84px;min-height:84px}
+  .tips{gap:4px;line-height:1.3}
+  .tips li,.tips > *{font-size:10.8px}
+}
+@media (min-width:1101px) and (max-height:730px){
+  .scroll{padding:6px;gap:6px}
+  #desc{height:56px;min-height:56px}
+  .sep{margin:0}
+  .lbl{margin-bottom:3px}
+  #btnGen{height:28px}
+  #btnAIBg{height:28px !important;margin-top:4px !important}
+  .score{padding:4px 6px}
+  .score .num{font-size:21px;line-height:1.05;letter-spacing:-.5px}
+  .score{gap:8px;padding:6px 8px;align-items:center}
+  #scoreWhy{display:none}
+  #tips{margin-top:4px !important}
+  #scoreWhy{font-size:10px;line-height:1.15}
+  .tips{gap:2px;line-height:1.26}
+  .tips li,.tips > *{font-size:10.2px}
+  .styles{grid-template-columns:repeat(4,1fr) !important;gap:5px !important}
+  .sw{width:21px;height:21px;border-radius:6px}
+  .chips{gap:4px}
+  .row{gap:5px}
+}
 </style>
 </head>
 <body>
@@ -2168,7 +2280,7 @@ document.addEventListener('DOMContentLoaded', boot);
         b.dataset.aiSvg = svg ? svg.outerHTML : '';
       }
       b.innerHTML = b.dataset.aiSvg + ' ' + (LANG === 'en'
-        ? 'Image background from the description (AI)'
+        ? 'AI image from the description'
         : 'خلفية صورة من الوصف (AI)');
       b.dataset.aiState = 'idle';
     }
