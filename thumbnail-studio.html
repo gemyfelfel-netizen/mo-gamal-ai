@@ -2152,6 +2152,76 @@ document.addEventListener('DOMContentLoaded', boot);
     };
     T.hook = { pick: hookPick, score: hookScore };
 
+
+    /* ---------- الخلفية بالـ AI: صورة واحدة كل ٤٥ ثانية (حد الخدمة المجانية) ---------- */
+    const AI_KEY = 'mogamal.ai.last';
+    const AI_GAP = 45000;
+    function aiLeft() {
+      let t0 = 0;
+      try { t0 = +localStorage.getItem(AI_KEY) || 0; } catch (e) { }
+      return Math.max(0, AI_GAP - (Date.now() - t0));
+    }
+    function aiIdleLabel() {
+      const b = q('#btnAIBg'); if (!b) return;
+      if (!b.dataset.aiSvg) {
+        const svg = b.querySelector('svg');
+        b.dataset.aiSvg = svg ? svg.outerHTML : '';
+      }
+      b.innerHTML = b.dataset.aiSvg + ' ' + (LANG === 'en'
+        ? 'Image background from the description (AI)'
+        : 'خلفية صورة من الوصف (AI)');
+      b.dataset.aiState = 'idle';
+    }
+    function aiPaint() {
+      const b = q('#btnAIBg'); if (!b) return;
+      b.title = LANG === 'en'
+        ? 'One image every 45 seconds on the free image service'
+        : 'صورة واحدة كل ٤٥ ثانية من خدمة الصور المجانية';
+      if (b.classList.contains('busy')) {
+        if (b.dataset.aiState !== 'busy') {
+          b.dataset.aiState = 'busy';
+          b.textContent = LANG === 'en' ? 'drawing… up to 45s' : 'بيترسم… ممكن تاخد لحد ٤٥ ثانية';
+        }
+        return;
+      }
+      const left = aiLeft();
+      if (left > 0) {
+        const n = Math.ceil(left / 1000);
+        b.disabled = true; b.classList.add('aiwait');
+        b.dataset.aiState = 'wait';
+        b.textContent = LANG === 'en' ? 'wait ' + n + 's' : 'استنى ' + n + ' ثانية';
+      } else {
+        b.disabled = false; b.classList.remove('aiwait');
+        if (b.dataset.aiState !== 'idle') aiIdleLabel();
+      }
+    }
+    const _aiBg = window.makeAIBg;
+    window.makeAIBg = function () {
+      const left = aiLeft();
+      if (left > 0) {
+        const n = Math.ceil(left / 1000);
+        toast(LANG === 'en'
+          ? 'The free image service allows one image every 45 seconds. Wait ' + n + 's.'
+          : 'الخدمة المجانية بتسمح بصورة واحدة كل ٤٥ ثانية — استنى ' + n + ' ثانية.', 'err');
+        aiPaint();
+        return Promise.resolve();
+      }
+      try { localStorage.setItem(AI_KEY, String(Date.now())); } catch (e) { }
+      const pr = _aiBg.apply(this, arguments);
+      aiPaint();
+      Promise.resolve(pr).then(() => { const b = q('#btnAIBg'); if (b) { b.dataset.aiState = ''; } aiPaint(); },
+                        () => { const b = q('#btnAIBg'); if (b) { b.dataset.aiState = ''; } aiPaint(); });
+      return pr;
+    };
+    const aiBtnEl = q('#btnAIBg');
+    if (aiBtnEl) aiBtnEl.onclick = window.makeAIBg;
+    const genBtnEl = q('#btnGen');
+    if (genBtnEl) genBtnEl.onclick = window.generateFromDescription;
+    setInterval(aiPaint, 1000);
+    aiPaint();
+    document.querySelectorAll('#langBtn button').forEach(b => b.addEventListener('click', () => setTimeout(() => { const x = q('#btnAIBg'); if (x) x.dataset.aiState = ''; aiPaint(); }, 80)));
+    T.ai = { left: aiLeft, paint: aiPaint };
+
     paintBtns();
     T.compare = openCompare;
     T.emph = { setWord: w => { S.emphWord = w; buildEmphChips(); T.renderAll(); }, undo, redo, drawEmph };
@@ -2592,8 +2662,9 @@ function applyLang(lang) {
     if (btn) btn.querySelectorAll('button').forEach(b => {
       b.onclick = () => applyLang(b.dataset.lang);
     });
-    let saved = 'ar';
-    try { saved = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar'; } catch (e) { }
+    /* الإنجليزية هي الافتراضي — العربي اختياري */
+    let saved = 'en';
+    try { saved = localStorage.getItem(LANG_KEY) === 'ar' ? 'ar' : 'en'; } catch (e) { }
     /* كل عقدة جديدة تتضاف بعد كده تترجم وهي داخلة */
     const mo = new MutationObserver(muts => {
       if (LANG !== 'en') return;
