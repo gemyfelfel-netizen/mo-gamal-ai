@@ -94,7 +94,7 @@ function saveProject() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       v: 2, name: state.videoName, duration: state.duration,
-      style: state.style, caps: state.caps, sel: state.sel, at: Date.now()
+      style: state.style, caps: state.caps, sel: state.sel, styleEdits: state.styleEdits, at: Date.now()
     }));
   } catch {}
 }
@@ -387,7 +387,8 @@ function pickStyle(id) {
   const st = STYLES.find((s) => s.id === id);
   if (!st) return;
   const keepY = state.style ? state.style.y : BASE.y;
-  state.style = makeStyle(st);
+  const mine = (state.styleEdits && state.styleEdits[id]) || null;
+  state.style = makeStyle(mine ? Object.assign({}, st, mine) : st);
   state.style.y = keepY;
   document.querySelectorAll(".scard").forEach((c) => c.classList.toggle("on", c.dataset.id === id));
   $("styleName").textContent = st.name;
@@ -401,7 +402,7 @@ function buildFontList() {
     const row = document.createElement("div");
     row.className = "frow" + (state.style && state.style.font === f ? " on" : "");
     row.dataset.font = f;
-    row.innerHTML = '<span style="font-family:\'' + f + '\',Cairo,sans-serif">كابشن ' + esc(f.split(" ")[0]) + '</span><i>' + esc(f) + "</i>";
+    row.innerHTML = '<span style="font-family:\'' + f + '\',Cairo,sans-serif">كابشن</span><i>' + esc(f) + "</i>";
     row.addEventListener("click", () => {
       state.style.font = f;
       document.querySelectorAll(".frow").forEach((r) => r.classList.toggle("on", r.dataset.font === f));
@@ -460,7 +461,11 @@ function dualRow(a, b) {
 function buildProps() {
   const p = $("props"); p.innerHTML = ""; propRefs = {};
   const S = state.style;
-  const upd = () => { drawStage(); saveProject(); };
+  const upd = () => {
+    if (!state.styleEdits) state.styleEdits = {};
+    state.styleEdits[S.id] = Object.assign({}, S);
+    drawStage(); saveProject();
+  };
   const more = document.createElement("div");
   more.style.display = "none";
 
@@ -561,8 +566,8 @@ function selectCaption(id, seek) {
   }
   renderChips(); drawStage(true);
 }
-function addCaption() {
-  const t = vid.currentTime || 0;
+function addCaption(startAt) {
+  const t = (typeof startAt === "number") ? clamp(startAt, 0, state.duration || 1e9) : (vid.currentTime || 0);
   const c = { id: uid(), text: "", start: t, end: Math.min((state.duration || t + 2), t + 2) };
   state.caps.push(c);
   state.caps.sort((a, b) => a.start - b.start);
@@ -656,6 +661,10 @@ function updateScrub() {
   $("seek").value = d ? Math.round((t / d) * 1000) : 0;
   $("tcNow").textContent = fmt(t);
   $("tcAll").textContent = fmt(d);
+  if (state.playing && document.activeElement && document.activeElement.id !== "capText") {
+    const live = state.caps.find((c) => t >= c.start && t < c.end);
+    if (live && live.id !== state.sel) selectCaption(live.id, false);
+  }
   if (Date.now() - chipTick > 250) { chipTick = Date.now(); renderChips(); }
 }
 
@@ -888,7 +897,9 @@ async function exportVideo() {
     rec.start(250);
     await vid.play();
     const t0 = performance.now();
+    let cancelled = false;
     const paint = () => {
+      if (state.cancel && !cancelled) { cancelled = true; try { vid.pause(); } catch {} }
       cx.drawImage(vid, 0, 0, W, H);
       const t = vid.currentTime;
       for (const c of state.caps) if (t >= c.start - 0.02 && t <= c.end + 0.02) drawCaption(cx, c, t, state.style, W, H);
@@ -897,9 +908,13 @@ async function exportVideo() {
       if (!vid.ended && !vid.paused) requestAnimationFrame(paint);
     };
     paint();
-    await new Promise((res) => { vid.onended = res; });
+    await new Promise((res) => {
+      const iv = setInterval(() => { if (cancelled) { clearInterval(iv); res(); } }, 200);
+      vid.addEventListener("ended", () => { clearInterval(iv); res(); }, { once: true });
+    });
     rec.stop();
     await done;
+    if (cancelled) { job(null); toast("اتلغى التسجيل، والفيديو ما اتنزّلش."); return; }
     job(null);
     const blob = new Blob(parts, { type: mime.split(";")[0] || "video/webm" });
     const ext = (mime || "").includes("mp4") ? "mp4" : "webm";
@@ -1003,6 +1018,14 @@ function wire() {
   window.addEventListener("resize", () => setTimeout(syncCanvasSize, 80));
 
   $("capText").addEventListener("input", applyEdit);
+  $("capText").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      applyEdit();
+      const cur = state.caps.find((x) => x.id === state.sel);
+      addCaption(cur ? cur.end + 0.02 : undefined);
+    }
+  });
   $("tStart").addEventListener("change", applyEdit);
   $("tEnd").addEventListener("change", applyEdit);
   $("btnSetStart").addEventListener("click", () => { $("tStart").value = fmt(vid.currentTime || 0); applyEdit(); });
@@ -1063,6 +1086,7 @@ async function init() {
     if (saved.style) state.style = makeStyle(Object.assign({}, STYLES.find((s) => s.id === saved.style.id) || {}, saved.style));
     if (Array.isArray(saved.caps)) state.caps = saved.caps;
     state.sel = saved.sel || (state.caps[0] ? state.caps[0].id : null);
+    if (saved.styleEdits && typeof saved.styleEdits === "object") state.styleEdits = saved.styleEdits;
     state.videoName = saved.name || "";
   }
   buildStyleGrid();
