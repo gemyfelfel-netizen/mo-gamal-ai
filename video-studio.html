@@ -7908,26 +7908,45 @@ function fxDrawTrPrev(g,A,B,p,type){
 }
 /* ---- the dialog ---- */
 const FX_TABS=[{id:'tr',label:'انتقالات'},{id:'tx',label:'نصوص وعناوين'},{id:'ly',label:'طبقات وبلند'},{id:'sh',label:'اهتزاز يد'},{id:'as',label:'أصولي'}];
-let FX_TAB='tr', FX_SOUND='';
+let FX_TAB='tr', FX_SOUND='', FX_TCAT='all', FX_TXT='';
 /* transition defaults: duration in seconds and a pace multiplier, remembered between sessions */
 let FX_DUR=0.6, FX_SPD=1;
 const FXL_TSET='mogamal.studio.trset.v1';
 try{ const _s=JSON.parse(localStorage.getItem(FXL_TSET)||'null'); if(_s){ if(isFinite(_s.dur)&&_s.dur>0) FX_DUR=_s.dur; if(isFinite(_s.spd)&&_s.spd>0) FX_SPD=_s.spd; } }catch(e){}
 function fxSaveTSet(){ try{ localStorage.setItem(FXL_TSET, JSON.stringify({dur:FX_DUR, spd:FX_SPD})); }catch(e){} }
 const FX_TEXTS=[
-  {id:'tp-auto',name:'عنوان بيصغّر تلقائي',hint:'بيكبّر الخط على قد الشاشة، ولو العنوان طويل بيصغّر لوحده لحد ما يدخل.',content:'عنوان تلقائي',style:{size:96,weight:800,autoscale:true,anim:'zoom'}},
-  {id:'tp-box',name:'صندوق نص',hint:'نص جوه صندوق ملوّن — مناسب للعروض والأسعار.',content:'نص جوه صندوق',style:{size:64,weight:700,bg:'rgba(56,189,248,0.92)',color:'#06121c',anim:'pop'}},
-  {id:'tp-count',name:'عدّاد أرقام',hint:'رقم بيعد من صفر لـ 1000 وجواه علامة +.',content:'0',style:{size:140,weight:800,anim:'fade',counter:{from:0,to:1000,suffix:'+'}}},
-  {id:'tp-count2',name:'عدّاد نسبة',hint:'نسبة بتعد من صفر لـ 100%.',content:'0',style:{size:140,weight:800,anim:'pop',counter:{from:0,to:100,suffix:'%'}}},
-  {id:'tp-type',name:'كتابة حرف حرف',hint:'الكلام بيتكتب حرف حرف.',content:'اكتب هنا رسالتك',style:{size:72,weight:700,anim:'typewriter'}},
-  {id:'tp-word',name:'كلمة كلمة',hint:'الكلمات بتظهر ورا بعضها.',content:'كلمة ورا كلمة بتظهر',style:{size:72,weight:800,anim:'wordByWord',color:'#facc15'}},
-  {id:'tp-bounce',name:'ارتداد',hint:'الكلمة بتدخل بارتداد.',content:'ارتداد',style:{size:110,weight:800,anim:'bounce',color:'#a78bfa'}},
-  {id:'tp-slide',name:'انزلاق لفوق',hint:'النص بيطلع من تحت لفوق مع توهج.',content:'ينزلق لفوق',style:{size:84,weight:700,anim:'slideUp',glow:true,glowColor:'#38bdf8'}}
+  /* ---- titles ---- */
+  {id:'tp-auto',cat:'title',name:'عنوان بيصغّر تلقائي',hint:'بيكبّر الخط على قد الشاشة، ولو العنوان طويل بيصغّر لوحده لحد ما يدخل.',content:'عنوان تلقائي',style:{size:96,weight:800,autoscale:true,anim:'zoom'}},
+  {id:'tp-name',cat:'title',name:'اسم كبير بتوهج',hint:'اسم كبير في نص الشاشة مع توهج أزرق.',content:'محمد جمال',style:{size:110,weight:800,anim:'zoom',glow:true,glowColor:'#38bdf8'}},
+  {id:'tp-box',cat:'title',name:'صندوق نص',hint:'نص جوه صندوق ملوّن — مناسب للعروض والأسعار.',content:'نص جوه صندوق',style:{size:64,weight:700,bg:'rgba(56,189,248,0.92)',color:'#06121c',anim:'pop'}},
+  {id:'tp-bounce',cat:'title',name:'ارتداد',hint:'الكلمة بتدخل بارتداد.',content:'ارتداد',style:{size:110,weight:800,anim:'bounce',color:'#a78bfa'}},
+  {id:'tp-slide',cat:'title',name:'انزلاق لفوق',hint:'النص بيطلع من تحت لفوق مع توهج.',content:'ينزلق لفوق',style:{size:84,weight:700,anim:'slideUp',glow:true,glowColor:'#38bdf8'}},
+  {id:'tp-quote',cat:'title',name:'اقتباس',hint:'جملة مقتبسة في نص الشاشة بمسافة أسطر مريحة.',content:'«الجملة اللي عايز تنقلها»',style:{size:58,weight:600,color:'#e2e8f0',lineHeight:1.5,anim:'fade'}},
+  /* ---- lower thirds and social ---- */
+  {id:'tp-lower3',cat:'social',name:'لوَر ثِرد (اسم ووظيفة)',hint:'شريط صغير تحت على الشمال — اسمك وتحته شغلك.',content:'محمد جمال · مونتير',style:{size:46,weight:700,align:'left',bg:'rgba(6,18,28,0.84)',bgPad:22,anim:'slideUp',letterSpacing:1,__pos:[0,0.30]}},
+  {id:'tp-sub',cat:'social',name:'شريط ترجمة',hint:'شريط أسود تحت الشاشة زي الترجمة.',content:'الكلام اللي بيتقال',style:{size:40,weight:600,bg:'rgba(0,0,0,0.62)',bgPad:18,anim:'fade',__pos:[0,0.34]}},
+  {id:'tp-cta',cat:'social',name:'زر اشترك',hint:'دعوة لطيفة في نص الشاشة جوه حبة ملوّنة.',content:'اشترك الآن',style:{size:52,weight:800,bg:'rgba(56,189,248,0.95)',color:'#06121c',anim:'bounce'}},
+  {id:'tp-hash',cat:'social',name:'هاشتاج',hint:'هاشتاج بيتكتب كلمة كلمة.',content:'#موضوع_اليوم',style:{size:54,weight:700,color:'#a78bfa',anim:'wordByWord'}},
+  {id:'tp-loc',cat:'social',name:'مكان',hint:'اسم المكان على الشمال فوق.',content:'القاهرة',style:{size:46,weight:700,bg:'rgba(6,18,28,0.72)',bgPad:16,anim:'slideUp',__pos:[-0.30,-0.32]}},
+  {id:'tp-type',cat:'social',name:'كتابة حرف حرف',hint:'الكلام بيتكتب حرف حرف.',content:'اكتب هنا رسالتك',style:{size:72,weight:700,anim:'typewriter'}},
+  {id:'tp-word',cat:'social',name:'كلمة كلمة',hint:'الكلمات بتظهر ورا بعضها.',content:'كلمة ورا كلمة بتظهر',style:{size:72,weight:800,anim:'wordByWord',color:'#facc15'}},
+  /* ---- numbers ---- */
+  {id:'tp-count',cat:'num',name:'عدّاد أرقام',hint:'رقم بيعد من صفر لـ 1000 وجواه علامة +.',content:'0',style:{size:140,weight:800,anim:'fade',counter:{from:0,to:1000,suffix:'+'}}},
+  {id:'tp-count2',cat:'num',name:'عدّاد نسبة',hint:'نسبة بتعد من صفر لـ 100%.',content:'0',style:{size:140,weight:800,anim:'pop',counter:{from:0,to:100,suffix:'%'}}},
+  {id:'tp-stat',cat:'num',name:'رقم مختصر (K)',hint:'رقم بيعد لـ 500 وحده K — مناسب للمتابعين والمشاهدات.',content:'0',style:{size:150,weight:800,anim:'zoom',color:'#38bdf8',counter:{from:0,to:500,suffix:'K'}}},
+  {id:'tp-price',cat:'num',name:'سعر',hint:'سعر في صندوق أصفر — مناسب للعروض.',content:'199 جنيه',style:{size:70,weight:800,bg:'rgba(250,204,21,0.95)',color:'#111',anim:'pop'}},
+  /* ---- info ---- */
+  {id:'tp-date',cat:'info',name:'تاريخ',hint:'تاريخ صغير فوق الشاشة بمسافات واسعة.',content:'7 ديسمبر 2026',style:{size:42,weight:600,color:'#94a3b8',letterSpacing:3,anim:'fade',__pos:[0,-0.36]}}
 ];
 function fxAddText(it){
-  const c=addTextClip('title',it.content); if(!c) return;
-  Object.assign(c.text,JSON.parse(JSON.stringify(it.style))); c.name=it.name; if(it.style.counter){ c.duration=4; }
-  renderAll(); scheduleAutosave(); dirty=true; toast('«'+it.name+'» على التايم لاين','ok');
+  const own=(FX_TXT&&FX_TXT.trim()&&!(it.style&&it.style.counter))?FX_TXT.trim():'';
+  const c=addTextClip('title',own||it.content); if(!c) return;
+  Object.assign(c.text,JSON.parse(JSON.stringify(it.style)));
+  const pp=c.text.__pos; delete c.text.__pos;
+  if(pp){ c.transform=c.transform||{x:0,y:0,scale:1,rotation:0,opacity:1}; c.transform.x=P.width*pp[0]; c.transform.y=P.height*pp[1]; }
+  c.name=it.name+(own?' — '+own.slice(0,22):''); if(it.style.counter){ c.duration=4; }
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('«'+it.name+'» على التايم لاين'+(own?' — '+own.slice(0,26):''),'ok');
 }
 function fxLabOpen(mode){
   const render=()=>{
@@ -7959,11 +7978,20 @@ function fxLabOpen(mode){
         card(g,TRANSITIONS[id]+(isP?' (إضافة)':''),'طبّق على القطع',()=>fxApplyTransition(id,FX_DUR,FX_SOUND),cv,'tr:'+id);
         prev.push({cv,draw:(gg,A,B,p)=>fxDrawTrPrev(gg,A,B,p,id)}); }
     } else if(FX_TAB==='tx'){
+      const cats=[['all','الكل'],['title','عناوين'],['social','سوشيال'],['num','أرقام'],['info','معلومات']];
+      const top=document.createElement('div'); top.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:11.5px;flex-wrap:wrap';
+      top.innerHTML=cats.map(c=>'<button class="mini'+(FX_TCAT===c[0]?' on':'')+'" data-fxtcat="'+c[0]+'">'+c[1]+'</button>').join('')+
+        '<span style="margin-inline-start:8px">النص بتاعك:</span>'+
+        '<input id="fxTxIn" value="'+esc(FX_TXT)+'" placeholder="اكتب النص هنا — لو فاضي، البريسِت بيحط نموذجه" style="flex:1;min-width:170px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:inherit;font-size:12px">';
+      box.appendChild(top);
+      const tin=top.querySelector('#fxTxIn'); if(tin) tin.oninput=()=>{ FX_TXT=tin.value; };
+      top.querySelectorAll('[data-fxtcat]').forEach(b=>b.onclick=()=>{ FX_TCAT=b.dataset.fxtcat; render(); });
       const g=grid();
-      for(const it of FX_TEXTS){ const cv=pcv(); card(g,it.name,'أضف للتايم لاين',()=>fxAddText(it),cv,'tx:'+it.id,it.hint);
-        prev.push({cv,draw:(gg)=>{ gg.fillStyle='#0b1220'; gg.fillRect(0,0,160,90); const c0={start:0,duration:2.2,text:null}; const tt=((performance.now()/1000)%2.2);
+      for(const it of FX_TEXTS){ if(FX_TCAT!=='all' && it.cat!==FX_TCAT) continue; const cv=pcv(); card(g,it.name,'أضف للتايم لاين',()=>fxAddText(it),cv,'tx:'+it.id,it.hint);
+        prev.push({cv,draw:(gg)=>{ gg.fillStyle='#0b1220'; gg.fillRect(0,0,160,90); const tt=((performance.now()/1000)%2.2);
           const tx=Object.assign({content:it.content,font:'Cairo',size:48,weight:700,color:'#fff',align:'center',lineHeight:1.2,anim:'fade',animIn:0.5,animOut:0.3,animSpeed:1,shadow:false},JSON.parse(JSON.stringify(it.style)));
-          tx.size=Math.min(tx.size,110)*2.2; const fake={start:0,duration:2.2,text:tx,transform:{x:0,y:0,scale:1,rotation:0,opacity:1}};
+          const pp=tx.__pos; delete tx.__pos;
+          tx.size=tx.size||48; const fake={start:0,duration:2.2,text:tx,transform:{x:pp?pp[0]*P.width:0,y:pp?pp[1]*P.height:0,scale:1,rotation:0,opacity:1}};
           gg.save(); gg.scale(160/P.width,90/P.height); try{ drawTextClip(gg,fake,tt,P.width,P.height);}catch(e){} gg.restore(); }}); }
     } else if(FX_TAB==='ly'){
       const g=grid();
