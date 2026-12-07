@@ -403,6 +403,24 @@ const state = {
   busy: false, cancel: false, dirty: true, time: 0
 };
 
+const undoStack = [];
+function pushUndo() {
+  try {
+    undoStack.push(JSON.stringify({ caps: state.caps, style: state.style, sel: state.sel }));
+    if (undoStack.length > 40) undoStack.shift();
+  } catch {}
+}
+function undo() {
+  const raw = undoStack.pop();
+  if (!raw) { toast("مفيش خطوة ترجع لها."); return; }
+  try {
+    const p = JSON.parse(raw);
+    state.caps = p.caps || []; state.sel = p.sel || null;
+    if (p.style) state.style = p.style;
+    renderChips(); selectCaption(state.sel, false); buildProps(); drawStage(); saveProject();
+    toast("رجعت خطوة لورا.");
+  } catch {}
+}
 function saveProject() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
@@ -835,6 +853,7 @@ function buildProps() {
 
   /* --- secondary controls, folded away so nothing important sits below the fold --- */
   const rStag = mkRange(0, 1, 0.05, S.stagger, (v, el) => { S.stagger = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
+  more.appendChild(ctlRow("طول الكابشن", mkSelect([["4", "قصير"], ["7", "متوسط"], ["10", "طويل"]], "7", (v) => { pushUndo(); resplit(+v); toast("اتقسمت على " + v + " كلمات."); })));
   more.appendChild(ctlRow("تعاقب الكلمات", rStag, Math.round(S.stagger * 100) + "%"));
   const rGap = mkRange(1, 1.7, 0.02, S.lineGap, (v, el) => { S.lineGap = v; el.parentNode.querySelector(".val").textContent = v.toFixed(2); upd(); });
   more.appendChild(ctlRow("تباعد السطور", rGap, S.lineGap.toFixed(2)));
@@ -890,6 +909,7 @@ function selectCaption(id, seek) {
   renderChips(); drawStage(true);
 }
 function addCaption(startAt) {
+  pushUndo();
   const t = (typeof startAt === "number") ? clamp(startAt, 0, state.duration || 1e9) : (vid.currentTime || 0);
   const c = { id: uid(), text: "", start: t, end: Math.min((state.duration || t + 2), t + 2) };
   state.caps.push(c);
@@ -1100,6 +1120,34 @@ function splitLong(segs, dur) {
   return out.filter((c) => c.end > c.start);
 }
 
+function resplit(maxWords) {
+  const out = [];
+  for (const c of state.caps.slice().sort((a, b) => a.start - b.start)) {
+    const ws = String(c.text || "").split(/\s+/).filter(Boolean);
+    if (!ws.length) continue;
+    const total = ws.reduce((a, w) => a + w.length + 1, 0) || 1;
+    const span = Math.max(0.12, c.end - c.start);
+    /* split this caption on its own, never across another caption */
+    const groups = [];
+    let cur = [], chars = 0;
+    for (const w of ws) {
+      if (cur.length >= maxWords) { groups.push({ words: cur, chars }); cur = []; chars = 0; }
+      cur.push(w); chars += w.length + 1;
+    }
+    if (cur.length) groups.push({ words: cur, chars });
+    let t = c.start;
+    for (const g of groups) {
+      const d = Math.max(0.3, (g.chars / total) * span);
+      out.push({ id: uid(), text: g.words.join(" "), start: t, end: Math.min(c.end, t + d) });
+      t += d;
+    }
+  }
+  if (!out.length) return;
+  state.caps = out;
+  state.sel = state.caps.length ? state.caps[0].id : null;
+  renderChips(); selectCaption(state.sel, false); drawStage(); saveProject();
+}
+
 async function transcribe() {
   if (!state.hasVideo || state.busy) return;
   if (!state.file) { toast("الملف مش متسجل. ارفع الفيديو تاني."); return; }
@@ -1142,6 +1190,7 @@ async function transcribe() {
     }
     if (!segs.length) throw new Error("مفيش كلام اتسمع في الفيديو ده. اتأكد إن فيه كلام واضح وجرّب تاني.");
     job("برتّب الكابشن على الفيديو…", 94);
+    pushUndo();
     const caps = splitLong(segs.sort((a, b) => a.start - b.start), state.duration);
     state.caps = caps.map((c) => ({ id: uid(), text: c.text, start: Math.max(0, c.start), end: Math.min(state.duration || c.end, c.end) }));
     state.sel = state.caps.length ? state.caps[0].id : null;
@@ -1338,6 +1387,7 @@ function wire() {
   });
   window.addEventListener("resize", () => setTimeout(syncCanvasSize, 80));
 
+  $("capText").addEventListener("focus", () => pushUndo());
   $("capText").addEventListener("input", applyEdit);
   $("capText").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -1353,6 +1403,7 @@ function wire() {
   $("btnSetEnd").addEventListener("click", () => { $("tEnd").value = fmt(vid.currentTime || 0); applyEdit(); });
   $("btnAdd").addEventListener("click", addCaption);
   $("btnDel").addEventListener("click", () => {
+    pushUndo();
     const i = state.caps.findIndex((c) => c.id === state.sel);
     if (i < 0) return;
     state.caps.splice(i, 1);
@@ -1360,6 +1411,7 @@ function wire() {
     selectCaption(state.sel, false); saveProject();
   });
   $("btnSplit").addEventListener("click", () => {
+    pushUndo();
     const c = state.caps.find((x) => x.id === state.sel);
     if (!c) return;
     const t = vid.currentTime || 0;
@@ -1373,6 +1425,7 @@ function wire() {
   });
   $("btnDistribute").addEventListener("click", () => {
     if (!state.caps.length) { toast("مفيش كابشن يتوزّع."); return; }
+    pushUndo();
     const d = state.duration || 0;
     if (!d) { toast("ارفع فيديو الأول."); return; }
     const n = state.caps.length, step = d / n;
@@ -1391,6 +1444,7 @@ function wire() {
   $("gpass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
 
   document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "z") { e.preventDefault(); undo(); return; }
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.code === "Space") { e.preventDefault(); $("btnPlay").click(); }
