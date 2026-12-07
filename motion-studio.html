@@ -6256,13 +6256,13 @@ function wireInspector(o){
   /* fill type */
   const ft=$("#f_fillType",body); if(ft) ft.onchange=()=>{ o.fillType=ft.value; commit(); renderInspector(); renderStage(); };
   const c2=$("#f_c2",body); if(c2){ c2.oninput=()=>{ o.c2=c2.value; renderStage(); }; c2.onchange=commit; }
-  const ga=$("#f_gradAngle",body); if(ga){ ga.oninput=()=>{ o.gradAngle=+ga.value; $("#v_gradAngle",body).textContent=ga.value; renderStage(); }; ga.onchange=commit; }
-  const sw=$("#f_strokeW",body); if(sw){ sw.oninput=()=>{ o.strokeW=+sw.value; $("#v_strokeW",body).textContent=sw.value; renderStage(); }; sw.onchange=commit; }
-  const rd=$("#f_radius",body); if(rd){ rd.oninput=()=>{ o.radius=+rd.value; $("#v_radius",body).textContent=rd.value; renderStage(); }; rd.onchange=commit; }
-  const sd=$("#f_sides",body); if(sd){ sd.oninput=()=>{ o.sides=+sd.value; $("#v_sides",body).textContent=sd.value; renderStage(); }; sd.onchange=commit; }
+  const ga=$("#f_gradAngle",body); if(ga){ ga.oninput=()=>{ o.gradAngle=+ga.value; {var _vl=$("#v_gradAngle",body); if(_vl) _vl.textContent=ga.value;} renderStage(); }; ga.onchange=commit; }
+  const sw=$("#f_strokeW",body); if(sw){ sw.oninput=()=>{ o.strokeW=+sw.value; {var _vl=$("#v_strokeW",body); if(_vl) _vl.textContent=sw.value;} renderStage(); }; sw.onchange=commit; }
+  const rd=$("#f_radius",body); if(rd){ rd.oninput=()=>{ o.radius=+rd.value; {var _vl=$("#v_radius",body); if(_vl) _vl.textContent=rd.value;} renderStage(); }; rd.onchange=commit; }
+  const sd=$("#f_sides",body); if(sd){ sd.oninput=()=>{ o.sides=+sd.value; {var _vl=$("#v_sides",body); if(_vl) _vl.textContent=sd.value;} renderStage(); }; sd.onchange=commit; }
   const bsp=$("#b_split",body); if(bsp) bsp.onclick=()=>splitSvgObject(o);
   const vs=$("#f_vizstyle",body); if(vs) vs.onchange=()=>{ o.viz.style=vs.value; commit(); renderStage(); };
-  const vb=$("#f_vizbars",body); if(vb){ vb.oninput=()=>{ o.viz.bars=+vb.value; $("#v_vizbars",body).textContent=vb.value; renderStage(); }; vb.onchange=commit; }
+  const vb=$("#f_vizbars",body); if(vb){ vb.oninput=()=>{ o.viz.bars=+vb.value; {var _vl=$("#v_vizbars",body); if(_vl) _vl.textContent=vb.value;} renderStage(); }; vb.onchange=commit; }
 
   /* text fields */
   const tc=$("#txtContent",body);
@@ -6271,26 +6271,26 @@ function wireInspector(o){
     tc.onchange=()=>{ pushHistory(); renderTimeline(); };
   }
   const ff=$("#f_font",body); if(ff) ff.onchange=()=>{ o.text.font=ff.value; TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); commit(); };
-  const ts=$("#f_tsize",body); if(ts){ ts.oninput=()=>{ o.text.size=+ts.value; $("#v_tsize",body).textContent=ts.value; TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; ts.onchange=commit; }
-  const tw=$("#f_tweight",body); if(tw){ tw.oninput=()=>{ o.text.weight=+tw.value; $("#v_tweight",body).textContent=tw.value; TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; tw.onchange=commit; }
-  const tl=$("#f_tls",body); if(tl){ tl.oninput=()=>{ o.text.ls=+tl.value; $("#v_tls",body).textContent=tl.value; TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; tl.onchange=commit; }
-  const th=$("#f_tlh",body); if(th){ th.oninput=()=>{ o.text.lh=+th.value; $("#v_tlh",body).textContent=th.value; TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; th.onchange=commit; }
+  const ts=$("#f_tsize",body); if(ts){ ts.oninput=()=>{ o.text.size=+ts.value; {var _vl=$("#v_tsize",body); if(_vl) _vl.textContent=ts.value;} TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; ts.onchange=commit; }
+  const tw=$("#f_tweight",body); if(tw){ tw.oninput=()=>{ o.text.weight=+tw.value; {var _vl=$("#v_tweight",body); if(_vl) _vl.textContent=tw.value;} TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; tw.onchange=commit; }
+  const tl=$("#f_tls",body); if(tl){ tl.oninput=()=>{ o.text.ls=+tl.value; {var _vl=$("#v_tls",body); if(_vl) _vl.textContent=tl.value;} TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; tl.onchange=commit; }
+  const th=$("#f_tlh",body); if(th){ th.oninput=()=>{ o.text.lh=+th.value; {var _vl=$("#v_tlh",body); if(_vl) _vl.textContent=th.value;} TXT_CACHE.clear(); fitTextHeight(MEASURE,o); renderStage(); }; th.onchange=commit; }
   const ta=$("#f_talign",body); if(ta) ta.onchange=()=>{ o.text.align=ta.value; TXT_CACHE.clear(); renderStage(); commit(); };
   const td=$("#f_tdir",body); if(td) td.onchange=()=>{ o.text.dir=td.value; TXT_CACHE.clear(); renderStage(); commit(); };
   const so=$("#sw_outline",body); if(so) so.onclick=()=>{ o.text.outline.on=!o.text.outline.on; TXT_CACHE.clear(); renderStage(); commit(); renderInspector(); };
   const oc=$("#f_ocolor",body); if(oc){ oc.oninput=()=>{ o.text.outline.color=oc.value; renderStage(); }; oc.onchange=commit; }
-  const ow=$("#f_ow",body); if(ow){ ow.oninput=()=>{ o.text.outline.w=+ow.value; $("#v_ow",body).textContent=ow.value; renderStage(); }; ow.onchange=commit; }
+  const ow=$("#f_ow",body); if(ow){ ow.oninput=()=>{ o.text.outline.w=+ow.value; {var _vl=$("#v_ow",body); if(_vl) _vl.textContent=ow.value;} renderStage(); }; ow.onchange=commit; }
   const st=$("#sw_tshadow",body); if(st) st.onclick=()=>{ o.text.shadow.on=!o.text.shadow.on; renderStage(); commit(); renderInspector(); };
   const sc=$("#f_shcolor",body); if(sc){ sc.oninput=()=>{ o.text.shadow.color=sc.value; renderStage(); }; sc.onchange=commit; }
-  const sb=$("#f_shblur",body); if(sb){ sb.oninput=()=>{ o.text.shadow.blur=+sb.value; $("#v_shblur",body).textContent=sb.value; renderStage(); }; sb.onchange=commit; }
+  const sb=$("#f_shblur",body); if(sb){ sb.oninput=()=>{ o.text.shadow.blur=+sb.value; {var _vl=$("#v_shblur",body); if(_vl) _vl.textContent=sb.value;} renderStage(); }; sb.onchange=commit; }
 
   /* text animation */
   const ai=$("#f_animin",body); if(ai) ai.onchange=()=>{ o.anim.inT=ai.value; renderStage(); commit(); };
   const ao=$("#f_animout",body); if(ao) ao.onchange=()=>{ o.anim.outT=ao.value; renderStage(); commit(); };
   const au=$("#f_animunit",body); if(au) au.onchange=()=>{ o.anim.unit=au.value; renderStage(); commit(); };
-  const ad=$("#f_animdur",body); if(ad){ ad.oninput=()=>{ o.anim.dur=+ad.value; $("#v_animdur",body).textContent=ad.value; renderStage(); }; ad.onchange=commit; }
-  const ade=$("#f_animdelay",body); if(ade){ ade.oninput=()=>{ o.anim.delay=+ade.value; $("#v_animdelay",body).textContent=ade.value; renderStage(); }; ade.onchange=commit; }
-  const as=$("#f_animstag",body); if(as){ as.oninput=()=>{ o.anim.stagger=+as.value; $("#v_animstag",body).textContent=as.value; renderStage(); }; as.onchange=commit; }
+  const ad=$("#f_animdur",body); if(ad){ ad.oninput=()=>{ o.anim.dur=+ad.value; {var _vl=$("#v_animdur",body); if(_vl) _vl.textContent=ad.value;} renderStage(); }; ad.onchange=commit; }
+  const ade=$("#f_animdelay",body); if(ade){ ade.oninput=()=>{ o.anim.delay=+ade.value; {var _vl=$("#v_animdelay",body); if(_vl) _vl.textContent=ade.value;} renderStage(); }; ade.onchange=commit; }
+  const as=$("#f_animstag",body); if(as){ as.oninput=()=>{ o.anim.stagger=+as.value; {var _vl=$("#v_animstag",body); if(_vl) _vl.textContent=as.value;} renderStage(); }; as.onchange=commit; }
   const ae=$("#f_animease",body); if(ae) ae.onchange=()=>{ o.anim.ease=ae.value; renderStage(); commit(); };
 
   /* effects */
@@ -6300,18 +6300,18 @@ function wireInspector(o){
   };
   fxSw("sw_glow","glow"); fxSw("sw_shadow","shadow"); fxSw("sw_fade","fade"); fxSw("sw_slide","slide"); fxSw("sw_particles","particles");
   const gc=$("#f_glowc",body); if(gc){ gc.oninput=()=>{ o.fx.glow.color=gc.value; renderStage(); }; gc.onchange=commit; }
-  const gl=$("#f_glowa",body); if(gl){ gl.oninput=()=>{ o.fx.glow.on=true; o.fx.glow.amt=+gl.value; $("#v_glowa",body).textContent=gl.value; renderStage(); }; gl.onchange=commit; }
+  const gl=$("#f_glowa",body); if(gl){ gl.oninput=()=>{ o.fx.glow.on=true; o.fx.glow.amt=+gl.value; {var _vl=$("#v_glowa",body); if(_vl) _vl.textContent=gl.value;} renderStage(); }; gl.onchange=commit; }
   const shc=$("#f_shadowc",body); if(shc){ shc.oninput=()=>{ o.fx.shadow.color=shc.value; renderStage(); }; shc.onchange=commit; }
-  const shb=$("#f_shadowb",body); if(shb){ shb.oninput=()=>{ o.fx.shadow.on=true; o.fx.shadow.blur=+shb.value; $("#v_shadowb",body).textContent=shb.value; renderStage(); }; shb.onchange=commit; }
-  const bl=$("#f_blur",body); if(bl){ bl.oninput=()=>{ o.fx.blur.on=+bl.value>0; o.fx.blur.amt=+bl.value; $("#v_blur",body).textContent=bl.value; renderStage(); }; bl.onchange=commit; }
-  const mb=$("#f_mblur",body); if(mb){ mb.oninput=()=>{ o.fx.motionBlur.on=+mb.value>0; o.fx.motionBlur.amt=+mb.value; $("#v_mblur",body).textContent=mb.value; renderStage(); }; mb.onchange=commit; }
-  const sk=$("#f_shake",body); if(sk){ sk.oninput=()=>{ o.fx.shake.on=+sk.value>0; o.fx.shake.amt=+sk.value; $("#v_shake",body).textContent=sk.value; renderStage(); }; sk.onchange=commit; }
-  const bo=$("#f_bounce",body); if(bo){ bo.oninput=()=>{ o.fx.bounce.on=+bo.value>0; o.fx.bounce.amt=+bo.value; $("#v_bounce",body).textContent=bo.value; renderStage(); }; bo.onchange=commit; }
-  const zm=$("#f_zoom",body); if(zm){ zm.oninput=()=>{ o.fx.zoom.on=+zm.value>0; o.fx.zoom.amt=+zm.value; $("#v_zoom",body).textContent=zm.value; renderStage(); }; zm.onchange=commit; }
-  const fi=$("#f_fadein",body); if(fi){ fi.oninput=()=>{ o.fx.fade.on=true; o.fx.fade.din=+fi.value; $("#v_fadein",body).textContent=fi.value; renderStage(); }; fi.onchange=commit; }
+  const shb=$("#f_shadowb",body); if(shb){ shb.oninput=()=>{ o.fx.shadow.on=true; o.fx.shadow.blur=+shb.value; {var _vl=$("#v_shadowb",body); if(_vl) _vl.textContent=shb.value;} renderStage(); }; shb.onchange=commit; }
+  const bl=$("#f_blur",body); if(bl){ bl.oninput=()=>{ o.fx.blur.on=+bl.value>0; o.fx.blur.amt=+bl.value; {var _vl=$("#v_blur",body); if(_vl) _vl.textContent=bl.value;} renderStage(); }; bl.onchange=commit; }
+  const mb=$("#f_mblur",body); if(mb){ mb.oninput=()=>{ o.fx.motionBlur.on=+mb.value>0; o.fx.motionBlur.amt=+mb.value; {var _vl=$("#v_mblur",body); if(_vl) _vl.textContent=mb.value;} renderStage(); }; mb.onchange=commit; }
+  const sk=$("#f_shake",body); if(sk){ sk.oninput=()=>{ o.fx.shake.on=+sk.value>0; o.fx.shake.amt=+sk.value; {var _vl=$("#v_shake",body); if(_vl) _vl.textContent=sk.value;} renderStage(); }; sk.onchange=commit; }
+  const bo=$("#f_bounce",body); if(bo){ bo.oninput=()=>{ o.fx.bounce.on=+bo.value>0; o.fx.bounce.amt=+bo.value; {var _vl=$("#v_bounce",body); if(_vl) _vl.textContent=bo.value;} renderStage(); }; bo.onchange=commit; }
+  const zm=$("#f_zoom",body); if(zm){ zm.oninput=()=>{ o.fx.zoom.on=+zm.value>0; o.fx.zoom.amt=+zm.value; {var _vl=$("#v_zoom",body); if(_vl) _vl.textContent=zm.value;} renderStage(); }; zm.onchange=commit; }
+  const fi=$("#f_fadein",body); if(fi){ fi.oninput=()=>{ o.fx.fade.on=true; o.fx.fade.din=+fi.value; {var _vl=$("#v_fadein",body); if(_vl) _vl.textContent=fi.value;} renderStage(); }; fi.onchange=commit; }
   const sld=$("#f_slidedir",body); if(sld) sld.onchange=()=>{ o.fx.slide.dir=sld.value; renderStage(); commit(); };
   const pc=$("#f_pcolor",body); if(pc){ pc.oninput=()=>{ o.fx.particles.color=pc.value; renderStage(); }; pc.onchange=commit; }
-  const pn=$("#f_pcount",body); if(pn){ pn.oninput=()=>{ o.fx.particles.on=true; o.fx.particles.count=+pn.value; $("#v_pcount",body).textContent=pn.value; renderStage(); }; pn.onchange=commit; }
+  const pn=$("#f_pcount",body); if(pn){ pn.oninput=()=>{ o.fx.particles.on=true; o.fx.particles.count=+pn.value; {var _vl=$("#v_pcount",body); if(_vl) _vl.textContent=pn.value;} renderStage(); }; pn.onchange=commit; }
 
   /* audio bind */
   const ab=$("#sw_abind",body); if(ab) ab.onclick=()=>{
@@ -6320,7 +6320,7 @@ function wireInspector(o){
   };
   const ap=$("#f_abprop",body); if(ap) ap.onchange=()=>{ o.audioBind.prop=ap.value; commit(); };
   const abn=$("#f_abband",body); if(abn) abn.onchange=()=>{ o.audioBind.band=abn.value; commit(); };
-  const aa=$("#f_abamt",body); if(aa){ aa.oninput=()=>{ o.audioBind.amount=+aa.value; $("#v_abamt",body).textContent=aa.value; renderStage(); }; aa.onchange=commit; }
+  const aa=$("#f_abamt",body); if(aa){ aa.oninput=()=>{ o.audioBind.amount=+aa.value; {var _vl=$("#v_abamt",body); if(_vl) _vl.textContent=aa.value;} renderStage(); }; aa.onchange=commit; }
 
   /* presets */
   $$("[data-preset]",body).forEach(b=>b.onclick=()=>{ applyPreset(b.dataset.preset); renderInspector(); });
@@ -9363,8 +9363,22 @@ function msWireTools(box){
     };
     el.onchange=()=>pushHistory();
   });
+  const fk=box.querySelector("#msFxKind"), fb=box.querySelector("#msFxBlend");
+  const sel=()=>selObj();
+  if(fk) fk.onchange=()=>{
+    const o2=sel();
+    if(o2&&o2.fxLayer){ o2.fxLayer=fk.value; o2.name=msFxLabel(fk.value); pushHistory(); renderAll(true); }
+  };
+  if(fb) fb.onchange=()=>{
+    const o2=sel();
+    if(o2&&o2.fxLayer){ o2.blend=fb.value; pushHistory(); renderStage(); toast(MS_AR("اتغير المزج · ","Blend · ")+fb.value); }
+  };
   const add=box.querySelector("#msFxAdd");
-  if(add) add.onclick=()=>{ msAddFxLayer(box.querySelector("#msFxKind").value); };
+  if(add) add.onclick=()=>{
+    const o2=msAddFxLayer(box.querySelector("#msFxKind").value);
+    const bl=box.querySelector("#msFxBlend");
+    if(o2&&bl){ o2.blend=bl.value; renderStage(); }
+  };
   const del=box.querySelector("#msFxDel");
   if(del) del.onclick=()=>{ if(o&&o.fxLayer){ deleteObj(o.id); } };
   const amt=box.querySelector("#msFxAmt");
