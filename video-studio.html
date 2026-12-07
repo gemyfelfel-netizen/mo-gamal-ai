@@ -2760,22 +2760,27 @@ function blendGroupHTML(c){
   const bl=c.blend||'normal';
   const vt=P.tracks.filter(t=>t.kind==='video'||t.kind==='overlay');
   const target=vt.find(t=>t.kind==='overlay'&&t.id!==c.trackId)||vt.find(t=>t.id!=='V1'&&t.id!==c.trackId)||vt[1];
-  const onOverlay = c.trackId && (P.tracks.find(t=>t.id===c.trackId)||{}).kind==='overlay';
+  const here=(P.tracks.find(t=>t.id===c.trackId)||{});
+  const onOverlay = c.trackId && here.kind==='overlay';
+  const other = onOverlay ? vt.find(t=>t.kind==='overlay'&&t.id!==c.trackId) : target;
+  let btnLbl;
+  if(onOverlay && other) btnLbl='انقل المقطع لمسار طبقات تاني ('+esc(other.name||other.id)+')';
+  else if(onOverlay) btnLbl='المقطع على مسار الطبقات ('+esc(here.name||here.id)+') — جاهز للدمج';
+  else if(other) btnLbl='انقل المقطع لمسار الطبقات ('+esc(other.name||other.id)+')';
+  else btnLbl='اعمل مسار طبقات وانقل المقطع عليه';
+  const btnDis = (onOverlay && !other) ? ' disabled style="width:100%;padding:5px;opacity:.55;cursor:default"' : ' style="width:100%;padding:5px"';
   return grp('الدمج والطبقة العلوية',
     '<div class="row"><label>وضع الدمج</label><div class="ctl"><select id="s2Blend">'+
       Object.keys(BLENDS).map(b=>'<option value="'+b+'"'+(bl===b?' selected':'')+'>'+BLENDS[b]+'</option>').join('')+
     '</select></div></div>'+
-    '<div class="row"><button class="mini" id="s2ToOverlay" style="width:100%;padding:5px">'+
-      (onOverlay?'المقطع على مسار الطبقات ('+esc((P.tracks.find(t=>t.id===c.trackId)||{}).name||'')+') — انقله لمسار تاني':
-       (target?'انقل المقطع لمسار الطبقات ('+esc(target.name||target.id)+')':'اعمل مسار طبقات وانقل المقطع عليه'))+
-    '</button></div>'+
+    '<div class="row"><button class="mini" id="s2ToOverlay"'+btnDis+'>'+btnLbl+'</button></div>'+
     '<div style="font-size:10.5px;color:var(--muted2);line-height:1.8">الدمج بيبان لما المقطع يبقى فوق حاجة تانية. سكرين للملع والنيون، أوفرلاي للتباين، ضوء ناعم للألوان الهادية.</div>');
 }
 function bindBlendGroup(c){
   const bls=$('#s2Blend');
   if(bls) bls.onchange=()=>{ pushHistory('وضع الدمج'); c.blend=bls.value; renderAll(); scheduleAutosave(); dirty=true; toast('الدمج: '+BLENDS[bls.value],'ok'); };
   const ovb=$('#s2ToOverlay');
-  if(ovb) ovb.onclick=()=>{
+  if(ovb && !ovb.disabled) ovb.onclick=()=>{
     const vt=P.tracks.filter(t=>t.kind==='video'||t.kind==='overlay');
     let target=vt.find(t=>t.kind==='overlay'&&t.id!==c.trackId)||vt.find(t=>t.id!=='V1'&&t.id!==c.trackId)||vt[1];
     if(!target){ try{ target=makeTrack('video'); if(typeof renderTrackHeads==='function') renderTrackHeads(); }catch(e){} }
@@ -3310,12 +3315,19 @@ async function runExport(opts){
     const ac=audioGraph();
     if(ac){
       if(ac.state==='suspended'){ try{ await ac.resume(); }catch(e){} }
+      let routed=0;
       for(const [cid, el] of pool){
         if(!el || (el.tagName!=='VIDEO' && el.tagName!=='AUDIO')) continue;
         const ax=(typeof AFX!=='undefined')?AFX.get(el):null;
-        if(ax){ try{ ax.out.connect(AUDIO.dest); }catch(e){} continue; }
+        if(ax){ try{ ax.out.connect(AUDIO.dest); routed++; }catch(e){} continue; }
         const g=routeElement(el);
-        if(g){ try{ g.connect(AUDIO.dest); }catch(e){} }
+        if(g){ try{ g.connect(AUDIO.dest); routed++; }catch(e){} }
+      }
+      // A destination with nothing feeding it delivers no audio frames at all, and MediaRecorder
+      // then writes an empty file: a project made only of stills exports nothing. Feed it real
+      // silence so the muxer always has an audio track to write.
+      if(!routed){
+        try{ const cs=ac.createConstantSource(); cs.offset.value=0; cs.connect(AUDIO.dest); cs.start(); EXPORT.silentSrc=cs; }catch(e){}
       }
       AUDIO.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
     }
@@ -3339,6 +3351,12 @@ async function runExport(opts){
     '</div>',
     footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.cancel=true; c(); }}]});
 
+  // Prime the capture track before the recorder starts. A track from captureStream(0) has no
+  // frame until one is requested; a project made only of stills can then start recording on a
+  // track that never delivers anything, and the recorder writes an empty file.
+  try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
+  try{ const vtp=(opts.mode!=='audio'&&vstream)?vstream.getVideoTracks()[0]:null; if(vtp&&typeof vtp.requestFrame==='function') vtp.requestFrame(); }catch(e){}
+  await new Promise(r=>setTimeout(r,80));
   rec.start(200);
   EXPORT.t0=performance.now();
   seek(T0);
@@ -3448,6 +3466,7 @@ async function runExport(opts){
   requestAnimationFrame(tick);
 }
 function unrouteAudio(){
+  try{ if(EXPORT.silentSrc){ EXPORT.silentSrc.stop(); EXPORT.silentSrc.disconnect(); EXPORT.silentSrc=null; } }catch(e){}
   if(typeof AFX!=='undefined'){ for(const [el,ax] of AFX){ try{ ax.out.disconnect(AUDIO.dest); }catch(e){} } }
   for(const [el,g] of AUDIO.srcs){
     try{ g.disconnect(); }catch(e){}
