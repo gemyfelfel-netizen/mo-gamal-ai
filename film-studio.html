@@ -38,6 +38,20 @@
   .intro .acts{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
   .intro .hint{font-size:11.5px;color:var(--muted)}
   .stage{flex:1 1 auto;min-height:0;background:#1b1c1f;position:relative}
+  /* على الموبايل: كارت بيقول افتحه على كمبيوتر، والمحرر مش بيتحمّل خالص */
+  .stage[hidden]{display:none}
+  .phonecard{display:none;flex:1 1 auto;align-items:flex-start;justify-content:center;padding:22px 16px 30px}
+  .phonecard.on{display:flex}
+  .phonecard .box{max-width:460px;width:100%;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:22px 20px 20px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .phonecard .ic{width:48px;height:48px;border-radius:14px;margin:0 auto 12px;display:grid;place-items:center;
+    background:linear-gradient(135deg,rgba(0,213,255,.18),rgba(177,92,255,.2));border:1px solid rgba(177,92,255,.35)}
+  .phonecard .ic svg{width:24px;height:24px;stroke:var(--cyan);fill:none;stroke-width:1.7}
+  .phonecard h2{font-size:18px;line-height:1.45;margin:0 0 8px;color:var(--text)}
+  .phonecard p{font-size:13.5px;line-height:1.75;margin:0 0 10px;color:#cfd8ea}
+  .phonecard .small{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .phonecard .go{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;border-radius:10px;
+    background:linear-gradient(135deg,#0ea5e9,#7c3aed);color:#fff;text-decoration:none;font-size:13.5px;font-weight:700}
   iframe{display:block;width:100%;height:100%;border:0;background:#1b1c1f}
   footer{padding:8px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;
     display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#0b1020;flex:0 0 auto}
@@ -82,9 +96,19 @@
   </div>
 </section>
 
-<div class="stage">
-  <iframe id="fc" src="./film-studio/" title="MO GAMAL STUDIO — المحرر الاحترافي (FilmCraft)" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+<div class="stage" id="stage">
+  <iframe id="fc" data-src="./film-studio/" title="MO GAMAL STUDIO — المحرر الاحترافي (FilmCraft)" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
 </div>
+
+<section class="phonecard" id="phonecard" hidden>
+  <div class="box">
+    <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/></svg></div>
+    <h2 id="pc-title">المونتاج الاحترافي محتاج كمبيوتر</h2>
+    <p id="pc-body">المحرر ده فيه تايم لاين ولوحات كتير، مش بيدخل في شاشة موبايل. افتح الموقع على كمبيوتر تستخدمه.</p>
+    <p class="small" id="pc-note">باقي الاستوديوهات شغالة على الموبايل عادي.</p>
+    <a class="go" href="index.html" id="pc-go">رجوع للمشاريع</a>
+  </div>
+</section>
 
 <footer>
   <span class="credit"><b>FilmCraft من فريق ArtCraft — based on FilmCraft by the ArtCraft team</b></span>
@@ -95,6 +119,38 @@
   <a href="artcraft.html">عن الأدوات دي</a>
 </footer>
 
+<script>
+/* المحرر بيتحمّل على الشاشة العريضة بس. على الموبايل بنعرض كارت بداله،
+   وبنشيل src من الإطار عشان الـ٢٢ ميجا ما ينزلوش على الموبايل خالص. */
+(function(){
+  var wide = window.matchMedia('(min-width: 821px)');
+  var stage = document.getElementById('stage'), fc = document.getElementById('fc'), card = document.getElementById('phonecard');
+  var T = {
+    ar: { t:'المونتاج الاحترافي محتاج كمبيوتر', b:'المحرر ده فيه تايم لاين ولوحات كتير، مش بيدخل في شاشة موبايل. افتح الموقع على كمبيوتر تستخدمه.', n:'باقي الاستوديوهات شغالة على الموبايل عادي.', g:'رجوع للمشاريع' },
+    en: { t:'Pro Montage needs a computer', b:'This editor has a timeline and many panels, so it does not fit a phone screen. Open the site on a computer to use it.', n:'The other studios work on your phone.', g:'Back to the projects' }
+  };
+  var lang = 'ar';
+  try { var v = localStorage.getItem('ais.lang.v1'); if (v === 'en' || v === 'ar') lang = v; } catch(e) {}
+  var d = T[lang];
+  try {
+    document.getElementById('pc-title').textContent = d.t;
+    document.getElementById('pc-body').textContent = d.b;
+    document.getElementById('pc-note').textContent = d.n;
+    document.getElementById('pc-go').textContent = d.g;
+  } catch(e) {}
+  function apply(){
+    if (wide.matches) {
+      stage.hidden = false; card.hidden = true; card.classList.remove('on');
+      if (!fc.getAttribute('src')) fc.setAttribute('src', fc.getAttribute('data-src'));
+    } else {
+      stage.hidden = true; card.hidden = false; card.classList.add('on');
+      if (fc.getAttribute('src')) fc.removeAttribute('src');
+    }
+  }
+  apply();
+  try { wide.addEventListener('change', apply); } catch(e) { try { wide.addListener(apply); } catch(e2) {} }
+})();
+</script>
 <script>
 /* المقدمة بتتخفي بعد «تمام» وبتفضل مخفية بعد كده. زر «؟» بيرجّعها. */
 (function(){

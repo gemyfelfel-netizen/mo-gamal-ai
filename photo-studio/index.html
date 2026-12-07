@@ -983,5 +983,171 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     <p>Changes since the last save in this tab can't be recovered. <a href="">Reload</a> to start again.</p>
     <p id="photocraft_stopped_detail"></p>
   </div>
+  <!-- First-run call to action: open a photo, or a saved project, from the middle of the canvas. -->
+  <script>
+/* First-run call to action, in the middle of the canvas.
+   Lives outside the editor's own script on purpose: it only touches the DOM the page already
+   publishes (#mg-file, #mg-btn, #photocraft_canvas), so nothing inside the editor changes. */
+(function () {
+  'use strict';
+
+  var STR = {
+    en: {
+      title: 'Open a photo to start',
+      body: 'Pick a photo from this computer, or open one of your saved Projects.',
+      open: 'Open a photo',
+      projects: 'Projects',
+      hint: 'You can also drag an image and drop it anywhere on the canvas.',
+      close: 'Hide this'
+    },
+    ar: {
+      title: '\u0627\u0641\u062a\u062d \u0635\u0648\u0631\u0629 \u0639\u0634\u0627\u0646 \u062a\u0628\u062f\u0623',
+      body: '\u0627\u062e\u062a\u0627\u0631 \u0635\u0648\u0631\u0629 \u0645\u0646 \u0627\u0644\u062c\u0647\u0627\u0632\u060c \u0623\u0648 \u0627\u0641\u062a\u062d \u0648\u0627\u062d\u062f \u0645\u0646 \u0645\u0634\u0627\u0631\u064a\u0639\u0643 \u0627\u0644\u0645\u062d\u0641\u0648\u0638\u0629.',
+      open: '\u0627\u0641\u062a\u062d \u0635\u0648\u0631\u0629',
+      projects: '\u0645\u0634\u0627\u0631\u064a\u0639\u064a',
+      hint: '\u0643\u0645\u0627\u0646 \u062a\u0642\u062f\u0631 \u062a\u0633\u062d\u0628 \u0635\u0648\u0631\u0629 \u0648\u062a\u0641\u0644\u062a\u0647\u0627 \u0641\u064a \u0623\u064a \u062d\u062a\u0629 \u0639\u0644\u0649 \u0627\u0644\u0644\u0648\u062d\u0629.'
+      ,
+      close: '\u0634\u064a\u0644 \u0627\u0644\u0631\u0633\u0627\u0644\u0629 \u062f\u064a'
+    }
+  };
+
+  var CSS =
+    '#mg-cta{position:fixed;inset:0;z-index:18;display:flex;align-items:center;justify-content:center;padding:0 16px;pointer-events:none}'
+    + '#mg-cta[hidden]{display:none}'
+    + '.mg-ctacard{position:relative;pointer-events:auto;box-sizing:border-box;width:min(560px,100%);text-align:center;color:#f2f3f5;'
+    + 'background:linear-gradient(180deg,rgba(34,36,43,.9),rgba(18,19,23,.94));border:1px solid rgba(255,255,255,.18);border-radius:16px;'
+    + 'backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);'
+    + 'box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14);padding:22px 22px 18px}'
+    + '.mg-ctatitle{display:block;font-size:19px;line-height:1.35;font-weight:700;margin:0 0 8px}'
+    + '.mg-ctabody{margin:0 0 16px;font-size:13.5px;line-height:1.65;color:#d5d9df}'
+    + '.mg-ctarow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}'
+    + '.mg-ctaprim{background:#2f6bff;color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:11px 18px;'
+    + 'font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 10px 24px rgba(47,107,255,.35),inset 0 1px 0 rgba(255,255,255,.3)}'
+    + '.mg-ctaprim:hover{background:#3d78ff}'
+    + '.mg-ctasec{background:rgba(255,255,255,.12);color:#f2f3f5;border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:11px 18px;'
+    + 'font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}'
+    + '.mg-ctasec:hover{background:rgba(255,255,255,.2)}'
+    + '.mg-ctahint{margin:14px 0 0;font-size:12.5px;line-height:1.6;color:#bcc1c9}'
+    + '.mg-ctax{position:absolute;top:8px;inset-inline-end:10px;width:26px;height:26px;border-radius:8px;'
+    + 'border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#f4f5f7;font:inherit;font-size:15px;line-height:1;cursor:pointer}'
+    + '.mg-ctax:hover{background:rgba(255,255,255,.2)}'
+    + '@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.mg-ctacard{background:#15161a}}';
+
+  var dismissed = false;
+  var box = null, els = null;
+
+  function lang() { return (document.documentElement.lang || 'en') === 'ar' ? 'ar' : 'en'; }
+  function s(k) { return STR[lang()][k]; }
+
+  function paint() {
+    if (!els) return;
+    if (box) box.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+    els.title.textContent = s('title');
+    els.body.textContent = s('body');
+    els.open.textContent = s('open');
+    els.proj.textContent = s('projects');
+    els.hint.textContent = s('hint');
+    els.x.title = s('close');
+    els.x.setAttribute('aria-label', s('close'));
+  }
+
+  function hide() {
+    dismissed = true;
+    if (box) box.hidden = true;
+  }
+
+  // hand a dropped file to the editor the same way a drop on the canvas does
+  function passDrop(dt) {
+    var cv = document.getElementById('photocraft_canvas') || document.body;
+    var r = cv.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var init = { bubbles: true, cancelable: true, composed: true, clientX: cx, clientY: cy, screenX: cx, screenY: cy, dataTransfer: dt };
+    try {
+      cv.dispatchEvent(new DragEvent('dragenter', init));
+      cv.dispatchEvent(new DragEvent('dragover', init));
+      cv.dispatchEvent(new DragEvent('drop', init));
+    } catch (e) { /* the editor will just show its own state */ }
+  }
+
+  function build() {
+    if (document.getElementById('mg-cta')) return;
+    var style = document.createElement('style');
+    style.id = 'mg-cta-style';
+    style.textContent = CSS;
+    document.head.appendChild(style);
+
+    box = document.createElement('div');
+    box.id = 'mg-cta';
+
+    var card = document.createElement('div');
+    card.className = 'mg-ctacard';
+
+    var title = document.createElement('b'); title.className = 'mg-ctatitle';
+    var body = document.createElement('p'); body.className = 'mg-ctabody';
+    var row = document.createElement('div'); row.className = 'mg-ctarow';
+    var open = document.createElement('button'); open.type = 'button'; open.className = 'mg-ctaprim';
+    var proj = document.createElement('button'); proj.type = 'button'; proj.className = 'mg-ctasec';
+    var hint = document.createElement('p'); hint.className = 'mg-ctahint';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'mg-ctax'; x.textContent = '\u00d7';
+
+    row.appendChild(open); row.appendChild(proj);
+    card.appendChild(x); card.appendChild(title); card.appendChild(body); card.appendChild(row); card.appendChild(hint);
+    box.appendChild(card);
+    document.body.appendChild(box);
+    els = { title: title, body: body, open: open, proj: proj, hint: hint, x: x };
+    paint();
+    if (dismissed) box.hidden = true;
+
+    open.addEventListener('click', function () {
+      var f = document.getElementById('mg-file');
+      if (f) f.click();
+    });
+    proj.addEventListener('click', function () {
+      hide();
+      var b = document.getElementById('mg-btn');
+      var panel = document.getElementById('mg-panel');
+      if (b && panel && panel.hidden) b.click();
+    });
+    x.addEventListener('click', hide);
+    card.addEventListener('dragover', function (e) { e.preventDefault(); });
+    card.addEventListener('drop', function (e) {
+      if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+      passDrop(e.dataTransfer);
+    });
+
+    var file = document.getElementById('mg-file');
+    if (file) file.addEventListener('change', function () { if (file.files && file.files.length) hide(); });
+
+    var cv = document.getElementById('photocraft_canvas');
+    if (cv) {
+      cv.addEventListener('pointerdown', hide, true);
+      cv.addEventListener('drop', hide, true);
+    }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); }, true);
+
+    // the page repaints its own UI in the other language: follow it
+    try {
+      new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    } catch (e) { /* older browser: English text stays */ }
+  }
+
+  function ready() {
+    // the page builds #mg-file and #mg-btn when its own script starts; wait for them
+    var tries = 0;
+    (function look() {
+      tries += 1;
+      if (document.getElementById('mg-file') || tries > 60) { build(); return; }
+      setTimeout(look, 200);
+    })();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+})();
+
+  </script>
 </body>
 </html>
