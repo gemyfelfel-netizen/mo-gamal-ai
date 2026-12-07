@@ -3236,10 +3236,14 @@ async function runExport(opts){
 
   const capFn=EXPORT.canvas.captureStream||EXPORT.canvas.mozCaptureStream;
   const stream=new MediaStream();
+  let vstream=null;
   if(opts.mode!=='audio'){
     if(!capFn){ toast('هذا المتصفح لا يدعم التقاط الكانفس — جرّب Chrome أو Firefox حديثًا','err'); EXPORT.running=false; return; }
-    const vstream=capFn.call(EXPORT.canvas, opts.fps);
-    vstream.getVideoTracks().forEach(t=>stream.addTrack(t));
+    // manual-frame capture: the export loop asks for exactly one frame per output frame time
+    try{ vstream=capFn.call(EXPORT.canvas, 0); }catch(e){ vstream=null; }
+    const vt0=vstream?vstream.getVideoTracks()[0]:null;
+    if(!vt0 || typeof vt0.requestFrame!=='function'){ try{ vstream=capFn.call(EXPORT.canvas, opts.fps); }catch(e){} }
+    if(vstream) vstream.getVideoTracks().forEach(t=>stream.addTrack(t));
   }
   if(opts.audio){
     const ac=audioGraph();
@@ -3279,6 +3283,68 @@ async function runExport(opts){
   seek(T0);
   play();
   const targetDur=Math.max(0.2, T1-T0);
+  const fpsOut=Math.max(1, Math.min(120, parseInt(opts.fps,10)||30));
+  const vtrack=(opts.mode!=='audio' && vstream)?vstream.getVideoTracks()[0]:null;
+  // PACED CAPTURE: exactly round(duration*fps) frames, one per output frame time, on the wall clock.
+  // A slow machine repeats the previous picture instead of leaving gaps, so the file keeps its frame
+  // count and spacing whatever the machine does. Audio stays in sync because the pacing is still 1x.
+  if(vtrack && typeof vtrack.requestFrame==='function'){
+    const N=Math.max(1, Math.round(targetDur*fpsOut));
+    const stepMs=1000/fpsOut;
+    EXPORT.frames={planned:N, emitted:0, fps:fpsOut};
+    const wd=()=>{
+      let expBlack=true, prevBlack=true;
+      for(const pt of [[0.2,0.2],[0.5,0.5],[0.8,0.8]]){
+        try{
+          const d=EXPORT.ctx.getImageData(Math.floor(W*pt[0]),Math.floor(H*pt[1]),1,1).data;
+          if(d[0]>8||d[1]>8||d[2]>8){ expBlack=false; }
+          const p=ctx.getImageData(Math.floor(canvas.width*pt[0]),Math.floor(canvas.height*pt[1]),1,1).data;
+          if(p[0]>8||p[1]>8||p[2]>8){ prevBlack=false; }
+        }catch(e){ expBlack=false; prevBlack=false; }
+      }
+      if(expBlack && !prevBlack) EXPORT.black=(EXPORT.black||0)+1; else EXPORT.black=0;
+      return EXPORT.black>=8;
+    };
+    const prog=(pct,shown)=>{
+      const bar=$('#exBar'), p1=$('#exPct'), t1=$('#exTime');
+      if(bar) bar.style.width=(pct*100).toFixed(1)+'%';
+      if(p1) p1.textContent=(pct*100).toFixed(0)+'%';
+      if(t1) t1.textContent=fmtShort(Math.max(0,Math.min(targetDur,shown)))+' / '+fmtShort(targetDur);
+      const rm=$('#exRem'); if(rm){ const el2=(performance.now()-EXPORT.t0)/1000; const est=pct>0.02?(el2/Math.max(0.01,pct)-el2):0; rm.textContent=est>0?('الباقي ~'+fmtShort(est)):'—'; }
+    };
+    let lastEmit=-1e9;
+    for(let i=0;i<N;i++){
+      if(!EXPORT.running) return;
+      if(EXPORT.cancel){ if(rec.state!=='inactive'){ try{ rec.stop(); }catch(e){} } return; }
+      const due=EXPORT.t0+i*stepMs; let now=performance.now();
+      if(due>now) await new Promise(r=>setTimeout(r,Math.max(0,due-now)));
+      else if(now-lastEmit<stepMs*0.5){ const w=(lastEmit+stepMs*0.5)-now; if(w>0) await new Promise(r=>setTimeout(r,w)); }
+      // never let the file stretch: if this frame is more than a step late, drop the slots we
+      // could not render instead of recording them late (a late frame lengthens the whole file).
+      const late=performance.now()-(EXPORT.t0+i*stepMs);
+      if(late>stepMs*1.2){
+        const skip=Math.floor(late/stepMs)-1;
+        if(skip>0){ EXPORT.dropped=(EXPORT.dropped||0)+skip; i+=skip; continue; }
+      }
+      // A canvas that is not drawn to is coalesced into a single captured frame, so each output
+      // frame touches it (a 1px self-blit, no visual change) before asking the track for the frame.
+      try{ ctx.drawImage(canvas, 0, 0, 1, 1, 0, 0, 1, 1); }catch(e){}
+      try{ EXPORT.ctx.drawImage(canvas, 0, 0, W, H); }catch(e){}
+      try{ vtrack.requestFrame(); }catch(e){}
+      lastEmit=performance.now();
+      EXPORT.n=(EXPORT.n||0)+1; EXPORT.frames.emitted=EXPORT.n;
+      if(EXPORT.n%8===0 && wd()){
+        EXPORT.blackFail=true; EXPORT.cancel=true;
+        try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
+        toast('أوقفت الداونلود: الإطارات خرجت سوداء بينما المعاينة تعمل','err');
+        return;
+      }
+      prog(Math.min(1,(i+1)/N), (i+1)/fpsOut);
+    }
+    await new Promise(r=>setTimeout(r,250));
+    if(rec.state!=='inactive'){ try{ rec.stop(); }catch(e){} }
+    return;
+  }
   const tick=()=>{
     if(!EXPORT.running) return;
     if(EXPORT.cancel){
