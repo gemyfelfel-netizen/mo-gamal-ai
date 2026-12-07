@@ -1184,9 +1184,13 @@ async function checkSession() {
   const t = getToken();
   if (!t) return false;
   try {
-    const r = await fetch(workerUrl() + "/api/session", { headers: authHeaders() });
+    /* 8s cap, and only a real 401 means "not signed in". A 500, a 429 or a stalled
+       request is the server having a bad moment, not a logout - do not trap him on the gate. */
+    const c = new AbortController(), timer = setTimeout(() => c.abort(), 8000);
+    const r = await fetch(workerUrl() + "/api/session", { headers: authHeaders(), signal: c.signal });
+    clearTimeout(timer);
     if (r.status === 401) { setToken(""); return false; }
-    return r.ok;
+    return true;
   } catch { return true; }
 }
 async function login() {
