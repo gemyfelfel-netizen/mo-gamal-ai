@@ -279,11 +279,15 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
   async function check(){
     if(!tok()){ show(''); return; }
     try{
-      var r=await fetch(BASE+'/api/session',{method:'GET',headers:headers()});
-      if(r.ok){ hide(); return; }
+      var c=new AbortController(), timer=setTimeout(function(){ c.abort(); },8000);
+      var r=await fetch(BASE+'/api/session',{method:'GET',headers:headers(),signal:c.signal});
+      clearTimeout(timer);
       if(r.status===401){ setTok(''); show(''); return; }
-    }catch(e){}
-    show('');
+      hide(); return;
+    }catch(e){
+      /* السيرفر مش راضي يرد: مش معناه انتهت الجلسة، فمنشدّهوش على القفل ونسيبه يدخل؛ أي طلب يرجع 401 بعدها بيقفل برضه. */
+      hide(); return;
+    }
   }
   form.addEventListener('submit', async function(ev){
     ev.preventDefault();
