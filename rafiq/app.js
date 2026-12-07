@@ -68,6 +68,7 @@
             quranFont: 'md',
             bookmarks: [],
             samiMsgs: [],
+            customTasks: [],
             duaDate: ''
         };
     }
@@ -285,6 +286,10 @@
         return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     }
 
+    function allTasks() {
+        var custom = (state.customTasks || []).filter(function (t) { return t.on !== false; });
+        return TASKS.concat(custom.map(function (t) { return { id: t.id, name: t.name, go: '', custom: true, target: t.target }; }));
+    }
     var TASKS = [
         { id: 'morning', name: 'أذكار الصباح', go: '#/adhkar/morning' },
         { id: 'wird', name: 'ورد القرآن', go: '#/quran' },
@@ -316,12 +321,12 @@
         }).join('');
 
         var done = state.tasks[todayKey()] || {};
-        var taskHtml = TASKS.map(function (t) {
+        var taskHtml = allTasks().map(function (t) {
             var isDone = !!done[t.id];
             return '<div class="task' + (isDone ? ' done' : '') + '" data-task="' + t.id + '">' +
                 '<button class="check" aria-label="' + (isDone ? 'إلغاء الإنجاز' : 'تم') + '">✓</button>' +
                 '<span class="tname">' + t.name + '</span>' +
-                '<button class="btn ghost small" data-go="' + t.go + '">افتح</button>' +
+                (t.go ? '<button class="btn ghost small" data-go="' + t.go + '">افتح</button>' : '<span class="tiny">شخصية</span>') +
                 '</div>';
         }).join('');
 
@@ -339,7 +344,7 @@
             '</div>' +
             '<div class="card"><div class="times">' + rows + '</div></div>' +
             '<p class="tiny" style="margin:10px 2px 0">' + esc(currentCity().name) + ' · ' + esc(METHODS[state.method].name) + ' · ' + (state.asr === 'hanafi' ? 'العصر: حنفي' : 'العصر: قياسي') + '</p>' +
-            '<h2 class="section">مهام اليوم</h2>' +
+            '<h2 class="section"><span>مهام اليوم</span><button class="linkish tiny" data-go="#/tasks" style="color:var(--gold)">إدارة</button></h2>' +
             '<div class="card"><div class="tasks">' + taskHtml + '</div></div>' +
             '<h2 class="section">اختصارات</h2>' +
             '<div class="shortcuts">' +
@@ -681,6 +686,71 @@
         };
     }
 
+    function renderTasks() {
+        var k = todayKey();
+        var done = state.tasks[k] || (state.tasks[k] = {});
+        var list = allTasks().map(function (t) {
+            var isDone = !!done[t.id];
+            var custom = (state.customTasks || []).filter(function (x) { return x.id === t.id; })[0];
+            var meta = [];
+            if (custom) {
+                if (custom.repeat === 'daily') meta.push('يومياً');
+                else if (custom.repeat === 'weekly') meta.push('أسبوعياً');
+                else meta.push('مرة واحدة');
+                if (custom.time) meta.push(custom.time);
+                if (custom.target) meta.push('الهدف ' + num(custom.target));
+            }
+            return '<div class="task' + (isDone ? ' done' : '') + '" data-task="' + t.id + '">' +
+                '<button class="check" aria-label="' + (isDone ? 'إلغاء الإنجاز' : 'تم') + '">✓</button>' +
+                '<span class="tname">' + esc(t.name) + (meta.length ? '<span class="tiny" style="display:block;margin-top:3px">' + esc(meta.join(' · ')) + '</span>' : '') + '</span>' +
+                (custom ? '<button class="iconbtn small" data-deltask="' + t.id + '" aria-label="حذف">✕</button>' :
+                    '<button class="btn ghost small" data-go="' + t.go + '">افتح</button>') +
+                '</div>';
+        }).join('');
+        var total = Object.keys(done).filter(function (x) { return done[x]; }).length;
+        view.innerHTML =
+            '<div class="topbar"><h1>مهامي وعباداتي</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
+            '<div class="fade-in">' +
+            '<div class="card"><div class="kv"><span>أنجزت اليوم</span><b>' + num(total) + ' / ' + num(allTasks().length) + '</b></div>' +
+            '<p class="note" style="margin:8px 0 0">المهام الافتراضية جزء من التطبيق، وما تضيفه أنت يبقى على جهازك.</p></div>' +
+            '<h2 class="section">المهام</h2><div class="card"><div class="tasks">' + list + '</div></div>' +
+            '<h2 class="section">أضف مهمة</h2><div class="card">' +
+            '<input id="t-name" type="text" placeholder="اسم المهمة، مثال: قراءة سورة الكهف" />' +
+            '<input id="t-desc" type="text" placeholder="وصف اختياري" style="margin-top:8px" />' +
+            '<div class="form-row" style="margin-top:8px">' +
+            '<select id="t-repeat" style="flex:1"><option value="daily">يومياً</option><option value="weekly">أسبوعياً</option><option value="once">مرة واحدة</option></select>' +
+            '<input id="t-time" type="time" style="flex:1" aria-label="وقت التذكير" />' +
+            '<input id="t-target" type="number" min="1" placeholder="الهدف" style="flex:1" aria-label="عدد مستهدف" />' +
+            '</div>' +
+            '<button class="btn" id="t-add" style="margin-top:10px">إضافة المهمة</button>' +
+            '<p class="note" style="margin:10px 0 0">التذكير بالوقت يعمل الآن كتذكير داخل التطبيق عند فتحه. الإشعار في الخلفية يحتاج جدولة في المرحلة ٨.</p>' +
+            '</div></div>';
+
+        document.getElementById('t-add').addEventListener('click', function () {
+            var name = document.getElementById('t-name').value.trim();
+            if (!name) { document.getElementById('t-name').focus(); return; }
+            state.customTasks = state.customTasks || [];
+            state.customTasks.push({
+                id: 'c' + Date.now(),
+                name: name,
+                desc: document.getElementById('t-desc').value.trim(),
+                repeat: document.getElementById('t-repeat').value,
+                time: document.getElementById('t-time').value,
+                target: Number(document.getElementById('t-target').value) || 0,
+                on: true
+            });
+            save(); renderTasks();
+        });
+        view.querySelectorAll('[data-deltask]').forEach(function (b) {
+            b.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var id = b.getAttribute('data-deltask');
+                state.customTasks = (state.customTasks || []).filter(function (t) { return t.id !== id; });
+                save(); renderTasks();
+            });
+        });
+    }
+
     function renderSami() {
         var qs = ['ما معنى هذا الحديث في صحيح البخاري؟', 'اشرح لي هذه الآية من تفسير ابن كثير.',
             'ما الفرق بين الحديث الصحيح والضعيف؟', 'احكِ لي موضوعاً من السيرة مع مصادره.',
@@ -936,6 +1006,7 @@
             else if (route.arg) renderSurah(Number(route.arg), route.arg2);
             else renderQuran();
         }
+        else if (route.name === 'tasks') renderTasks();
         else if (route.name === 'sami') renderSami();
         else if (route.name === 'path') renderPath();
         else if (route.name === 'library') renderLibrary();

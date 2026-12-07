@@ -93,7 +93,7 @@ html[data-scale="xl"] { font-size: 21px; }
     cursor: pointer;
 }
 
-h2.section { font-size: 1.15rem; margin: 28px 0 12px; font-weight: 700; }
+h2.section { font-size: 1.15rem; margin: 28px 0 12px; font-weight: 700; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 h3 { font-size: 1rem; margin: 0 0 6px; font-weight: 600; }
 p { margin: 0 0 12px; }
 p.note { color: var(--text-2); font-size: 0.85rem; line-height: 24px; }
@@ -408,3 +408,44 @@ html[data-motion="reduce"] .fade-in { animation: none; }
 .composer .iconbtn[disabled] { opacity: 0.4; }
 .composer .btn { width: auto; flex: 0 0 auto; padding: 0 18px; min-height: 46px; font-size: 0.92rem; }
 .app { overflow-x: clip; }
+
+/* ---- form controls ---- */
+input[type="text"], input[type="time"], input[type="number"], select {
+  width: 100%;
+  padding: 12px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--field-bg, rgba(0,0,0,0.20));
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.9rem;
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
+}
+select {
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9c7c0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 12px center;
+  background-size: 14px;
+  padding-left: 34px;
+}
+input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(0.8); }
+.form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.form-row > * { flex: 1 1 96px; min-width: 0; }
+
+[data-theme="light"] input[type="text"],
+[data-theme="light"] input[type="time"],
+[data-theme="light"] input[type="number"],
+[data-theme="light"] select {
+  background-color: #ffffff;
+  border-color: rgba(13,73,56,0.18);
+  color: #0D4938;
+}
+[data-theme="light"] select {
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230D4938' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+[data-theme="light"] input[type="time"]::-webkit-calendar-picker-indicator { filter: none; }
+[data-theme="light"] .bubble.sami { background: #ffffff; }
+[data-theme="light"] .chip-q { background: #ffffff; }
+[data-theme="light"] .composer input { background: #ffffff; }
