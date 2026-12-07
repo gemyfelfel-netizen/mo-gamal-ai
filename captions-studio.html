@@ -321,8 +321,9 @@ async function api(path, body, opts) {
   if (r.status === 401) { setToken(""); throw new NeedAuth("session"); }
   let j = null; try { j = await r.json(); } catch {}
   if (r.status === 429) {
-    const e = new Quota((j && j.error) || "cap");
-    e.detail = j; throw e;
+    const code = (j && j.error) || "cap";
+    if (code === "gap") { const g = new Error("gap"); g.gap = Number((j && j.retry_after) || 6); throw g; }
+    const e = new Quota(code); e.detail = j; throw e;
   }
   if (!r.ok) throw new Error((j && (j.error || j.message)) || ("HTTP " + r.status));
   return j;
@@ -1044,15 +1045,23 @@ async function transcribe() {
       slice.copyToChannel(ab.getChannelData(0).slice(from, to), 0);
       job("بسمع الصوت… جزء " + (i + 1) + " من " + n, 6 + (i / n) * 86);
       let res = null, tries = 0;
-      while (tries < 3) {
+      while (tries < 7) {
+        if (state.cancel) throw new Error("cancel");
         try { res = await api("/api/transcribe", { audio: wavBase64(slice), mime: "audio/wav", hint: "ar" }); break; }
         catch (err) {
           if (err instanceof Quota || err instanceof NeedAuth) throw err;
+          if (err.gap) {                       // the server asks for a short pause between calls
+            const wait = Math.min(30, Math.max(2, err.gap));
+            job("السيرفر طلب استراحة " + Math.ceil(wait) + " ثانية…", 6 + (i / n) * 86);
+            await new Promise((r) => setTimeout(r, wait * 1000 + 600));
+            continue;
+          }
           tries++;
-          if (tries >= 3) throw err;
-          await new Promise((r) => setTimeout(r, 1500 * tries));
+          if (tries >= 7) throw err;
+          await new Promise((r) => setTimeout(r, 1800 * tries));
         }
       }
+      await new Promise((r) => setTimeout(r, 700));
       const got = parseSegments(res && res.text, s);
       for (const g of got) segs.push(g);
     }
