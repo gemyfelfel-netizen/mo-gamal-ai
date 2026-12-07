@@ -55,13 +55,13 @@
   body.is-fs .stage{height:100vh;flex:1 1 auto}
   body.is-fs iframe{height:100vh}
   /* في الشاشة الكاملة الهيدر والملاحظات والفوتر بيتخفوا، فبنسيب زر صغير عايم فوق المحرّر يرجّع للموقع */
-  .fs-float{position:fixed;inset-block-start:10px;inset-inline-start:10px;z-index:2147483000;display:none;
+  .fs-float{position:fixed;inset-block-end:10px;inset-inline-start:10px;z-index:2147483000;display:none;
     align-items:center;gap:7px;height:30px;padding:0 13px;border-radius:999px;text-decoration:none;
     background:rgba(8,11,20,.86);border:1px solid var(--line);color:var(--text);font-size:12.5px;
     backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
   .fs-float:hover{border-color:var(--cyan)}
   body.is-fs .fs-float{display:inline-flex}
-  @media (max-width:640px){.fs-float{inset-block-start:8px;inset-inline-start:8px;height:28px;padding:0 10px;font-size:12px}}
+  @media (max-width:640px){.fs-float{inset-block-end:8px;inset-inline-start:8px;height:28px;padding:0 10px;font-size:12px}}
   @media (max-height:700px){header{padding:8px 14px}footer{padding:6px 14px}}
   @media (max-width:1200px){.notes{gap:6px;padding:8px 12px}.note{font-size:11.5px;padding:5px 10px}}
   @media (max-width:640px){.brand span{display:none}.notes{padding:8px 12px}}
