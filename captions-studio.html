@@ -29,7 +29,7 @@ body{
   font-size:13px;
   display:grid;
   grid-template-columns:54px 252px minmax(0,1fr) 252px;
-  grid-template-rows:44px minmax(0,1fr) 118px;
+  grid-template-rows:54px minmax(0,1fr) 118px;
   grid-template-areas:
     "rail top top top"
     "rail left stage right"
@@ -61,6 +61,9 @@ body>*{direction:rtl}
 .btn.pri:hover{filter:brightness(1.08)}
 .btn.ghost{background:transparent}
 .btn.sm{padding:5px 9px;font-size:11.5px;border-radius:8px}
+:where(button,a,input,select,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.btn:focus-visible{box-shadow:0 0 0 3px rgba(137,87,255,.35)}
+.btn[disabled]:hover{background:rgba(255,255,255,.05)}
 .btn svg{width:15px;height:15px;fill:currentColor}
 .job{display:none;align-items:center;gap:8px;font-size:12px;color:var(--ink2);min-width:0}
 .job.on{display:flex}
@@ -68,13 +71,18 @@ body>*{direction:rtl}
 .job .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc3));transition:width .3s}
 .job span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
 /* ============ panels ============ */
-.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden;position:relative}
+.pop{position:absolute;inset-inline:7px;bottom:7px;background:linear-gradient(180deg,#1d1a32,#15132a);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.65);padding:7px;z-index:30;display:none;max-height:calc(100% - 14px);overflow:auto}
+.pop.on{display:block}
+.pophead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:11px;font-weight:800;color:var(--ink2)}
+.pophead button{width:22px;height:22px;border-radius:7px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;font-size:11px;line-height:1}
 .panel.left{grid-area:left}
 .panel.right{grid-area:right}
 .ph{display:flex;align-items:center;gap:6px;padding:5px 9px;border-bottom:1px solid var(--line);font-weight:800;font-size:12.5px;flex:none}
 .ph small{font-weight:400;color:var(--ink3);font-size:10.5px}
 .ptabs{display:flex;gap:3px;margin-inline-start:auto}
 .ptab{font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:7px;border:1px solid var(--line2);color:var(--ink2);cursor:pointer;background:rgba(255,255,255,.04)}
+.ptab:hover{background:rgba(255,255,255,.1);color:#fff}
 .ptab.on{background:rgba(137,87,255,.3);border-color:var(--acc);color:#fff}
 .pb{flex:1;overflow-y:auto;overflow-x:hidden;padding:7px}
 .pb::-webkit-scrollbar{width:7px}
@@ -177,7 +185,7 @@ input[type=color]{width:24px;height:21px;padding:0;border:1px solid var(--line2)
 .gcard .btn{width:100%;justify-content:center;margin-top:10px;padding:11px}
 .gerr{color:var(--bad);font-size:11.5px;min-height:16px;margin-top:8px}
 /* fullscreen + narrow */
-body.fs{grid-template-columns:54px 0 1fr 0;grid-template-rows:46px 1fr 0}
+body.fs{grid-template-columns:54px 0 1fr 0;grid-template-rows:54px 1fr 0}
 body.fs .panel,body.fs .bottom{display:none}
 @media (max-width:1120px){
   body{grid-template-columns:48px 190px minmax(0,1fr) 210px;font-size:12px}
@@ -200,7 +208,8 @@ body.fs .panel,body.fs .bottom{display:none}
   .stage{min-height:0}
   .vwrap{height:auto;min-height:210px;max-height:52vh}
   .panel.left,.panel.right{max-height:none}
-  .pb{max-height:320px}
+  .pb{max-height:none;overflow:visible}
+  .pop{position:static;inset:auto;max-height:none;margin-top:6px;box-shadow:none}
   .bottom{min-height:0}
   .editor{flex-wrap:wrap;gap:6px}
   #capText{width:100%;min-height:64px;flex:none}
@@ -863,16 +872,31 @@ function buildProps() {
   const rBgA = mkRange(0, 1, 0.02, S.bgAlpha, (v, el) => { S.bgAlpha = v; el.parentNode.querySelector(".val").textContent = Math.round(v * 100) + "%"; upd(); });
   more.appendChild(ctlRow("شفافية الخلفية", rBgA, Math.round(S.bgAlpha * 100) + "%"));
 
+  const panel = p.parentElement;
+  const oldPop = panel.querySelector(".pop");
+  if (oldPop) oldPop.remove();
+  const pop = document.createElement("div");
+  pop.className = "pop" + (state.moreOpen ? " on" : "");
+  const head = document.createElement("div");
+  head.className = "pophead";
+  const title = document.createElement("b"); title.textContent = "المزيد";
+  const close = document.createElement("button"); close.textContent = "✕"; close.title = "قفل";
+  close.addEventListener("click", () => { pop.classList.remove("on"); syncMore(); });
+  head.appendChild(title); head.appendChild(close);
+  pop.appendChild(head);
+  more.style.display = "block";
+  pop.appendChild(more);
+  panel.appendChild(pop);
+
   const tog = document.createElement("div");
   tog.className = "sec"; tog.style.cursor = "pointer"; tog.style.marginTop = "2px";
-  if (state.moreOpen) { more.style.display = "block"; tog.textContent = "أقل ▴"; } else tog.textContent = "المزيد ▾";
+  tog.dataset.more = "1";
+  tog.textContent = state.moreOpen ? "المزيد ▴" : "المزيد ▾";
   tog.addEventListener("click", () => {
-    state.moreOpen = more.style.display === "none";
-    more.style.display = state.moreOpen ? "block" : "none";
-    tog.textContent = state.moreOpen ? "أقل ▴" : "المزيد ▾";
+    pop.classList.toggle("on");
+    syncMore();
   });
   p.appendChild(tog);
-  p.appendChild(more);
 }
 
 function syncProps() { buildProps(); }
@@ -1044,7 +1068,7 @@ async function decodeToMono16k(file) {
   const ac = new AC();
   let ab;
   try { ab = await ac.decodeAudioData(buf.slice(0)); }
-  catch (e) { try { ac.close(); } catch {} throw new Error("مش عارف أقرا الصوت من الفيديو ده. جرّب mp4 فيه صوت واضح."); }
+  catch (e) { try { ac.close(); } catch {} throw new Error("الفيديو ده ملهوش صوت، أو صوته مش متقري. جرّب فيديو فيه كلام واضح."); }
   try { ac.close(); } catch {}
   if (!ab || !ab.length) throw new Error("الفيديو ملهوش صوت.");
   const sr = 16000, len = Math.max(1, Math.ceil(ab.duration * sr));
@@ -1305,6 +1329,12 @@ async function exportVideo() {
 /* ============================================================
    Gate, wiring, init
    ============================================================ */
+function syncMore() {
+  const pop = document.querySelector(".panel .pop");
+  const on = !!pop && pop.classList.contains("on");
+  state.moreOpen = on;
+  document.querySelectorAll('.sec[data-more]').forEach((t) => { t.textContent = on ? "المزيد ▴" : "المزيد ▾"; });
+}
 function openGate(msg) {
   $("gate").classList.add("on");
   $("gerr").textContent = msg || "";
@@ -1434,6 +1464,13 @@ function wire() {
     toast("اتوزّعت على طول الفيديو.");
   });
 
+  document.addEventListener("click", (e) => {
+    const pop = document.querySelector(".panel .pop");
+    if (!pop || !pop.classList.contains("on")) return;
+    if (pop.contains(e.target)) return;
+    if (e.target.dataset && e.target.dataset.more) return;
+    pop.classList.remove("on"); syncMore();
+  });
   document.querySelectorAll(".ptab").forEach((t) => t.addEventListener("click", () => {
     document.querySelectorAll(".ptab").forEach((x) => x.classList.toggle("on", x === t));
     const pane = t.dataset.pane;

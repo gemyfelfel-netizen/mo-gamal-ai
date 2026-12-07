@@ -43,15 +43,7 @@
   .stage{min-height:0;position:relative}
   footer{flex-shrink:0;min-height:0}
   body.is-fs{overflow:hidden}
-  .notebar{display:flex;align-items:center;gap:8px;padding:3px 18px;border-bottom:1px solid var(--line);
-    background:#0b1020;font-size:11.5px;color:#9fb0c9;min-height:26px}
-  .nb-text{flex:1 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .nb-more{flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:var(--card);
-    color:#cfd8ea;font:700 11px/1 'CairoLocal','Segoe UI',Tahoma,sans-serif;cursor:pointer;padding:0}
-  .nb-more:hover{border-color:var(--cyan)}
-  .nb-full{display:flex;flex-wrap:wrap;gap:6px;padding:6px 18px;border-bottom:1px solid var(--line);background:#0b1020}
-  .nb-full[hidden]{display:none}
-  body.is-fs header,body.is-fs .notebar,body.is-fs .nb-full,body.is-fs footer{display:none}
+  body.is-fs header,body.is-fs footer{display:none}
   body.is-fs .stage{height:100vh;flex:1 1 auto}
   body.is-fs iframe{height:100vh}
   /* في الشاشة الكاملة الهيدر والملاحظات والفوتر بيتخفوا، فبنسيب زر صغير عايم فوق المحرّر يرجّع للموقع */
@@ -61,8 +53,6 @@
     backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
   .fs-float:hover{border-color:var(--cyan)}
   body.is-fs .fs-float{display:inline-flex}
-  /* تلميح شاشة البداية: بيتظهر بس لما المحرّر يخلص تحميل والكانفس فاضي */
-  .pc-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     padding-block-start:168px;gap:7px;text-align:center;pointer-events:none;z-index:5}
   .pc-hint[hidden]{display:none}
   .pc-hint .ar{font-size:18px;color:#c9d4e6;font-weight:600}
@@ -83,22 +73,8 @@
   <a class="btn" href="index.html">رجوع للموقع</a>
 </header>
 
-<div class="notebar">
-  <span class="nb-text">نسخة تجريبية مبكرة · أول تحميل حوالي ١٢ ميجا · مشاريعك بتتحفظ في المتصفح وتلاقيها في مشاريعي، و Ctrl+S بينزّل ملف PSD على جهازك</span>
-  <button type="button" class="nb-more" id="nbMore" aria-expanded="false" aria-controls="nbFull" title="تفاصيل">؟</button>
-</div>
-<div class="nb-full" id="nbFull" hidden>
-  <span class="note warn"><b>نسخة تجريبية مبكرة</b> — فيها عيوب وبتتطوّر</span>
-  <span class="note"><b>أول تحميل حوالي ١٢ ميجا</b> — بعدها بتفتح أسرع من الكاش</span>
-  <span class="note warn"><b>مشاريعك بتتحفظ في المتصفح</b> — تلاقيها في مشاريعي، و Ctrl+S بينزّل ملف PSD على جهازك</span>
-</div>
-
 <div class="stage">
   <iframe src="photo-studio/index.html" title="فوتو مو جمال — محرّر الصور" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-  <div class="pc-hint" id="pcHint" hidden>
-    <div class="ar">اضغط على الأيقونة لاختيار صورة</div>
-    <div class="en">Click the icon to add a photo</div>
-  </div>
 </div>
 
 <a class="fs-float" id="fsBack" href="index.html" title="رجوع لموقع MO GAMAL">رجوع للموقع</a>
@@ -151,50 +127,6 @@
   document.addEventListener('keydown', function(e){
     if(e.key==='Escape' && body.classList.contains('is-fs')){ btn.click(); }
   });
-  /* تلميح البداية: مخفي طول ما المحرّر بيتحمّل، وبيظهر لما يخلص والكانفس فاضي،
-     وبيختفي أول ما صورة تتحمّل (اختيار ملف أو إفلات أو لصق). */
-  (function(){
-    var stage=document.querySelector('.stage'), frame=stage&&stage.querySelector('iframe'),
-        hint=document.getElementById('pcHint');
-    if(!frame||!hint) return;
-    var ready=false, loaded=false;
-    function paint(){ hint.hidden = !(ready && !loaded); }
-    function hide(){ if(!loaded){ loaded=true; paint(); } }
-    function hook(doc){
-      if(!doc || doc.__pcHintHooked) return; doc.__pcHintHooked=true;
-      doc.addEventListener('change', function(e){ var t=e.target; if(t && t.type==='file') hide(); }, true);
-      doc.addEventListener('drop', hide, true);
-      doc.addEventListener('paste', hide, true);
-    }
-    var started=0;
-    function check(){
-      var doc=null; try{ doc=frame.contentDocument; }catch(e){ return; }
-      if(!doc) return;
-      hook(doc);
-      if(!started) started=Date.now();
-      var canvas=doc.getElementById('photocraft_canvas');
-      var loader=doc.getElementById('photocraft_loading');
-      var loaderGone=!loader;
-      if(loader){
-        try{ var cs=getComputedStyle(loader); loaderGone = cs.display==='none' || cs.visibility==='hidden'; }catch(e){}
-      }
-      /* المحرّر جاهز لما الكانفس يبقى موجود ومفيش شاشة تحميل؛ وبعد دقيقة بنعتبره جاهز على أي حال
-         عشان التلميح ما يعلقش مخفي لو الصفحة ما شالتش عنصر التحميل. */
-      var nowReady = !!canvas && (loaderGone || (started && Date.now()-started>60000));
-      if(nowReady!==ready){ ready=nowReady; paint(); }
-    }
-    frame.addEventListener('load', check);
-    var n=0, timer=setInterval(function(){ check(); if(++n>2400) clearInterval(timer); }, 500);
-    check();
-  })();
-  var more=document.getElementById('nbMore'), full=document.getElementById('nbFull');
-  if(more && full){
-    more.addEventListener('click', function(){
-      var open = full.hasAttribute('hidden');
-      if(open){ full.removeAttribute('hidden'); } else { full.setAttribute('hidden',''); }
-      more.setAttribute('aria-expanded', open?'true':'false');
-    });
-  }
 })();
 </script>
 </body>

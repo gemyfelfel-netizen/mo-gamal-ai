@@ -571,6 +571,10 @@ svg{display:block}
 .msdrop{border:1px dashed var(--line2);border-radius:8px;padding:10px;text-align:center;cursor:pointer;font-size:11.5px}
 .msdrop.on{border-color:#0891b2;background:rgba(8,145,178,.08)}
 .msbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+
+#msMulti .btns.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#msMulti .btns.grid4 .sbtn{min-width:0;justify-content:center;padding:0 4px}
+@media (max-width:620px){ #msHint{display:none} }
 /* rig panel */
 .rigbones{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
 .rigrow{display:flex;align-items:center;gap:6px}
@@ -746,6 +750,95 @@ svg{display:block}
 </style>
 </head>
 <body>
+<style id="mgLockCss">
+#mgLock{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:#0b0f1f;font-family:'Cairo',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;direction:rtl}
+#mgLock .mg-box{width:100%;max-width:380px;background:#121a33;border:1px solid rgba(255,255,255,.12);
+  border-radius:18px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.45);color:#eef0ff}
+#mgLock .mg-dot{width:38px;height:38px;border-radius:12px;background:#6d5dfc;display:flex;align-items:center;
+  justify-content:center;font-weight:800;color:#fff;margin-bottom:14px}
+#mgLock h1{margin:0 0 8px;font-size:22px;line-height:1.35}
+#mgLock p.mg-sub{margin:0 0 16px;color:#9aa1c8;font-size:14px;line-height:1.6}
+#mgLock input{width:100%;box-sizing:border-box;font:inherit;color:#eef0ff;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;min-height:46px;margin:0 0 12px}
+#mgLock input::placeholder{color:#7c83ad}
+#mgLock input:focus{outline:2px solid #7c8cff;outline-offset:0}
+#mgLock button{width:100%;font:inherit;font-weight:700;color:#fff;background:#6d5dfc;border:0;border-radius:12px;
+  padding:13px 16px;cursor:pointer}
+#mgLock button:disabled{opacity:.6;cursor:default}
+#mgLock .mg-err{margin:12px 0 0;color:#ff9aa2;font-size:13.5px}
+</style>
+<div id="mgLock" role="dialog" aria-modal="true" aria-labelledby="mgLockTitle">
+  <div class="mg-box">
+    <div class="mg-dot" aria-hidden="true">M</div>
+    <h1 id="mgLockTitle">أهلاً بك في موقع مو جمال</h1>
+    <p class="mg-sub">التطبيق ده مقفول بكلمة سر. اكتبها عشان تدخل.</p>
+    <form id="mgLockForm" autocomplete="on">
+      <input id="mgLockPass" type="password" name="password" placeholder="كلمة السر" autocomplete="current-password" aria-label="كلمة السر">
+      <button type="submit" id="mgLockBtn">دخول</button>
+    </form>
+    <p class="mg-err" id="mgLockErr" role="alert" hidden></p>
+  </div>
+</div>
+<script>
+/* نفس قفل الموقع: بنسأل /api/session بالتوكن المحفوظ، ولو مش مسموح بنعرض فورم كلمة السر
+   وبنخبّي التطبيق تحته. مفيش أي طلب شبكة غير لـ /api/session و/api/login. */
+(function(){
+  var BASE='https://misty-king-9910.gemyfelfel.workers.dev';
+  var KEY='ais.token.v1';
+  function tok(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
+  function setTok(t){try{t?localStorage.setItem(KEY,t):localStorage.removeItem(KEY)}catch(e){}}
+  function headers(extra){
+    var h=extra||{}; var t=tok(); if(t) h.authorization='Bearer '+t;
+    try{var a=localStorage.getItem('ais.acct.v1')||''; if(a) h['x-account']=a;}catch(e){}
+    return h;
+  }
+  var lock=document.getElementById('mgLock'),
+      form=document.getElementById('mgLockForm'),
+      pass=document.getElementById('mgLockPass'),
+      btn=document.getElementById('mgLockBtn'),
+      err=document.getElementById('mgLockErr');
+  function show(msg){
+    lock.style.display='flex';
+    if(msg){ err.textContent=msg; err.hidden=false; } else { err.hidden=true; }
+    try{ pass.focus(); }catch(e){}
+  }
+  function hide(){ lock.parentNode && lock.parentNode.removeChild(lock); }
+  async function check(){
+    if(!tok()){ show(''); return; }
+    try{
+      var c=new AbortController(), timer=setTimeout(function(){ c.abort(); },8000);
+      var r=await fetch(BASE+'/api/session',{method:'GET',headers:headers(),signal:c.signal});
+      clearTimeout(timer);
+      if(r.status===401){ setTok(''); show(''); return; }
+      hide(); return;
+    }catch(e){
+      /* السيرفر مش راضي يرد: مش معناه انتهت الجلسة، فمنشدّهوش على القفل ونسيبه يدخل؛ أي طلب يرجع 401 بعدها بيقفل برضه. */
+      hide(); return;
+    }
+  }
+  form.addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    err.hidden=true; btn.disabled=true; var old=btn.textContent; btn.textContent='بيدخل…';
+    try{
+      var r=await fetch(BASE+'/api/login',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({password:pass.value})});
+      if(r.status===429){ show('محاولات كتير. استنى شوية وجرّب تاني.'); }
+      else if(r.status===401){ show('كلمة السر غلط. جرّب تاني.'); }
+      else if(!r.ok){ show('حصلت مشكلة في السيرفر. جرّب تاني.'); }
+      else{
+        var d=await r.json().catch(function(){return null});
+        var t=d&&typeof d.token==='string'?d.token:'';
+        if(t){ setTok(t); hide(); }
+        else show('حصلت مشكلة في السيرفر. جرّب تاني.');
+      }
+    }catch(e){ show('مفيش اتصال بالسيرفر. جرّب تاني.'); }
+    btn.disabled=false; btn.textContent=old;
+  });
+  check();
+})();
+</script>
+
 <div id="app" data-mobtab="">
 
   <!-- ================= TOP TOOLBAR ================= -->
@@ -6073,11 +6166,6 @@ function renderInspector(){
   }
   let html="";
   const MOTION=(S.itab==="motion");
-  if(MOTION){
-    html+=sec(t("transform"),'<path d="M4 4h6M4 4v6M20 20h-6M20 20v-6"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
-      '<div class="fgrid">'+fldNum("X","x",o)+fldNum("Y","y",o)+'</div>'+
-      rangeRow(t("rot"),"rot",o,-180,180,1)+rangeRow(t("scale")+" X","sx",o,0.05,4,0.01)+rangeRow(t("scale")+" Y","sy",o,0.05,4,0.01)+rangeRow(t("opacity"),"opacity",o,0,1,0.01));
-  }
   /* name + timing */
   html+='<div class="grp" style="margin-bottom:8px"><div class="body" style="border:0">'+
     '<div class="row"><input type="text" id="f_name" value="'+esc(o.name)+'" style="flex:1;height:28px;font-weight:700"></div>'+
@@ -10196,22 +10284,33 @@ function msGroupBar(){
   const btn=(k,ttl,path)=>'<button class="sbtn" data-al="'+k+'" title="'+ttl+'" style="padding:0 7px;min-width:30px;justify-content:center">'+
     '<svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="'+path+'"/></svg></button>';
   const hasGroup=ids.some(id=>msGroupOf(id));
+  const TT=(a,b)=>LANG==="ar"?a:b;
   d.innerHTML='<div class="body" style="border:0">'+
-    '<div class="row"><span class="lbl">'+ids.length+' عناصر محددة · محاذاة</span></div>'+
-    '<div class="btns" style="flex-wrap:wrap">'+
-      btn("l","محاذاة يسار","M4 3v18M4 8h9M4 16h13")+
-      btn("hc","توسيط أفقي","M12 3v18M7 8h10M5 16h14")+
-      btn("r","محاذاة يمين","M20 3v18M11 8h9M7 16h13")+
-      btn("t","محاذاة أعلى","M3 4h18M8 4v9M16 4v13")+
-      btn("vc","توسيط رأسي","M3 12h18M8 7v10M16 5v14")+
-      btn("b","محاذاة أسفل","M3 20h18M8 11v9M16 7v13")+
-      btn("dh","توزيع أفقي","M3 4v16M12 4v16M21 4v16")+
-      btn("dv","توزيع رأسي","M4 3h16M4 12h16M4 21h16")+
+    '<div class="row"><span class="lbl">'+ids.length+' '+TT("عناصر محددة · محاذاة","selected · align")+'</span></div>'+
+    '<div class="btns grid4">'+
+      btn("l",TT("محاذاة يسار","Align left"),"M4 3v18M4 8h9M4 16h13")+
+      btn("hc",TT("توسيط أفقي","Center horizontally"),"M12 3v18M7 8h10M5 16h14")+
+      btn("r",TT("محاذاة يمين","Align right"),"M20 3v18M11 8h9M7 16h13")+
+      btn("t",TT("محاذاة أعلى","Align top"),"M3 4h18M8 4v9M16 4v13")+
+      btn("vc",TT("توسيط رأسي","Center vertically"),"M3 12h18M8 7v10M16 5v14")+
+      btn("b",TT("محاذاة أسفل","Align bottom"),"M3 20h18M8 11v9M16 7v13")+
+      btn("dh",TT("توزيع أفقي","Distribute horizontally"),"M3 4v16M12 4v16M21 4v16")+
+      btn("dv",TT("توزيع رأسي","Distribute vertically"),"M4 3h16M4 12h16M4 21h16")+
     '</div>'+
     '<div class="btns" style="margin-top:6px">'+
-      '<button class="sbtn" id="msGrp" style="flex:1;justify-content:center">تجميع</button>'+
-      '<button class="sbtn" id="msUng" style="flex:1;justify-content:center'+(hasGroup?"":";opacity:.4")+'"'+(hasGroup?"":" disabled")+'>فك التجميع</button>'+
+      '<button class="sbtn" id="msGrp" style="flex:1;justify-content:center">'+TT("تجميع","Group")+'</button>'+
+      '<button class="sbtn" id="msUng" style="flex:1;justify-content:center'+(hasGroup?"":";opacity:.4")+'"'+(hasGroup?"":" disabled")+'>'+TT("فك التجميع","Ungroup")+'</button>'+
+    '</div>'+
+    '<div class="btns" style="margin-top:6px">'+
+      '<button class="sbtn" id="msCopy" style="flex:1;justify-content:center" title="Ctrl+C">'+TT("نسخ","Copy")+'</button>'+
+      '<button class="sbtn" id="msPaste" style="flex:1;justify-content:center" title="Ctrl+V">'+TT("لصق","Paste")+'</button>'+
+      '<button class="sbtn" id="msDel" style="flex:1;justify-content:center" title="Delete">'+TT("حذف","Delete")+'</button>'+
+    '</div>'+
+    '<div class="row" id="msHint" style="margin-top:6px;opacity:.62;font-size:10.5px;line-height:1.5">'+
+      TT("Shift+كليك يضيف · Alt+سحب ينسخ · Ctrl+A الكل","Shift+click adds · Alt+drag copies · Ctrl+A all")+'</div>'+
     '</div></div>';
+  const pb=d.querySelector("#msPaste");
+  if(pb&&!(msClip&&msClip.length)){ pb.disabled=true; pb.style.opacity=".4"; }
   body.insertBefore(d,body.firstChild);
   d.querySelectorAll("[data-al]").forEach(b=>{
     b.onclick=()=>{ const k=b.dataset.al; if(k==="dh") msDistribute("h"); else if(k==="dv") msDistribute("v"); else msAlign(k); msGroupBar(); };
@@ -10219,6 +10318,33 @@ function msGroupBar(){
   const bg=d.querySelector("#msGrp"), bu=d.querySelector("#msUng");
   if(bg) bg.onclick=()=>msMakeGroup();
   if(bu) bu.onclick=()=>msUngroup();
+  const cb=d.querySelector("#msCopy"), pbt=d.querySelector("#msPaste"), db=d.querySelector("#msDel");
+  if(cb) cb.onclick=()=>{ msCopy(false); msGroupBar(); };
+  if(pbt) pbt.onclick=()=>{ msPaste(); msGroupBar(); };
+  if(db) db.onclick=()=>msDeleteAll();
+}
+
+/* ===================== MULTI CLIPBOARD ===================== */
+let msClip=null;
+function msCopy(cut){
+  const ids=msIds(); if(!ids.length){ toast(t("toastNoSel")); return; }
+  msClip=ids.map(id=>clone(getObj(id))).filter(Boolean);
+  if(cut) msDeleteAll();
+  toast((LANG==="ar"?"تم النسخ · ":"Copied · ")+msClip.length);
+}
+function msPaste(){
+  if(!msClip||!msClip.length) return false;
+  const made=[];
+  for(const c of msClip){
+    const n=clone(c); n.id=uid("ob");
+    n.name=(c.name||(LANG==="ar"?"عنصر":"Item"))+" 2"; n.x+=28; n.y+=28;
+    if(n.kf){ ["x","y"].forEach(p=>{ if(n.kf[p]) n.kf[p].forEach(k=>{k.v+=28;}); }); }
+    S.proj.objects.push(n); made.push(n.id);
+  }
+  setSelIds(made,made[made.length-1]); pushHistory(); renderAll(true);
+  queueMicrotask(()=>{ const ok=made.filter(id=>getObj(id)); if(ok.length) setSelIds(ok,ok[ok.length-1]); });
+  toast((LANG==="ar"?"تم اللصق · ":"Pasted · ")+made.length);
+  return true;
 }
 const _msRenderInspector=renderInspector;
 renderInspector=function(){ _msRenderInspector.apply(this,arguments); msGroupBar(); };
@@ -10286,6 +10412,16 @@ document.addEventListener("pointerdown",(e)=>{
   const [px,py]=screenToProj(e.clientX,e.clientY);
   const hit=hitTest(px,py);
   const before=msIds();
+  if(e.altKey&&hit){
+    e.preventDefault(); e.stopPropagation();
+    if(before.indexOf(hit.id)<0) setSelIds([hit.id],hit.id);
+    msDuplicate();
+    if(getObj(S.sel)) beginDrag(e,"move");
+    msPend={type:"move",before:msIds(),x0:e.clientX,y0:e.clientY,moved:false,
+      pos:msIds().map(id=>{const o=getObj(id);return o?{id,x:o.x,y:o.y,kf:o.kf?clone(o.kf):null}:null;}).filter(Boolean)};
+    renderStage();
+    return;
+  }
   if(e.shiftKey){
     msPend={type:"toggle",hit:hit?hit.id:null,before,x0:e.clientX,y0:e.clientY,moved:false};
     return;
@@ -10365,10 +10501,19 @@ document.addEventListener("keydown",(e)=>{
   const tg=e.target||{};
   const typing=/^(input|textarea|select)$/i.test(tg.tagName||"")||tg.isContentEditable;
   if(typing||S.previewing) return;
+  if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="a"){
+    e.preventDefault(); e.stopPropagation();
+    const all=S.proj.objects.filter(o=>!o.locked).map(o=>o.id);
+    if(all.length){ setSelIds(all,all[all.length-1]); toast((LANG==="ar"?"تم تحديد الكل · ":"Selected all · ")+all.length); }
+    return;
+  }
   const multi=msIds().length>1;
   if(!multi) return;
   if(e.key==="Delete"||e.key==="Backspace"){ e.preventDefault(); e.stopPropagation(); msDeleteAll(); return; }
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="d"){ e.preventDefault(); e.stopPropagation(); msDuplicate(); return; }
+  if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="c"){ e.preventDefault(); e.stopPropagation(); msCopy(false); return; }
+  if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="x"){ e.preventDefault(); e.stopPropagation(); msCopy(true); return; }
+  if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="v"){ if(msClip&&msClip.length){ e.preventDefault(); e.stopPropagation(); msPaste(); } return; }
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].indexOf(e.key)>=0){
     e.preventDefault(); e.stopPropagation();
     const step=e.shiftKey?10:1;
@@ -10390,7 +10535,7 @@ document.addEventListener("keydown",(e)=>{
   if(bd) bd.onclick=()=>{ if(msIds().length>1) msDeleteAll(); else if(S.sel) deleteObj(S.sel); else toast(t("toastNoSel")); };
   if(bdup) bdup.onclick=()=>{ if(msIds().length>1) msDuplicate(); else if(S.sel) duplicateObj(S.sel); else toast(t("toastNoSel")); };
 })();
-if(window.__motion){ window.__motion.msIds=msIds; window.__motion.setSelIds=setSelIds; window.__motion.msAlign=msAlign; window.__motion.msDistribute=msDistribute; window.__motion.msDeleteAll=msDeleteAll; window.__motion.msDuplicate=msDuplicate; window.__motion.msMakeGroup=msMakeGroup; window.__motion.msUngroup=msUngroup; window.__motion.msGroupOf=msGroupOf; window.__motion.msGuides=()=>msGuides; }
+if(window.__motion){ window.__motion.msIds=msIds; window.__motion.setSelIds=setSelIds; window.__motion.msAlign=msAlign; window.__motion.msDistribute=msDistribute; window.__motion.msDeleteAll=msDeleteAll; window.__motion.msDuplicate=msDuplicate; window.__motion.msMakeGroup=msMakeGroup; window.__motion.msUngroup=msUngroup; window.__motion.msGroupOf=msGroupOf; window.__motion.msGuides=()=>msGuides; window.__motion.msCopy=msCopy; window.__motion.msPaste=msPaste; }
 /* ===================== SELECTION GROUPS ===================== */
 function msGroups(){ if(!Array.isArray(S.proj.groups)) S.proj.groups=[]; return S.proj.groups; }
 function msGroupOf(id){ return msGroups().find(g=>g.kids.indexOf(id)>=0)||null; }
@@ -10443,12 +10588,32 @@ document.addEventListener("pointerdown",(e)=>{
   const kids=msExpand(hit.id);
   if(kids){ S.selIds=kids.slice(); S.sel=hit.id; renderInspector(); renderTimeline(); }
 },true);
+let msTl=null;
+function msRowOf(t){
+  if(!t||!t.closest) return null;
+  if(t.closest("#tlLayers .eye,#tlLayers .lck")) return null;
+  return t.closest("#tlLayers .layer");
+}
+document.addEventListener("pointerdown",(e)=>{
+  const row=msRowOf(e.target);
+  if(!row) return;
+  msTl={id:row.dataset.oid,shift:!!e.shiftKey,before:msIds().slice()};
+},true);
+document.addEventListener("pointerdown",(e)=>{
+  const st=msTl; if(!st||!st.shift||!st.id) return;
+  msTl=null;
+  const ids=st.before.slice();
+  const i=ids.indexOf(st.id);
+  if(i>=0) ids.splice(i,1); else ids.push(st.id);
+  setSelIds(ids, ids.length?ids[ids.length-1]:null);
+},false);
 document.addEventListener("click",(e)=>{
-  const row=(e.target&&e.target.closest)?e.target.closest("#tlLayers .layer"):null;
+  const row=msRowOf(e.target);
   if(!row) return;
   const id=row.dataset.oid; if(!id) return;
+  if(e.shiftKey){ msTl=null; return; }
   const kids=msExpand(id);
-  if(kids) setSelIds(kids,id);
+  if(kids) setSelIds(kids,id); else setSelIds([id],id);
 },true);
 /* ===================== MULTI-EDIT (inspector applies to the whole selection) ===================== */
 function msApplyToAll(prop,raw,srcEl){
@@ -10481,6 +10646,79 @@ function msApplyToAll(prop,raw,srcEl){
     const n=msApplyToAll(t.dataset.prop,t.value,t);
     if(n) pushHistory();
   },false);
+})();
+/* ===================== TOOLBAR TRASH = SELECTION ===================== */
+document.addEventListener("click",(e)=>{
+  const b=e.target&&e.target.closest?e.target.closest("#btnDel"):null;
+  if(!b) return;
+  if(msIds().length<2) return;
+  e.preventDefault(); e.stopPropagation();
+  msDeleteAll();
+},true);
+
+/* ======================= KEYFRAME EASING UI ======================= */
+(function(){
+  const EZ=[["linear","خطي","Linear"],["in","تسريع","Ease in"],["out","تباطؤ","Ease out"],
+            ["inout","ناعم","Ease in-out"],["back","رجوع","Back"],["elastic","مرن","Elastic"],["bounce","ارتداد","Bounce"]];
+  const T=(a,b)=>LANG==="ar"?a:b;
+  function build(){
+    const body=document.getElementById("inspBody"); if(!body) return;
+    const prev=document.getElementById("msEaseRow"); if(prev) prev.remove();
+    const chip=body.querySelector("[data-gokf]");
+    const grp=chip?chip.closest(".grp"):null;
+    if(!grp) return;
+    const box=grp.querySelector(".body")||grp;
+    const o=(typeof selObj==="function")?selObj():null;
+    const kf=S.selKf;
+    const tr=(o&&kf&&kf.objId===o.id&&o.kf)?o.kf[kf.prop]:null;
+    const k=tr&&tr[kf.index]?tr[kf.index]:null;
+    const row=document.createElement("div");
+    row.id="msEaseRow"; row.style.marginTop="6px";
+    if(!k){
+      row.className="mini";
+      row.textContent=T("اضغط على مفتاح في التايملاين أو هنا عشان تظبط حركته","Tap a key here or on the timeline to set how it moves");
+    }else if(kf.index>=tr.length-1){
+      row.className="mini";
+      row.textContent=T("آخر مفتاح في "+kf.prop+" — الحركة بتتحدد من المفتاح اللي قبله","Last "+kf.prop+" key - motion comes from the key before it");
+    }else{
+      row.className="row";
+      row.innerHTML='<span class="lbl" style="min-width:44px">'+T("حركة","Ease")+'</span>'+
+        '<select id="msEaseSel" style="flex:1;min-width:0">'+
+          EZ.map(e=>'<option value="'+e[0]+'"'+(k.e===e[0]?" selected":"")+'>'+esc(T(e[1],e[2]))+'</option>').join("")+
+        '</select>'+
+        '<button class="sbtn" id="msEaseAll" style="flex:0 0 auto;padding:0 8px" title="'+esc(T("طبق على كل مفاتيح "+kf.prop,"Apply to all "+kf.prop+" keys"))+'">'+T("الكل","All")+'</button>';
+    }
+    const btns=box.querySelector(".btns");
+    if(btns) box.insertBefore(row,btns); else box.appendChild(row);
+    const sel=row.querySelector("#msEaseSel");
+    if(sel) sel.onchange=()=>{
+      k.e=sel.value;
+      pushHistory();
+      const nx=tr[kf.index+1];
+      if(nx) S.time=r2((k.t+nx.t)/2);
+      renderAll(true);
+      toast(T("اتغيرت الحركة · "+r2(k.t)+"s","Easing changed · "+r2(k.t)+"s"));
+    };
+    const all=row.querySelector("#msEaseAll");
+    if(all) all.onclick=()=>{
+      const v=sel?sel.value:(k.e||"inout");
+      tr.forEach(x=>{ x.e=v; });
+      pushHistory(); renderAll(true);
+      toast(T("اتظبطت حركة "+tr.length+" مفاتيح","Easing set on "+tr.length+" keys"));
+    };
+  }
+  const base=renderInspector;
+  renderInspector=function(){ base.apply(this,arguments); try{ build(); }catch(e){} };
+  /* a key can be selected without the inspector re-rendering, so rebuild after those clicks */
+  document.addEventListener("click",(e)=>{
+    const b=e.target&&e.target.closest?e.target.closest("[data-gokf]"):null;
+    if(b) setTimeout(()=>{ try{ build(); }catch(err){} },0);
+  },false);
+  document.addEventListener("pointerdown",(e)=>{
+    const k=e.target&&e.target.closest?e.target.closest("#tlScroll [data-kf]"):null;
+    if(k) setTimeout(()=>{ try{ build(); }catch(err){} },0);
+  },false);
+  if(window.__motion){ window.__motion.msEasePanel=build; }
 })();
 })();
 </script>

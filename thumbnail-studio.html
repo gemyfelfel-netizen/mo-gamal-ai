@@ -254,6 +254,14 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 .emphWords .chip.on{background:rgba(255,212,0,.16);border-color:#ffd400;color:#ffe680}
 .emphWords .chip.none{color:var(--dim);font-weight:600}
 #emphModes{margin-top:6px}
+.emphPop{position:fixed;z-index:70;width:262px;background:var(--panel);border:1px solid var(--line2);
+  border-radius:12px;padding:10px;box-shadow:0 22px 60px rgba(0,0,0,.65);display:none}
+.emphPop.show{display:block}
+.emphHead{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;
+  color:var(--dim);margin-bottom:7px}
+.emphX{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;cursor:pointer;
+  background:var(--panel2);border:1px solid var(--line);font-size:13px;line-height:1}
+.emphX:hover{border-color:var(--line2)}
 #emphColors{margin-top:7px}
 #emphColors .sw.on{outline:2px solid #fff;outline-offset:1px}
 
@@ -271,6 +279,14 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 @media (max-width:480px){
   .hbtns{flex-wrap:wrap}
   header .hbtn{flex:1 1 calc(50% - 4px)}
+}
+
+/* 1366: لوحة الستايلات لازم تخلص جوه ارتفاع اللوحة من غير سكرول */
+@media (min-width:1101px){
+  .styles{grid-template-columns:repeat(3,1fr);gap:6px}
+  .fList{grid-template-columns:repeat(3,1fr);gap:6px}
+  #tab-font .fCard{padding:5px 6px}
+  #tab-font .fCard b{font-size:15px}
 }
 </style>
 </head>
@@ -482,16 +498,6 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
       </div>
 
       <div class="scroll" id="tab-font" style="display:none">
-        <div>
-          <label class="lbl">تمييز كلمة <span style="font-weight:600">(الكلمة اللي تلفت النظر)</span></label>
-          <div class="emphWords" id="emphWords"></div>
-          <div class="chips" id="emphModes">
-            <button class="chip on" data-m="color">لون الكلمة</button>
-            <button class="chip" data-m="block">بلوك وراها</button>
-          </div>
-          <div class="sws" id="emphColors"></div>
-        </div>
-        <div class="sep"></div>
         <div>
           <label class="lbl">الخط</label>
           <div class="fList" id="fontList"></div>
@@ -1855,6 +1861,45 @@ document.addEventListener('DOMContentLoaded', boot);
     if (r) r.disabled = !redoStack.length;
   }
 
+  /* ---------- نافذة تمييز الكلمة (فوق الصفحة، مش جوه اللوحة) ---------- */
+  function buildEmphPop() {
+    if (q('#emphPop')) return;
+    const d = document.createElement('div');
+    d.className = 'emphPop';
+    d.id = 'emphPop';
+    d.innerHTML =
+      '<div class="emphHead">تمييز كلمة <span id="emphPopClose" class="emphX" role="button" aria-label="قفل">×</span></div>' +
+      '<div class="emphWords" id="emphWords"></div>' +
+      '<div class="chips" id="emphModes">' +
+      '<button class="chip on" data-m="color">لون الكلمة</button>' +
+      '<button class="chip" data-m="block">بلوك وراها</button>' +
+      '</div>' +
+      '<div class="sws" id="emphColors"></div>';
+    document.body.appendChild(d);
+    q('#emphPopClose').onclick = () => closeEmphPop();
+    d.addEventListener('click', ev => ev.stopPropagation());
+    document.addEventListener('click', () => closeEmphPop());
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeEmphPop(); });
+    buildEmphControls();
+  }
+
+  function closeEmphPop() { const d = q('#emphPop'); if (d) d.classList.remove('show'); }
+
+  function toggleEmphPop(anchor) {
+    const d = q('#emphPop');
+    if (!d) return;
+    if (d.classList.contains('show')) { closeEmphPop(); return; }
+    buildEmphChips();
+    d.classList.add('show');
+    const a = anchor.getBoundingClientRect();
+    const w = d.offsetWidth || 262, h = d.offsetHeight || 190;
+    const left = Math.min(Math.max(8, a.right - w), innerWidth - w - 8);
+    let top = a.bottom + 8;
+    if (top + h > innerHeight - 8) top = Math.max(8, a.top - h - 8);
+    d.style.left = Math.round(left) + 'px';
+    d.style.top = Math.round(top) + 'px';
+  }
+
   /* ---------- مقارنة الأربعة جنب بعض ---------- */
   function buildCompareModal() {
     if (document.getElementById('cmpModal')) return;
@@ -1924,12 +1969,9 @@ document.addEventListener('DOMContentLoaded', boot);
       }, 0);
     });
 
+    buildEmphPop();
     const jump = q('#btnEmphJump');
-    if (jump) jump.onclick = () => {
-      const tab = document.querySelector('.tab[data-tab="font"]');
-      if (tab) tab.click();
-      setTimeout(() => { const b = q('#emphWords'); if (b) b.scrollIntoView({ block: 'center' }); }, 60);
-    };
+    if (jump) jump.onclick = e => { e.stopPropagation(); toggleEmphPop(jump); };
 
     const cmp = q('#btnCompare');
     if (cmp) cmp.onclick = () => openCompare();

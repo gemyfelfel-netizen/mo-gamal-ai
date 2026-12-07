@@ -87,7 +87,7 @@
   /* ---------- UI (built here, so the page markup stays the app's own) --- */
   var CSS = ''
     + '@font-face{font-family:"CairoLocal";src:url("./fonts/cairo/Cairo.ttf") format("truetype");font-display:swap}'
-    + '#mg-btn,#mg-panel,#mg-toast{direction:rtl;font-family:"CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif}'
+    + '#mg-btn,#mg-panel,#mg-toast,#mg-help,#mg-helpbtn{direction:rtl;font-family:"CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif}'
     + '#mg-btn{position:fixed;left:12px;bottom:12px;z-index:20;display:flex;align-items:center;gap:8px;'
     + 'background:rgba(32,32,32,.94);color:#f0f0f0;border:1px solid #4a4a4a;border-radius:999px;'
     + 'padding:8px 14px;font-size:14px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}'
@@ -107,6 +107,7 @@
     + '.mg-thumb{width:78px;height:58px;flex:none;border-radius:7px;border:1px solid #3f3f3f;background:#1b1b1b;object-fit:cover;display:block}'
     + '.mg-thumb.mg-none{display:flex;align-items:center;justify-content:center;color:#5f5f5f;font-size:11px}'
     + '.mg-name{font-size:14px;font-weight:700;word-break:break-word}'
+    + '.mg-thumb,.mg-name{cursor:pointer}'
     + '.mg-name input{width:100%;box-sizing:border-box;background:#1b1b1b;color:#fff;border:1px solid #6a6a6a;border-radius:6px;padding:3px 6px;font:inherit}'
     + '.mg-meta{color:#9a9a9a;font-size:11.5px;margin:2px 0 7px}'
     + '.mg-actions{display:flex;gap:6px;flex-wrap:wrap}'
@@ -121,16 +122,40 @@
     + '.mg-import input{display:none}'
     + '.mg-warn{padding:7px 11px;border-top:1px solid #3a3a3a;color:#f0c060;font-size:12px;line-height:1.5}'
     + '.mg-warn[hidden]{display:none}'
-    + '#mg-toast{position:fixed;left:12px;bottom:56px;z-index:30;max-width:340px;background:#c9a227;color:#1b1b1b;'
+    + '#mg-strip{position:fixed;left:0;right:0;top:0;z-index:15;direction:rtl;background:#1f1f1f;color:#eaeaea;'
+    + 'border-bottom:1px solid #3a3a3a;font-size:13px;line-height:1.55;padding:9px 46px 9px 16px}'
+    + '#mg-strip[hidden]{display:none}'
+    + '#mg-strip p{margin:0}'
+    + '#mg-strip .mg-lead{font-weight:700}'
+    + '#mg-strip .mg-sub{color:#b9b9b9;font-size:12px;margin-top:3px}'
+    + '#mg-strip a{color:#e8d9a0;text-decoration:underline}'
+    + '#mg-strip .mg-x{position:absolute;left:10px;top:9px;width:24px;height:24px;border-radius:6px;border:1px solid #4a4a4a;'
+    + 'background:#2a2a2a;color:#eaeaea;font:inherit;font-size:14px;line-height:1;cursor:pointer}'
+    + '#mg-strip .mg-x:hover{background:#3a3a3a}'
+    + '#mg-helpbtn{position:fixed;left:12px;bottom:52px;z-index:25;width:30px;height:30px;border-radius:50%;'
+    + 'border:1px solid #4a4a4a;background:#2a2a2a;color:#eaeaea;font:inherit;font-size:15px;line-height:1;cursor:pointer}'
+    + '#mg-helpbtn:hover{background:#3a3a3a}'
+    + '#mg-help{position:fixed;left:12px;bottom:132px;z-index:40;width:330px;max-width:calc(100vw - 24px);background:#262626;'
+    + 'color:#eaeaea;border:1px solid #3a3a3a;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);overflow:hidden}'
+    + '#mg-help[hidden]{display:none}'
+    + '.mg-helpbody{padding:10px 12px 12px;font-size:13px;line-height:1.7}'
+    + '.mg-helpbody p{margin:0 0 9px}'
+    + '.mg-helpbody p:last-child{margin:0}'
+    + '.mg-helpbody b{color:#e8d9a0;font-weight:700}'
+    + '#mg-toast{position:fixed;left:12px;bottom:92px;z-index:30;max-width:340px;background:#c9a227;color:#1b1b1b;'
     + 'border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5)}'
     + '#mg-toast[hidden]{display:none}'
     + '#mg-toast[data-kind="error"]{background:#7a2b2b;color:#ffe9e9}'
     + '#photocraft_stopped{z-index:40}';
 
-  function el(tag, attrs, text) {
+  function el(tag, attrs) {
     var n = document.createElement(tag);
     if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
-    if (text != null) n.textContent = text;
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null) continue;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    }
     return n;
   }
 
@@ -167,6 +192,31 @@
 
     ui.toast = el('div', { id: 'mg-toast', hidden: '', role: 'status' });
 
+    ui.strip = el('div', { id: 'mg-strip', role: 'note', dir: 'rtl' });
+    ui.strip.appendChild(el('p', { class: 'mg-lead' },
+      'محرّر صور جوه المتصفح: افتح صورة من مشاريعي تحت، اشتغل عليها، واحفظ بـ Ctrl+S.'));
+    var sub = el('p', { class: 'mg-sub' });
+    sub.appendChild(document.createTextNode('شغلك محفوظ في المتصفح ده وبيفضل موجود بعد ما تقفل الصفحة أو تعمل تحديث · التصدير من قايمة File جوه المحرّر · '));
+    sub.appendChild(el('a', { href: '../photo-studio.html', target: '_top' }, 'رجوع للموقع'));
+    ui.strip.appendChild(sub);
+    ui.stripClose = el('button', { class: 'mg-x', type: 'button', title: 'إخفاء الشريط', 'aria-label': 'إخفاء الشريط' }, '×');
+    ui.strip.appendChild(ui.stripClose);
+    document.body.appendChild(ui.strip);
+    ui.helpBtn = el('button', { id: 'mg-helpbtn', type: 'button', title: 'مساعدة سريعة', 'aria-label': 'مساعدة سريعة' }, '؟');
+    ui.help = el('div', { id: 'mg-help', hidden: '', role: 'dialog', 'aria-label': 'مساعدة سريعة' });
+    var hhead = el('div', { class: 'mg-head' });
+    hhead.appendChild(el('span', null, 'مساعدة سريعة'));
+    ui.helpClose = el('button', { type: 'button', title: 'إغلاق', 'aria-label': 'إغلاق' }, '×');
+    hhead.appendChild(ui.helpClose);
+    var hbody = el('div', { class: 'mg-helpbody' });
+    hbody.appendChild(el('p', null, 'افتح صورة من زرار ', el('b', null, 'افتح من جهازك'), ' جوه مشاريعي، أو اسحب الصورة على المحرّر.'));
+    hbody.appendChild(el('p', null, 'احفظ بـ ', el('b', null, 'Ctrl+S'), ': المشروع بيتحفظ هنا في المتصفح ويلاقيه في مشاريعي المرة الجاية.'));
+    hbody.appendChild(el('p', null, 'عايز الملف على جهازك؟ زرار ', el('b', null, 'تنزيل'), ' جنب المشروع بينزّله.'));
+    hbody.appendChild(el('p', null, 'الأدوات على الشريط الشمال جوه المحرّر، والتصدير من قايمة الملف.'));
+    ui.help.appendChild(hhead);
+    ui.help.appendChild(hbody);
+    document.body.appendChild(ui.helpBtn);
+    document.body.appendChild(ui.help);
     document.body.appendChild(ui.panel);
     document.body.appendChild(ui.btn);
     document.body.appendChild(ui.toast);
@@ -179,6 +229,15 @@
     }, true);
     ui.close.addEventListener('click', function () { setPanel(false); });
     ui.file.addEventListener('change', onImport);
+    ui.helpBtn.addEventListener('click', function () { setHelp(ui.help.hidden); });
+    ui.stripClose.addEventListener('click', function () { setStrip(false); });
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { fitCanvas(); }).observe(ui.strip);
+    }
+    ui.helpClose.addEventListener('click', function () { setHelp(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && ui.panel && !ui.panel.hidden) { e.stopPropagation(); setPanel(false); }
+    }, true);
     ui.list.addEventListener('click', onListClick);
   }
 
@@ -190,6 +249,32 @@
     ui.toast.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { ui.toast.hidden = true; }, 4200);
+  }
+
+  var STRIP_KEY = 'mogamal.strip.hidden';
+
+  // the app draws into a canvas that fills the page, so the strip's height is taken off its top
+  function fitCanvas() {
+    var c = document.getElementById('photocraft_canvas');
+    if (!c) return;
+    var h = (ui.strip && !ui.strip.hidden) ? ui.strip.getBoundingClientRect().height : 0;
+    c.style.top = h + 'px';
+    c.style.height = 'calc(100% - ' + h + 'px)';
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+  }
+
+  function setStrip(open) {
+    if (!ui.strip) return;
+    ui.strip.hidden = !open;
+    try { localStorage.setItem(STRIP_KEY, open ? '0' : '1'); } catch (e) {}
+    fitCanvas();
+  }
+
+  var HELP_KEY = 'mogamal.help.seen';
+  function setHelp(open) {
+    if (!ui.help) return;
+    ui.help.hidden = !open;
+    if (!open) { try { localStorage.setItem(HELP_KEY, '1'); } catch (e) {} }
   }
 
   function setPanel(open) {
@@ -238,6 +323,7 @@
         var acts = el('div', { class: 'mg-actions' });
         acts.appendChild(el('button', { type: 'button', 'data-act': 'open' }, 'فتح'));
         acts.appendChild(el('button', { type: 'button', 'data-act': 'rename' }, 'تسمية'));
+        acts.appendChild(el('button', { type: 'button', 'data-act': 'dl' }, 'تنزيل'));
         acts.appendChild(el('button', { type: 'button', 'data-act': 'del' }, 'حذف'));
         body.appendChild(acts);
         item.appendChild(body);
@@ -260,14 +346,19 @@
 
   function onListClick(ev) {
     var b = ev.target.closest ? ev.target.closest('button[data-act]') : null;
-    if (!b) return;
-    var item = b.closest('.mg-item');
+    var item = ev.target.closest ? ev.target.closest('.mg-item') : null;
     if (!item) return;
     var id = item.getAttribute('data-id');
-    var act = b.getAttribute('data-act');
     var rec = lastRows.filter(function (r) { return r.id === id; })[0];
     if (!rec) return;
+    if (!b) {
+      // the thumbnail and the name are the obvious things to click
+      if (ev.target.closest('.mg-thumb, .mg-name')) openProject(rec);
+      return;
+    }
+    var act = b.getAttribute('data-act');
     if (act === 'open') return openProject(rec);
+    if (act === 'dl') return downloadProject(rec);
     if (act === 'rename') return startRename(item, rec);
     if (act === 'del') return confirmDelete(b, item, rec);
   }
@@ -484,6 +575,30 @@
     return true;
   }
 
+  // get the saved file out of the browser without opening it in the editor
+  function downloadProject(rec) {
+    if (!rec.blob) { toast('مفيش ملف محفوظ للمشروع ده', 'error'); return; }
+    var url = null;
+    try {
+      url = URL.createObjectURL(rec.blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = rec.fileName || (rec.name + '.psd');
+      a.setAttribute('data-mg-own', '1');   // keep the save capture off our own download
+      document.body.appendChild(a);
+      a.click();
+      toast('بيتنزّل: ' + rec.name);
+    } catch (e) {
+      toast('مش قادر أنزّل المشروع', 'error');
+      return;
+    }
+    var node = document.body.lastElementChild;
+    setTimeout(function () {
+      try { if (node && node.parentNode) node.parentNode.removeChild(node); } catch (e) {}
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 4000);
+  }
+
   function openProject(rec) {
     var file;
     try {
@@ -521,6 +636,7 @@
 
   function handleAnchor(a) {
     if (!a || a.tagName !== 'A') return;
+    if (a.getAttribute('data-mg-own')) return;   // our own download, not the app's save
     var href = a.getAttribute('href') || '';
     if (href.indexOf('blob:') !== 0) return;
     var blob = blobByUrl.get(href);
@@ -620,6 +736,10 @@
     renderList();
     var dismissed = false;
     try { dismissed = sessionStorage.getItem('mogamal.projects.dismissed') === '1'; } catch (e) {}
+    var stripHidden = false;
+    try { stripHidden = localStorage.getItem(STRIP_KEY) === '1'; } catch (e) {}
+    ui.strip.hidden = stripHidden;
+    fitCanvas();
     listProjects().then(function (rows) {
       if (rows.length && !dismissed) setPanel(true);
     }).catch(function () {});

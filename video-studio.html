@@ -399,6 +399,126 @@ body.lay-port #timeline{max-height:34vh}
 </style>
 </head>
 <body>
+<!-- ================= SITE GATE (same scheme as the rest of the shell) =================
+     The editor is covered by an opaque card until /api/session accepts the token the shell
+     stores in localStorage (ais.token.v1). Nothing of the editor is usable before that, and
+     the /api/tts and /api/transcribe calls are never reached by a stranger.
+     Fail-open only when the server is unreachable or errors - a bad moment on the server must
+     not lock him out; a 401 does lock the page. -->
+<div id="vsGate" role="dialog" aria-modal="true" aria-label="كلمة السر">
+  <div class="vsgcard">
+    <div class="vsglogo">M</div>
+    <h2>MO GAMAL</h2>
+    <p>اكتب كلمة السر عشان تدخل ستوديو المونتاج.</p>
+    <input id="vsgpass" type="password" placeholder="كلمة السر" autocomplete="current-password" spellcheck="false">
+    <button id="vsgbtn" type="button">دخول</button>
+    <div id="vsgerr" class="vsgerr"></div>
+    <div id="vsgwait" class="vsgwait">بنتأكد من الجلسة…</div>
+  </div>
+</div>
+<style>
+  #vsGate{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;
+    background:radial-gradient(700px 400px at 50% 0%,rgba(137,87,255,.22),transparent 60%),#05070b;
+    font-family:inherit;direction:rtl}
+  #vsGate.off{display:none}
+  #vsGate .vsgcard{width:min(380px,92vw);background:linear-gradient(180deg,#141821,#0d1017);
+    border:1px solid #22303f;border-radius:18px;padding:26px 24px;text-align:center;
+    box-shadow:0 30px 80px rgba(0,0,0,.65);color:#e8eef5}
+  #vsGate .vsglogo{width:56px;height:56px;border-radius:16px;margin:0 auto 12px;display:grid;place-items:center;
+    font-weight:900;font-size:26px;color:#04121d;background:linear-gradient(150deg,#38bdf8,#a78bfa)}
+  #vsGate h2{margin:0 0 4px;font-size:18px;font-weight:800;letter-spacing:.5px}
+  #vsGate p{margin:0 0 16px;font-size:12.5px;color:#93a4b8;line-height:1.7}
+  #vsGate input{width:100%;box-sizing:border-box;text-align:center;font-size:15px;padding:11px;
+    border-radius:10px;border:1px solid #2a3a4b;background:#0b1119;color:#e8eef5;letter-spacing:1px;font-family:inherit}
+  #vsGate input:focus{outline:none;border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.16)}
+  #vsGate button{width:100%;margin-top:10px;padding:11px;border-radius:10px;border:none;cursor:pointer;
+    font-size:14px;font-weight:800;color:#04121d;background:linear-gradient(150deg,#38bdf8,#7dd3fc);font-family:inherit}
+  #vsGate button:disabled{opacity:.6;cursor:default}
+  #vsGate .vsgerr{color:#fca5a5;font-size:12px;min-height:18px;margin-top:8px;line-height:1.6}
+  #vsGate .vsgwait{color:#7d8ea3;font-size:11.5px;margin-top:4px}
+  #vsGate .vsgwait.off{display:none}
+</style>
+<script>
+(function(){
+  'use strict';
+  var DEFAULT_WORKER='https://misty-king-9910.gemyfelfel.workers.dev';
+  function $(id){ return document.getElementById(id); }
+  function workerUrl(){
+    try{ var v=String(localStorage.getItem('ais.workerUrl.v1')||'').trim(); return (v||DEFAULT_WORKER).replace(/\/+$/,''); }
+    catch(e){ return DEFAULT_WORKER; }
+  }
+  function getToken(){ try{ return localStorage.getItem('ais.token.v1')||''; }catch(e){ return ''; } }
+  function setToken(t){ try{ if(t) localStorage.setItem('ais.token.v1',t); else localStorage.removeItem('ais.token.v1'); }catch(e){} }
+  function authHeaders(extra){
+    var h=Object.assign({},extra||{});
+    var t=getToken(); if(t) h.authorization='Bearer '+t;
+    try{ var a=localStorage.getItem('ais.acct.v1')||''; if(a) h['x-account']=a; }catch(e){}
+    return h;
+  }
+  function gateEl(){ return $('vsGate'); }
+  function showGate(msg){
+    var g=gateEl(); if(!g) return;
+    g.classList.remove('off');
+    var w=$('vsgwait'); if(w) w.classList.add('off');
+    var e=$('vsgerr'); if(e) e.textContent=msg||'';
+    var p=$('vsgpass'); if(p) setTimeout(function(){ try{ p.focus(); }catch(_){} },60);
+  }
+  function hideGate(){ var g=gateEl(); if(g) g.classList.add('off'); }
+  async function checkSession(){
+    var t=getToken();
+    if(!t) return false;
+    try{
+      /* 8s cap, and only a real 401 means "not signed in". A 500, a 429 or a stalled request
+         is the server having a bad moment, not a logout - do not trap him on the gate. */
+      var c=new AbortController(), timer=setTimeout(function(){ c.abort(); },8000);
+      var r=await fetch(workerUrl()+'/api/session',{headers:authHeaders(),signal:c.signal});
+      clearTimeout(timer);
+      if(r.status===401){ setToken(''); return false; }
+      return true;
+    }catch(e){ return true; }
+  }
+  async function login(){
+    var pass=($('vsgpass')||{}).value||''; pass=pass.trim();
+    if(!pass) return;
+    var btn=$('vsgbtn'), err=$('vsgerr');
+    if(btn) btn.disabled=true; if(err) err.textContent='';
+    try{
+      var r=await fetch(workerUrl()+'/api/login',{
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({password:pass})
+      });
+      if(r.status===429){ if(err) err.textContent='محاولات كتير. استنى شوية وجرّب تاني.'; return; }
+      if(r.status===401){ if(err) err.textContent='كلمة السر غلط.'; return; }
+      var j=null; try{ j=await r.json(); }catch(e){}
+      var tok=(j&&typeof j.token==='string')?j.token:'';
+      if(!tok){ if(err) err.textContent='السيرفر مش راضي يدخل. جرّب تاني.'; return; }
+      setToken(tok);
+      hideGate();
+      var p=$('vsgpass'); if(p) p.value='';
+    }catch(e){
+      if(err) err.textContent='مش قادر أوصل للسيرفر. اتأكد من النت.';
+    }finally{ if(btn) btn.disabled=false; }
+  }
+  function start(){
+    var b=$('vsgbtn'); if(b) b.addEventListener('click',login);
+    var p=$('vsgpass');
+    if(p){
+      p.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); login(); } });
+    }
+    /* Show the card at once when there is no token at all - a stranger never sees the editor,
+       not even for the length of the round trip. */
+    if(!getToken()){ showGate(''); return; }
+    checkSession().then(function(ok){
+      if(ok) hideGate(); else showGate('');
+    }).catch(function(){ hideGate(); });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  /* Exposed only so the page's own 401 handler can send him back to the card. */
+  window.VS_GATE={show:showGate, hide:hideGate, check:checkSession};
+})();
+</script>
+
 <div id="app">
 
   <!-- ================= TOP TOOLBAR ================= -->
