@@ -375,3 +375,21 @@ html[data-motion="reduce"] .fade-in { animation: none; }
 .ico svg { display: block; }
 .shortcut .ico { color: var(--gold); }
 .nav button .ico svg { width: 22px; height: 22px; }
+
+/* ---- Quran hub, marks, reader tools, library ---- */
+.seg { margin-top: 14px; }
+.chip { font-size: 0.7rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
+.chip.on { border-color: var(--gold-soft); color: var(--gold); background: rgba(213,179,106,0.12); }
+.list-item.block { display: block; width: 100%; text-align: start; }
+.linkish { background: none; border: 0; color: var(--text); font: inherit; padding: 0; text-align: start; }
+.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; padding: 7px 0; border-top: 1px solid var(--line); }
+.kv:first-of-type { border-top: 0; }
+.kv span { color: var(--text-2); }
+.iconbtn.small { width: 34px; height: 34px; font-size: 0.85rem; }
+.reader-tools { display: flex; gap: 8px; margin: 0 0 10px; }
+.reader-tools .tool { flex: 1; padding: 9px 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--text-2); font-family: var(--font); font-size: 0.9rem; }
+.reader-tools .tool:last-child { flex: 1.4; color: var(--gold); border-color: var(--gold-soft); }
+.quran-card[data-qf-size="sm"] .ayah { font-size: 1.25rem; line-height: 2.5; }
+.quran-card[data-qf-size="md"] .ayah { font-size: 1.45rem; line-height: 2.6; }
+.quran-card[data-qf-size="lg"] .ayah { font-size: 1.7rem; line-height: 2.75; }
+.basmala { text-align: center; font-family: var(--quran-font); font-size: 1.15rem; color: var(--gold); margin: 0 0 14px; }

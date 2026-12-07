@@ -65,6 +65,8 @@
             adhkarPos: {},
             tasbeeh: { idx: 0, count: 0 },
             quranPos: { surah: 1, ayah: 1 },
+            quranFont: 'md',
+            bookmarks: [],
             duaDate: ''
         };
     }
@@ -529,6 +531,17 @@
         });
     }
 
+    var JUZ = [[1,1],[2,142],[2,253],[3,93],[4,24],[4,148],[5,82],[6,111],[7,88],[8,41],
+        [9,93],[11,6],[12,53],[15,1],[17,1],[18,75],[21,1],[23,1],[25,21],[27,56],
+        [29,46],[33,31],[36,28],[39,32],[41,47],[46,1],[51,31],[58,1],[67,1],[78,1]];
+
+    function quranTabs(active) {
+        var tabs = [['', 'السور'], ['juz', 'الأجزاء'], ['marks', 'علاماتي']];
+        return '<div class="seg">' + tabs.map(function (t) {
+            return '<button data-go="#/quran' + (t[0] ? '/' + t[0] : '') + '" aria-pressed="' + (active === t[0]) + '">' + t[1] + '</button>';
+        }).join('') + '</div>';
+    }
+
     function renderQuran() {
         var list = window.QURAN.map(function (s) {
             return '<button class="list-item" data-go="#/quran/' + s.n + '">' +
@@ -541,14 +554,47 @@
         view.innerHTML =
             '<div class="topbar"><h1>القرآن</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
             '<div class="fade-in">' +
-            '<div class="card gold" data-go="#/quran/' + pos.surah + '" style="cursor:pointer">' +
+            '<div class="card gold" data-go="#/quran/' + pos.surah + '/' + pos.ayah + '" style="cursor:pointer">' +
             '<span class="tiny">أكمل من حيث توقفت</span>' +
             '<h3 style="margin:2px 0">' + esc(last ? last.name : 'الفاتحة') + '</h3>' +
             '<span class="tiny">الآية ' + num(pos.ayah) + '</span>' +
             '</div>' +
+            quranTabs('') +
             '<p class="tiny" style="margin:14px 2px 6px">' + num(window.QURAN.length) + ' سورة · النص بالرسم العثماني من مصدر رقمي معتمد</p>' +
             '<div class="card"><div class="list">' + list + '</div></div>' +
             '</div>';
+    }
+
+    function renderJuz() {
+        var items = JUZ.map(function (jz, i) {
+            var s = window.QURAN[jz[0] - 1];
+            return '<button class="list-item" data-go="#/quran/' + jz[0] + '/' + jz[1] + '">' +
+                '<span><span class="badge" style="margin-inline-end:8px">' + num(i + 1) + '</span>الجزء ' + num(i + 1) + '</span>' +
+                '<span class="val">' + esc(s.name) + ' · ' + num(jz[1]) + '</span></button>';
+        }).join('');
+        view.innerHTML =
+            '<div class="topbar"><h1>الأجزاء</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
+            '<div class="fade-in">' + quranTabs('juz') +
+            '<p class="tiny" style="margin:14px 2px 6px">ثلاثون جزءاً على ترتيب المصحف المدني · يفتح كل جزء عند أول آية فيه</p>' +
+            '<div class="card"><div class="list">' + items + '</div></div></div>';
+    }
+
+    function renderMarks() {
+        var bms = state.bookmarks || [];
+        var body;
+        if (!bms.length) {
+            body = '<div class="empty"><p>لا علامات بعد</p><p class="note">افتح أي سورة واضغط ☆ في الأعلى لحفظ موضعها هنا.</p></div>';
+        } else {
+            body = '<div class="card"><div class="list">' + bms.map(function (b, i) {
+                var s = window.QURAN[b.s - 1];
+                return '<div class="list-item" style="cursor:default">' +
+                    '<button class="linkish" data-go="#/quran/' + b.s + '/' + b.a + '">' + esc(s ? s.name : '') + ' · الآية ' + num(b.a) + '</button>' +
+                    '<button class="iconbtn small" data-unmark="' + i + '" aria-label="إزالة">✕</button></div>';
+            }).join('') + '</div></div>';
+        }
+        view.innerHTML =
+            '<div class="topbar"><h1>علاماتي</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
+            '<div class="fade-in">' + quranTabs('marks') + '<div style="margin-top:14px">' + body + '</div></div>';
     }
 
     function renderSurah(n, ayahNo) {
@@ -559,19 +605,39 @@
         var pageIndex = Math.floor((target - 1) / perPage);
         var from = pageIndex * perPage + 1;
         var to = Math.min(surah.count, from + perPage - 1);
+        var basmala = '', strip1 = '';
+        if (n !== 1 && n !== 9 && surah.ayahs[0]) {
+            var _w = surah.ayahs[0].t.split(' ');
+            if (_w.length > 4 && _w[0].indexOf('بِسْمِ') === 0) {
+                basmala = _w.slice(0, 4).join(' ');
+                strip1 = _w.slice(4).join(' ');
+            }
+        }
         var body = surah.ayahs.slice(from - 1, to).map(function (a) {
-            var _t = esc(a.t), _cut = _t.lastIndexOf(' ');
+            var _t = esc((a.n === 1 && strip1) ? strip1 : a.t), _cut = _t.lastIndexOf(' ');
             var _head = _t.slice(0, _cut + 1), _tail = _t.slice(_cut + 1);
             return '<p class="ayah" id="a' + a.n + '">' + _head + '<span class="keep">' + _tail + ' <span class="mark">' + num(a.n) + '</span></span></p>';
         }).join('');
         var prevFrom = Math.max(1, from - perPage);
         var nextFrom = to + 1;
+        var marked = (state.bookmarks || []).some(function (b) { return b.s === n && b.a === from; });
         view.innerHTML =
-            '<div class="topbar"><h1>' + esc(surah.name) + '</h1><button class="iconbtn" data-go="#/quran" aria-label="رجوع">→</button></div>' +
+            '<div class="topbar"><h1>' + esc(surah.name) + '</h1>' +
+            '<span style="display:flex;gap:8px">' +
+            '<button class="iconbtn" id="mark" aria-label="علامة" aria-pressed="' + marked + '">' + (marked ? '★' : '☆') + '</button>' +
+            '<button class="iconbtn" data-go="#/quran" aria-label="رجوع">→</button></span></div>' +
             '<div class="fade-in">' +
             '<div class="surah-head"><div class="sname">سورة ' + esc(surah.name) + '</div>' +
             '<div class="smeta">' + surah.type + ' · ' + num(surah.count) + ' آية · الآيات ' + num(from) + '–' + num(to) + '</div></div>' +
-            '<div class="card">' + body + '</div>' +
+            '<div class="reader-tools">' +
+            '<button class="tool" data-qf="sm">أ−</button>' +
+            '<button class="tool" data-qf="md">أ</button>' +
+            '<button class="tool" data-qf="lg">أ+</button>' +
+            '<button class="tool" id="tafsir">التفسير</button>' +
+            '</div>' +
+            (basmala ? '<div class="basmala">' + basmala + '</div>' : '') +
+            '<div class="card quran-card" data-qf-size="' + (state.quranFont || 'md') + '">' + body + '</div>' +
+            '<div id="tafsir-slot"></div>' +
             '<div style="display:flex;gap:10px;margin-top:12px">' +
             (from > 1 ? '<button class="btn secondary" data-go="#/quran/' + n + '/' + prevFrom + '">الآيات السابقة</button>' : '') +
             (to < surah.count ? '<button class="btn" data-go="#/quran/' + n + '/' + nextFrom + '">الآيات التالية</button>' : '') +
@@ -582,16 +648,62 @@
             '</div></div>';
         state.quranPos = { surah: n, ayah: target };
         save();
+
+        var markBtn = document.getElementById('mark');
+        if (markBtn) markBtn.onclick = function () {
+            var bms = state.bookmarks || (state.bookmarks = []);
+            var at = -1;
+            bms.forEach(function (b, i) { if (b.s === n && b.a === from) at = i; });
+            if (at >= 0) bms.splice(at, 1); else bms.unshift({ s: n, a: from });
+            save(); renderSurah(n, from);
+        };
+        view.querySelectorAll('[data-qf]').forEach(function (b) {
+            b.onclick = function () { state.quranFont = b.getAttribute('data-qf'); save(); renderSurah(n, from); };
+        });
+        var tf = document.getElementById('tafsir');
+        if (tf) tf.onclick = function () {
+            var slot = document.getElementById('tafsir-slot');
+            slot.innerHTML =
+                '<div class="card" style="margin-top:12px">' +
+                '<h3 style="margin:0 0 6px">التفسير</h3>' +
+                '<p class="note" style="margin:0 0 10px">الشاشة جاهزة ومصدرها محدد، لكن نص التفسير لا يُعرض قبل التحقق من الطبعة وترخيصها، ولا يعمل التنزيل بلا اتصال. حتى يُربط المصدر تظهر هذه الحالة الصريحة، ولا نص مخترع.</p>' +
+                '<div class="kv"><span>المدى</span><b>الآيات ' + num(from) + '–' + num(to) + '</b></div>' +
+                '<div class="kv"><span>الطبعات</span><b dir="ltr" style="font-size:0.78rem">tafsir-saadi · tafsir-ibn-kathir</b></div>' +
+                '<div class="kv"><span>المصدر</span><b>غير مربوط بعد</b></div>' +
+                '<div class="kv"><span>الحالة</span><b>بانتظار التحقق</b></div>' +
+                '</div>';
+            slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
     }
 
     function renderLibrary() {
+        var sections = [
+            { n: 'القرآن وتفسيره', d: 'المصحف كاملاً بالرسم العثماني · تفاسير معتمدة', s: 'متاح جزئياً', live: '#/quran' },
+            { n: 'الحديث', d: 'الصحيحان والسنن · تخريج وأحكام', s: 'قيد التحقق من الترخيص', live: '' },
+            { n: 'الفقه', d: 'العبادات والمعاملات · مذهب واحد مع المقارنة', s: 'قيد التحقق من الترخيص', live: '' },
+            { n: 'السيرة', d: 'السيرة النبوية مرتبة زمنياً', s: 'قيد التحقق من الترخيص', live: '' },
+            { n: 'الأذكار والأدعية', d: 'أذكار الصباح والمساء والنوم · أدعية مأثورة', s: 'متاح', live: '#/adhkar' },
+            { n: 'اللغة', d: 'غريب القرآن · مفردات', s: 'قيد التحقق من الترخيص', live: '' }
+        ];
+        var rows = sections.map(function (s) {
+            var inner = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+                '<b>' + s.n + '</b><span class="chip ' + (s.live ? 'on' : '') + '">' + s.s + '</span></div>' +
+                '<div class="tiny" style="margin-top:4px">' + s.d + '</div>';
+            return s.live
+                ? '<button class="list-item block" data-go="' + s.live + '">' + inner + '</button>'
+                : '<div class="list-item block" style="cursor:default;opacity:.72">' + inner + '</div>';
+        }).join('');
         view.innerHTML =
             '<div class="topbar"><h1>المكتبة</h1><button class="iconbtn" data-go="#/home" aria-label="الرئيسية">⌂</button></div>' +
-            '<div class="empty fade-in">' +
-            '<p style="font-size:1.1rem;color:var(--text)">المكتبة تُفتح في المرحلة الخامسة</p>' +
-            '<p class="note">بنية الكتب والقارئ والتحديدات والملاحظات تُبنى هناك، ولا كتاب يُضاف قبل التحقق من ترخيصه وبيانات طبعته. لن أعرض هنا كتاباً بلا مصدر.</p>' +
-            '<button class="btn secondary" data-go="#/home">رجوع إلى الرئيسية</button>' +
-            '</div>';
+            '<div class="fade-in">' +
+            '<p class="tiny" style="margin:2px 2px 12px">كل كتاب يُعرض بترخيصه وبيانات طبعته. لا يُضاف كتاب قبل التحقق، والكتب التي لم تُتحقق تظهر بحالتها ولا تُفتح.</p>' +
+            '<div class="card"><div class="list">' + rows + '</div></div>' +
+            '<div class="card" style="margin-top:14px">' +
+            '<h3 style="margin:0 0 6px">قارئ الكتب</h3>' +
+            '<p class="note" style="margin:0 0 10px">قارئ EPUB وPDF مبني في المرحلة الخامسة: فهرس، حفظ موضع، تحديد نص، ملاحظة مرتبطة بالصفحة، ووضع ليلي. لا كتاب مفتوح الآن.</p>' +
+            '<div class="kv"><span>الصيغ</span><b>EPUB · PDF</b></div>' +
+            '<div class="kv"><span>الكتب المحمّلة</span><b>صفر</b></div>' +
+            '</div></div>';
     }
 
     function renderSettings() {
@@ -720,7 +832,12 @@
         else if (route.name === 'prayer') renderPrayer();
         else if (route.name === 'adhkar') { if (route.arg) renderAdhkarCat(route.arg); else renderAdhkar(); }
         else if (route.name === 'tasbeeh') renderTasbeeh();
-        else if (route.name === 'quran') { if (route.arg) renderSurah(Number(route.arg), route.arg2); else renderQuran(); }
+        else if (route.name === 'quran') {
+            if (route.arg === 'juz') renderJuz();
+            else if (route.arg === 'marks') renderMarks();
+            else if (route.arg) renderSurah(Number(route.arg), route.arg2);
+            else renderQuran();
+        }
         else if (route.name === 'library') renderLibrary();
         else if (route.name === 'settings') renderSettings();
         else if (route.name === 'dua') renderDuaScreen(false);
@@ -738,6 +855,12 @@
         if (go) {
             var target = go.getAttribute('data-go');
             if (target) { location.hash = target; }
+            return;
+        }
+        var un = e.target.closest('[data-unmark]');
+        if (un) {
+            var idx = Number(un.getAttribute('data-unmark'));
+            state.bookmarks.splice(idx, 1); save(); renderMarks();
             return;
         }
         var task = e.target.closest('[data-task]');
