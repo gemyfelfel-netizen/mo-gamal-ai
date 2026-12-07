@@ -240,6 +240,22 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
 @media (max-width:340px){
   header .hbtn{font-size:11px}
 }
+
+/* ---------- v3: word emphasis + undo ---------- */
+.phead .undogrp{margin-inline-start:auto;display:flex;gap:5px}
+.phead .ubtn{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--panel2);
+  border:1px solid var(--line);color:var(--txt);padding:0}
+.phead .ubtn:hover{border-color:var(--line2)}
+.phead .ubtn:disabled{opacity:.32;cursor:default}
+.phead .ubtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round}
+.emphWords{display:flex;flex-wrap:wrap;gap:5px}
+.emphWords .chip{font-size:11px;padding:4px 9px;font-weight:700}
+.emphWords .chip.on{background:rgba(255,212,0,.16);border-color:#ffd400;color:#ffe680}
+.emphWords .chip.none{color:var(--dim);font-weight:600}
+#emphModes{margin-top:6px}
+#emphColors{margin-top:7px}
+#emphColors .sw.on{outline:2px solid #fff;outline-offset:1px}
 </style>
 </head>
 <body>
@@ -350,7 +366,7 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
   <div class="main">
     <!-- ============ الوصف (يمين) ============ -->
     <section class="panel" id="panelDesc">
-      <div class="phead"><span class="n">1</span> الوصف اللي بيبني الصورة</div>
+      <div class="phead"><span class="n">1</span> الوصف اللي بيبني الصورة<div class="undogrp"><button class="ubtn" id="btnUndo" title="تراجع (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h9a7 7 0 010 14H8"/></svg></button><button class="ubtn" id="btnRedo" title="إعادة (Ctrl+Y)" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9h-9a7 7 0 000 14h5"/></svg></button></div></div>
       <div class="scroll">
         <div>
           <label class="lbl" for="desc">وصف الفيديو <b id="descCount">0 حرف</b></label>
@@ -369,7 +385,7 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
         <div class="sep"></div>
 
         <div>
-          <label class="lbl" for="hook">نص الصورة <b id="hookCount">0 كلمة</b></label>
+          <label class="lbl" for="hook">نص الصورة <b id="hookCount">0 كلمة</b><button type="button" class="chip" id="btnEmphJump" style="padding:1px 8px;font-size:10px;margin-inline-start:6px">تمييز كلمة</button></label>
           <input type="text" id="hook" placeholder="٣ كلمات أقوى من العنوان" dir="auto">
         </div>
         <div>
@@ -448,6 +464,16 @@ input[type=color]{width:26px;height:24px;border:1px solid var(--line);border-rad
       </div>
 
       <div class="scroll" id="tab-font" style="display:none">
+        <div>
+          <label class="lbl">تمييز كلمة <span style="font-weight:600">(الكلمة اللي تلفت النظر)</span></label>
+          <div class="emphWords" id="emphWords"></div>
+          <div class="chips" id="emphModes">
+            <button class="chip on" data-m="color">لون الكلمة</button>
+            <button class="chip" data-m="block">بلوك وراها</button>
+          </div>
+          <div class="sws" id="emphColors"></div>
+        </div>
+        <div class="sep"></div>
         <div>
           <label class="lbl">الخط</label>
           <div class="fList" id="fontList"></div>
@@ -1610,6 +1636,262 @@ async function boot() {
   window.__thumb = { S, generateFromDescription, renderAll, buildExport, setRefImage, syncControls, download, scoreNow, layoutText, drawScene };
 }
 document.addEventListener('DOMContentLoaded', boot);
+
+</script>
+<script>
+/* ============ v3: تمييز كلمة في النص + تراجع/إعادة ============ */
+(function () {
+  const q = s => document.querySelector(s);
+  const qa = s => Array.from(document.querySelectorAll(s));
+  const EMPH_COLORS = ['#ffd400', '#ff3b3b', '#22d3ee', '#4ade80', '#c084fc', '#ffffff'];
+  const STORE = 'mogamal.thumb.emph';
+  let T = null, S = null;
+
+  /* ---------- كلمة التمييز ---------- */
+  function wordList() { return (S.hook || '').trim().split(/\s+/).filter(Boolean); }
+
+  function saveEmph() {
+    try { localStorage.setItem(STORE, JSON.stringify({ w: S.emphWord, m: S.emphMode, c: S.emphColor })); } catch (e) { }
+  }
+
+  function buildEmphChips() {
+    const box = q('#emphWords'); if (!box) return;
+    const ws = wordList();
+    if (!ws.length) {
+      box.innerHTML = '<span class="chip none">اكتب نص الصورة الأول</span>';
+    } else {
+      box.innerHTML = ws.map((w, i) =>
+        '<button class="chip' + (w === S.emphWord ? ' on' : '') + '" data-w="' + i + '">' + esc(w) + '</button>'
+      ).join('');
+    }
+    qa('#emphWords .chip[data-w]').forEach(b => b.onclick = () => {
+      const w = ws[+b.dataset.w];
+      S.emphWord = (S.emphWord === w) ? '' : w;
+      buildEmphChips(); saveEmph(); T.renderAll();
+    });
+    qa('#emphModes .chip').forEach(b => b.classList.toggle('on', b.dataset.m === S.emphMode));
+    qa('#emphColors .sw').forEach(b => b.classList.toggle('on', b.dataset.c === S.emphColor));
+  }
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function buildEmphControls() {
+    const box = q('#emphColors'); if (!box) return;
+    box.innerHTML = EMPH_COLORS.map(c => '<button class="sw" data-c="' + c + '" style="background:' + c + '"></button>').join('');
+    qa('#emphColors .sw').forEach(b => b.onclick = () => { S.emphColor = b.dataset.c; buildEmphChips(); saveEmph(); T.renderAll(); });
+    qa('#emphModes .chip').forEach(b => b.onclick = () => { S.emphMode = b.dataset.m; buildEmphChips(); saveEmph(); T.renderAll(); });
+  }
+
+  /* ---------- رسم الكلمة المميزة فوق النص ---------- */
+  function lum(hex) {
+    const h = String(hex).replace('#', '');
+    const f = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    const r = parseInt(f.slice(0, 2), 16), g = parseInt(f.slice(2, 4), 16), b = parseInt(f.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  }
+
+  function drawEmph(ctx, L) {
+    const target = (S.emphWord || '').trim();
+    if (!target || !L || !L.lines || !L.lines.length) return;
+    const all = wordList();
+    const idx = all.indexOf(target);
+    if (idx < 0) return;
+
+    let wi = 0, lineIdx = -1, k = 0;
+    for (let i = 0; i < L.lines.length; i++) {
+      const lw = String(L.lines[i]).split(' ').filter(Boolean);
+      if (idx >= wi && idx < wi + lw.length) { lineIdx = i; k = idx - wi; break; }
+      wi += lw.length;
+    }
+    if (lineIdx < 0) return;
+
+    const lw = String(L.lines[lineIdx]).split(' ').filter(Boolean);
+    const f = L.f;
+    ctx.save();
+    ctx.font = f.weight + ' ' + L.size + 'px ' + f.css;
+    ctx.textBaseline = 'middle';
+    ctx.direction = L.isRtl ? 'rtl' : 'ltr';
+    ctx.textAlign = 'left';
+    ctx.lineJoin = 'round';
+
+    const lineText = L.lines[lineIdx];
+    const lineW = ctx.measureText(lineText).width;
+    const left = L.align === 'center' ? L.cx - lineW / 2 : (L.align === 'right' ? L.cx - lineW : L.cx);
+    let wx;
+    if (L.isRtl) {
+      wx = left + lineW - ctx.measureText(lw.slice(0, k + 1).join(' ')).width;
+    } else {
+      wx = left + (k ? ctx.measureText(lw.slice(0, k).join(' ') + ' ').width : 0);
+    }
+    const wordW = ctx.measureText(lw[k]).width;
+    const y = L.top + L.lineH * (lineIdx + 0.5);
+    const color = S.emphColor || '#ffd400';
+
+    const word = lw[k];
+    if (S.emphMode === 'block') {
+      /* البلوك بيتقاس على حدود الحروف نفسها مش على مربع الخط */
+      const mm = ctx.measureText(word);
+      const asc = mm.actualBoundingBoxAscent || L.size * 0.5;
+      const desc = mm.actualBoundingBoxDescent || L.size * 0.28;
+      const padX = Math.max(8, L.size * 0.19), padY = Math.max(4, L.size * 0.09);
+      const inkL = wx - (mm.actualBoundingBoxLeft || 0);
+      const inkR = wx + (mm.actualBoundingBoxRight || wordW);
+      const bx = inkL - padX, bw = (inkR - inkL) + padX * 2;
+      let bh = Math.min(asc + desc + padY * 2, L.lineH * 0.97);
+      const inkMid = y - asc + (asc + desc) / 2;
+      const by = inkMid - bh / 2;
+      const r = Math.min(16, bh * 0.3);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, r);
+      else {
+        ctx.moveTo(bx + r, by); ctx.arcTo(bx + bw, by, bx + bw, by + bh, r);
+        ctx.arcTo(bx + bw, by + bh, bx, by + bh, r); ctx.arcTo(bx, by + bh, bx, by, r);
+        ctx.arcTo(bx, by, bx + bw, by, r); ctx.closePath();
+      }
+      ctx.fill();
+      const ink = lum(color) > 0.55 ? '#111318' : '#ffffff';
+      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.5, L.size * 0.018);
+      ctx.strokeText(word, wx, y);
+      ctx.fillStyle = ink;
+      ctx.fillText(word, wx, y);
+    } else {
+      /* نفس شكل الكلمة الأصلية بالظبط: نفس الحدود، بس اللون الداخلي بيتغيّر */
+      if (S.stroke > 0) {
+        ctx.strokeStyle = S.strokeColor; ctx.lineWidth = S.stroke * 2;
+        ctx.strokeText(word, wx, y);
+      } else {
+        ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5, L.size * 0.02);
+        ctx.strokeText(word, wx, y);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(word, wx, y);
+    }
+    ctx.restore();
+  }
+
+  function wrapRender() {
+    const orig = window.renderAll;
+    if (typeof orig !== 'function' || orig.__emphWrapped) return;
+    const wrapped = function () { orig.apply(this, arguments); try { buildEmphChips(); } catch (e) { } };
+    wrapped.__emphWrapped = true;
+    window.renderAll = wrapped;
+  }
+
+  function wrapDraw() {
+    const orig = window.drawText;
+    if (typeof orig !== 'function' || orig.__emphWrapped) return;
+    const wrapped = function (ctx, L) { orig(ctx, L); try { drawEmph(ctx, L); } catch (e) { } };
+    wrapped.__emphWrapped = true;
+    window.drawText = wrapped;
+  }
+
+  /* ---------- تراجع / إعادة ---------- */
+  const SKIP = { metrics: 1, variants: 1, refImg: 1, aiBg: 1 };
+  let undoStack = [], redoStack = [], busy = false;
+
+  function snap() {
+    const o = {};
+    Object.keys(S).forEach(k => { o[k] = S[k]; });
+    return o;
+  }
+  function sig(o) {
+    const c = {};
+    Object.keys(o).forEach(k => { if (!SKIP[k]) c[k] = o[k]; });
+    return JSON.stringify(c);
+  }
+  function push() {
+    if (busy) return;
+    const cur = snap(), s = sig(cur);
+    if (undoStack.length && undoStack[undoStack.length - 1].s === s) return;
+    undoStack.push({ s, st: cur });
+    if (undoStack.length > 80) undoStack.shift();
+    redoStack.length = 0;
+    paintBtns();
+  }
+  function apply(st) {
+    busy = true;
+    Object.keys(st).forEach(k => { if (k !== 'metrics' && k !== 'variants') S[k] = st[k]; });
+    T.syncControls(); T.renderAll();
+    buildEmphChips();
+    busy = false;
+    paintBtns();
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    const cur = snap();
+    const prev = undoStack.pop();
+    redoStack.push({ s: sig(cur), st: cur });
+    apply(prev.st);
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    const cur = snap();
+    const nx = redoStack.pop();
+    undoStack.push({ s: sig(cur), st: cur });
+    apply(nx.st);
+  }
+  function paintBtns() {
+    const u = q('#btnUndo'), r = q('#btnRedo');
+    if (u) u.disabled = !undoStack.length;
+    if (r) r.disabled = !redoStack.length;
+  }
+
+  /* ---------- تشغيل ---------- */
+  function init() {
+    if (!window.__thumb || !window.__thumb.S) { setTimeout(init, 80); return; }
+    T = window.__thumb; S = T.S;
+    if (S.emphWord === undefined) { S.emphWord = ''; S.emphMode = 'color'; S.emphColor = '#ffd400'; }
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (raw) { const o = JSON.parse(raw); if (o.w !== undefined) S.emphWord = o.w; if (o.m) S.emphMode = o.m; if (o.c) S.emphColor = o.c; }
+    } catch (e) { }
+
+    wrapRender();
+    wrapDraw();
+    buildEmphControls();
+    buildEmphChips();
+
+    const hook = q('#hook');
+    if (hook) hook.addEventListener('input', () => {
+      setTimeout(() => {
+        if (S.emphWord && wordList().indexOf(S.emphWord) < 0) { S.emphWord = ''; saveEmph(); }
+        buildEmphChips();
+      }, 0);
+    });
+
+    const jump = q('#btnEmphJump');
+    if (jump) jump.onclick = () => {
+      const tab = document.querySelector('.tab[data-tab="font"]');
+      if (tab) tab.click();
+      setTimeout(() => { const b = q('#emphWords'); if (b) b.scrollIntoView({ block: 'center' }); }, 60);
+    };
+
+    q('#btnUndo') && (q('#btnUndo').onclick = () => undo());
+    q('#btnRedo') && (q('#btnRedo').onclick = () => redo());
+
+    ['input', 'change', 'click'].forEach(ev => document.addEventListener(ev, e => {
+      if (busy) return;
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('.app')) return;
+      if (t.closest('.undogrp') || t.closest('#emphWords') || t.closest('#emphModes') || t.closest('#emphColors')) return;
+      push();
+    }, true));
+
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = String(e.key).toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+    }, true);
+
+    paintBtns();
+    T.emph = { setWord: w => { S.emphWord = w; buildEmphChips(); T.renderAll(); }, undo, redo, drawEmph };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 
 </script>
 </body>
