@@ -7648,7 +7648,7 @@ function layoutPref(){
 function layoutSave(v){ try{ lsSet(LAYOUT_KEY, v); }catch(e){} }
 function layoutFor(){
   if(LAYOUT_MODE!=='auto') return LAYOUT_MODE;
-  const ar=(P&&P.width&&P.height)?P.width/P.height:16/9;
+  const ar=(P&&P.width&&P.height)?P.width/P.height:16/9; if((window.innerWidth||0)<=900) return 'port';
   return ar<0.95 ? 'port' : 'land';
 }
 function layoutApply(force){
@@ -7696,7 +7696,7 @@ function layoutMenu(){
       b.onclick=layoutMenu;
     }
     layoutApply(true);
-    window.addEventListener('resize', ()=>{ try{ fitStage(); }catch(e){} }, {passive:true});
+    window.addEventListener('resize', ()=>{ try{ fitStage(); }catch(e){} try{ layoutApply(); }catch(e){} }, {passive:true});
   };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
