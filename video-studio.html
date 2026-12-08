@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MO GAMAL STUDIO — ستوديو المونتاج</title>
+<title>Mo Gamal AI — ستوديو المونتاج</title>
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0e12'/%3E%3Cpath d='M8 22V10l4 6 4-6v12' stroke='%2338bdf8' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Cpath d='M20 22V10l4 6 4-6v12' stroke='%238b5cf6' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -408,7 +408,7 @@ body.lay-port #timeline{max-height:34vh}
 <div id="vsGate" role="dialog" aria-modal="true" aria-label="كلمة السر">
   <div class="vsgcard">
     <div class="vsglogo">M</div>
-    <h2>MO GAMAL</h2>
+    <h2>Mo Gamal AI</h2>
     <p>اكتب كلمة السر عشان تدخل ستوديو المونتاج.</p>
     <input id="vsgpass" type="password" placeholder="كلمة السر" autocomplete="current-password" spellcheck="false">
     <button id="vsgbtn" type="button">دخول</button>
@@ -526,7 +526,7 @@ body.lay-port #timeline{max-height:34vh}
     <div class="brand">
       <div class="mark">M</div>
       <div>
-        <div class="name">MO GAMAL STUDIO</div>
+        <div class="name">Mo Gamal AI</div>
         <div class="sub">ستوديو المونتاج</div>
       </div>
     </div>
@@ -3746,7 +3746,7 @@ function fontPicker(apply, current){
     const on=f.id===cur.id;
     return '<button class="fcard" data-fid="'+f.id+'" style="text-align:right;padding:10px 12px;border:1px solid '+(on?'var(--sky)':'var(--line)')+';border-radius:9px;background:'+(on?'rgba(56,189,248,.08)':'var(--panel2)')+';display:block;width:100%">'+
       '<div style="font-family:\''+f.family+'\';font-weight:'+f.weight+';font-size:26px;line-height:1.75;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">محمد جمال — عنوان</div>'+
-      '<div style="font-family:\''+f.family+'\';font-weight:'+f.weight+';font-size:12px;line-height:1.5;color:var(--muted);margin-top:2px">MO GAMAL STUDIO 2026</div>'+
+      '<div style="font-family:\''+f.family+'\';font-weight:'+f.weight+';font-size:12px;line-height:1.5;color:var(--muted);margin-top:2px">Mo Gamal AI 2026</div>'+
       '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:10.5px;color:var(--muted2)">'+
         '<span style="color:'+(on?'var(--sky)':'var(--muted)')+'">'+esc(f.ar)+' · '+esc(f.en)+'</span><span>'+esc(f.note)+'</span></div>'+
     '</button>';
@@ -3767,7 +3767,7 @@ function fontPicker(apply, current){
 /* font row used by the text inspector */
 function fontRowHTML(tx){
   const f=fontOf(tx.font);
-  const sample='<span style="font-family:'+fontStack(tx.font)+';font-weight:'+(f?f.weight:(tx.weight||400))+';font-size:15px">محمد جمال · MO GAMAL</span>';
+  const sample='<span style="font-family:'+fontStack(tx.font)+';font-weight:'+(f?f.weight:(tx.weight||400))+';font-size:15px">محمد جمال · Mo Gamal AI</span>';
   return '<div class="row"><label>الخط</label><div class="ctl">'+
     '<button id="txFontBtn" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border:1px solid var(--line2);border-radius:6px;background:var(--panel3);text-align:right">'+
       sample+'<span style="font-size:10px;color:var(--muted2);white-space:nowrap">تغيير ▾</span></button></div></div>';
@@ -5607,7 +5607,7 @@ function homeInit(){
   d.id='home';
   d.innerHTML=
     '<div class="hm-top">'+
-      '<div class="hm-brand"><div class="hm-mark">M</div><div><b>MO GAMAL STUDIO</b><span>ستوديو المونتاج</span></div></div>'+
+      '<div class="hm-brand"><div class="hm-mark">M</div><div><b>Mo Gamal AI</b><span>ستوديو المونتاج</span></div></div>'+
       '<div class="hm-user"><i>م</i><span>محمد جمال</span></div>'+
       '<div class="hm-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'+
         '<input id="hmSearch" data-i18n-ph="searchProjects" placeholder="'+t('searchProjects')+'" spellcheck="false"></div>'+
@@ -8058,7 +8058,7 @@ function pluginDialog(){
 function pluginDemoSource(){
   return [
     "window.STUDIO_PLUGIN = {",
-    "  id: 'demo-pack', name: 'حزمة تجريبية', version: '1.0', author: 'MO GAMAL STUDIO',",
+    "  id: 'demo-pack', name: 'حزمة تجريبية', version: '1.0', author: 'Mo Gamal AI',",
     "  register(api){",
     "    api.addEffect({ id:'fx-pl-scan', name:'خطوط سكان', tags:'scanlines تجريبي', params:[{id:'gap',label:'المسافة بين الخطوط',min:2,max:12,step:1,value:3}],",
     "      draw(ctx, env){",
