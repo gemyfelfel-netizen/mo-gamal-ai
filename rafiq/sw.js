@@ -1,4 +1,4 @@
-const CACHE = 'rafiq-v1';
+const CACHE = 'rafiq-v2';
 const ASSETS = [
   './', './index.html', './app.css', './app.js',
   './data/adhkar.js', './data/quran.js',
