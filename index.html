@@ -1679,6 +1679,7 @@ react-dom/cjs/react-dom.production.min.js:
         document.fonts.add(face);
         try { await document.fonts.load('44px FilmCaption'); } catch (e) {}
         try { await document.fonts.load('44px Cairo'); } catch (e) {}
+        try { await document.fonts.load('44px Inter'); } catch (e) {}
         return 'FilmCaption';
       } catch (e) { return null; }
     })();
@@ -1705,7 +1706,7 @@ react-dom/cjs/react-dom.production.min.js:
     if (!text) return;
     ctx.save();
     var naskh = (face ? "'" + face + "', " : '') + "Cairo, 'Noto Naskh Arabic', serif";
-    var latin = "Cairo, " + (face ? "'" + face + "', " : '') + "'Noto Naskh Arabic', serif";
+    var latin = "Inter";
     var hasAr = function (t) { return /[\u0600-\u06FF]/.test(t); };
     ctx.direction = hasAr(text) ? 'rtl' : 'ltr';
     ctx.textAlign = 'center';
