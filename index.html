@@ -1898,6 +1898,7 @@ react-dom/cjs/react-dom.production.min.js:
   }
 
   window.__filmDuration = withDuration;
+  window.__filmCaption = { draw: drawCaption, text: sceneText, preset: captionPreset };
   window.__filmWcx = { ok: ok, render: render };
 })();
 
@@ -1930,4 +1931,106 @@ react-dom/cjs/react-dom.production.min.js:
 })();
 </script>
 
+
+<script>
+/* Caption panel: on/off and size for the film captions, written to the key the renderer reads. */
+(function () {
+  var KEY = 'ais.film.captions.v1';
+  function preset() {
+    var p = { on: true, size: 44 };
+    try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); if (typeof o.on === 'boolean') p.on = o.on; if (typeof o.size === 'number' && o.size >= 12 && o.size <= 120) p.size = o.size; } } catch (e) {}
+    return p;
+  }
+  function save(p) { try { localStorage.setItem(KEY, JSON.stringify({ on: p.on, size: p.size })); } catch (e) {} }
+  function ar(text) { return /[\u0600-\u06FF]/.test(text || ''); }
+  function stripSpeaker(t) {
+    var m = /^([^:：]{1,24})[:：]\s*(.+)$/.exec(t);
+    return m ? m[2] : t;
+  }
+  function firstLine() {
+    var dlg = document.querySelector('.aist-dlg, p.aist-line');
+    if (dlg) { var t = stripSpeaker((dlg.textContent || '').trim()); if (t.length > 3) return t; }
+    var areas = Array.prototype.slice.call(document.querySelectorAll('textarea, input[type=text]'));
+    for (var i = 0; i < areas.length; i++) {
+      var v = (areas[i].value || '').trim();
+      if (v.length > 12 && !/^\d+$/.test(v)) return stripSpeaker(v);
+    }
+    return 'كل مسمار هنا له حكاية تستحق أن تُروى';
+  }
+  function firstImage() {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+    for (var i = 0; i < imgs.length; i++) {
+      var src = imgs[i].currentSrc || imgs[i].src || '';
+      if (/^(blob:|data:image)/.test(src) && imgs[i].naturalWidth > 200) return imgs[i];
+    }
+    var cvs = Array.prototype.slice.call(document.querySelectorAll('canvas'));
+    for (var j = 0; j < cvs.length; j++) {
+      var c = cvs[j];
+      if (c.width < 480 || c.height < 270 || c.id === 'aisCapPreview') continue;
+      if (hasContent(c)) return c;
+    }
+    return null;
+  }
+  function hasContent(src) {
+    try {
+      var t = document.createElement('canvas'); t.width = 8; t.height = 8;
+      var x = t.getContext('2d'); x.drawImage(src, 0, 0, 8, 8);
+      var d = x.getImageData(0, 0, 8, 8).data, lo = 255, hi = 0;
+      for (var i = 0; i < d.length; i += 4) { var l = (d[i] + d[i + 1] + d[i + 2]) / 3; if (l < lo) lo = l; if (l > hi) hi = l; }
+      return (hi - lo) > 12;
+    } catch (e) { return false; }
+  }
+  function exportButton() {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('button'));
+    return btns.filter(function (b) { return /اعمل الفيديو|Make the video|اعمل الفيديو دلوقتي/i.test(b.textContent || ''); })[0] || null;
+  }
+  function build() {
+    var btn = exportButton();
+    if (!btn || document.getElementById('aisCaptionPanel')) return;
+    var p = preset();
+    var box = document.createElement('div');
+    box.id = 'aisCaptionPanel';
+    box.dir = 'rtl';
+    box.style.cssText = 'margin:14px 0;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.03);font:14px/1.5 system-ui,sans-serif;color:inherit;flex:1 0 100%;order:-1';
+    var head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;gap:10px;justify-content:space-between';
+    var lab = document.createElement('label');
+    lab.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer';
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = p.on; cb.id = 'aisCapOn';
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode('كابشن على الفيديو (Captions)'));
+    var rng = document.createElement('input'); rng.type = 'range'; rng.min = '28'; rng.max = '72'; rng.step = '2'; rng.value = String(p.size); rng.id = 'aisCapSize'; rng.style.width = '120px';
+    var val = document.createElement('span'); val.textContent = p.size + 'px'; val.id = 'aisCapVal';
+    head.appendChild(lab); head.appendChild(rng); head.appendChild(val);
+    var cv = document.createElement('canvas'); cv.id = 'aisCapPreview';
+    cv.style.cssText = 'width:100%;max-width:420px;display:block;margin:10px auto 0;border-radius:8px;background:#111';
+    cv.width = 640; cv.height = 360;
+    box.appendChild(head); box.appendChild(cv);
+    btn.parentNode.insertBefore(box, btn);
+    function draw() {
+      var x = cv.getContext('2d');
+      x.clearRect(0, 0, cv.width, cv.height);
+      var img = firstImage();
+      var iw = img ? (img.naturalWidth || img.width) : 0, ih = img ? (img.naturalHeight || img.height) : 0;
+      if (img && iw > 0 && ih > 0) { var s = Math.max(cv.width / iw, cv.height / ih); var w = iw * s, h = ih * s; try { x.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h); } catch (e) {} }
+      else { var g = x.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#1b2416'); g.addColorStop(1, '#3a3226'); x.fillStyle = g; x.fillRect(0, 0, cv.width, cv.height); }
+      if (!cb.checked) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, cv.height - 46, cv.width, 46); x.fillStyle = '#FBF3E4'; x.font = '15px Inter, sans-serif'; x.textAlign = 'center'; x.fillText('الكابشن مقفول - captions off', cv.width / 2, cv.height - 16); return; }
+      var txt = firstLine();
+      var scaled = Math.round(p.size * cv.height / 1080);
+      if (window.__filmCaption) window.__filmCaption.draw(x, txt, cv.width, cv.height, scaled, 'FilmCaption');
+      else { x.fillStyle = '#FBF3E4'; x.font = scaled + 'px Inter, sans-serif'; x.textAlign = 'center'; x.fillText(txt, cv.width / 2, cv.height * 0.87); }
+    }
+    cb.addEventListener('change', function () { p.on = cb.checked; save(p); draw(); });
+    rng.addEventListener('input', function () { p.size = Number(rng.value); val.textContent = p.size + 'px'; save(p); draw(); });
+    var t = 0;
+    function refresh() { draw(); clearTimeout(t); t = setTimeout(refresh, 1200); }
+    refresh();
+    window.__aisCaptionPanel = { draw: draw, preset: preset };
+  }
+  var mo = new MutationObserver(function () { build(); });
+  mo.observe(document.body, { childList: true, subtree: true });
+  build();
+})();
+
+</script>
 </body></html>
