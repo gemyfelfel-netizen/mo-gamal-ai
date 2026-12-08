@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mo Gamal AI — استوديو الصور الاحترافي</title>
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d5dfc'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif'%3EM%3C/text%3E%3C/svg%3E" />
+<style>
+  @font-face{font-family:'CairoLocal';font-style:normal;font-weight:400 900;font-display:swap;src:url('photo-studio/fonts/cairo/Cairo.ttf') format('truetype')}
+  :root{--bg:#080B14;--card:#151E30;--line:#243048;--text:#F4F7FF;--muted:#929DB2;--cyan:#00D5FF;--violet:#B15CFF;--amber:#FBBF24}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#1a1330 0%,transparent 60%),var(--bg);color:var(--text);font-family:'CairoLocal','Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif;line-height:1.8;min-height:100vh;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);background:rgba(8,11,20,.85);backdrop-filter:blur(8px);flex-wrap:wrap;flex:0 0 auto}
+  .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;font-weight:800;color:#06101f;font-size:19px;flex:0 0 auto}
+  .brand b{font-size:16px;display:block;line-height:1.25}.brand span{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}.spacer{flex:1 1 auto}
+  .nav{display:flex;gap:8px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--text);text-decoration:none;font-size:13px;white-space:nowrap;font-family:inherit;cursor:pointer}
+  .btn:hover{border-color:var(--cyan)}.btn.primary{background:linear-gradient(135deg,#0ea5e9,#7c3aed);border-color:transparent;font-weight:700;color:#fff}.btn.round{width:38px;padding:0;border-radius:50%;font-size:15px}
+  main{width:min(920px,100%);margin:0 auto;padding:20px 18px 28px;flex:1}
+  .intro,.details,.phonecard{background:rgba(11,16,32,.92);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:16px;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+  .intro[hidden]{display:none}.intro .lead{font-size:15px;line-height:1.8;margin:0 0 8px}.intro p{font-size:13.5px;line-height:1.75;margin:0 0 8px;color:#d6dded}.intro .acts{display:flex;gap:9px;align-items:center;margin-top:12px;flex-wrap:wrap}.hint{font-size:12px;color:var(--muted)}
+  h1{font-size:22px;margin:0 0 8px}h2{font-size:16px;margin:0 0 9px;color:var(--amber)}.details ul{margin:0;padding-inline-start:22px}.details li{font-size:13.5px;line-height:1.8;color:#d6dded;margin-bottom:6px}.details li:last-child{margin-bottom:0}
+  .open{display:flex;justify-content:center;margin:18px 0}.open .btn{min-height:44px;padding:0 20px;font-size:14px}
+  .phonecard{display:none;text-align:center;padding:22px 20px}.phonecard .ic{width:48px;height:48px;border-radius:14px;margin:0 auto 12px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(0,213,255,.18),rgba(177,92,255,.2));border:1px solid rgba(177,92,255,.35)}.phonecard svg{width:24px;height:24px;stroke:var(--cyan);fill:none;stroke-width:1.7}.phonecard h2{color:var(--text);font-size:18px}.phonecard p{font-size:13.5px;color:#cfd8ea;margin:0 0 12px}
+  footer{padding:9px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#0b1020}footer a{color:var(--cyan);text-decoration:none}footer .credit b{color:#dfe6f5;font-weight:600}
+  @media(max-width:700px){header{padding:8px 12px;gap:8px}.brand span{display:none}.brand b{font-size:14px}.nav .label{display:none}.nav .btn.round{width:36px}main{padding:14px 12px 22px}.intro,.details{padding:14px}.open{display:none}.phonecard{display:block}footer{padding:8px 12px;gap:9px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">M</div>
+  <div class="brand"><b>Mo Gamal AI — استوديو الصور الاحترافي</b><span>LightCraft من ArtCraft · نسخة تجريبية (بيتا)</span></div>
+  <div class="spacer"></div>
+  <nav class="nav" aria-label="روابط الموقع">
+    <a class="btn round" href="index.html" title="رجوع للمشاريع" aria-label="رجوع للمشاريع">⌂<span class="label"> رجوع للمشاريع</span></a>
+    <a class="btn round" href="artcraft.html" title="عن الأدوات دي" aria-label="عن الأدوات دي">؟<span class="label"> عن الأدوات دي</span></a>
+  </nav>
+</header>
+<main>
+  <section class="intro" id="intro">
+    <p class="lead">مكتبة صور ومعمل تحميض جوه المتصفح، من غير تثبيت.</p>
+    <p>النسخة دي هي LightCraft من فريق ArtCraft، مفتوح المصدر، وبنستضيفه زي ما هو من غير أي تعديل.</p>
+    <p>نسخة تجريبية (بيتا) — الفريق نفسه بيسمّي نسخة المتصفح تجريبية.</p>
+    <p>أول مرة تفتحه بيحمّل حوالي ١٥ ميجا، فاستنى شوية. بعد كده بيفتح على طول.</p>
+    <p>المحرر بيفتح في صفحة كاملة، والمكتبة بتتخزن في المتصفح ده.</p>
+    <p>المحرر من جوه بالإنجليزي: مفيش نسخة عربية من البرنامج ده، لا في المتصفح ولا على الديسكتوب.</p>
+    <div class="acts"><button type="button" class="btn primary" id="ok">تمام</button><span class="hint">لو قفلت المقدمة، زر «؟» فوق بيرجّعها في أي وقت.</span></div>
+  </section>
+  <section class="details">
+    <h2>اعرف قبل ما تبدأ</h2>
+    <ul>
+      <li>صورك بتتخزن في المتصفح اللي إنت فاتح منه، على الجهاز ده. مش بترفع على أي سيرفر، ومش بتتنقل معاك لجهاز تاني ولا لمتصفح تاني.</li>
+      <li>لو مسحت بيانات الموقع، أو فتحت من نافذة خاصة، الصور بتمشي معاها. خد نسخة احتياطية: File ▸ Back Up Library بيطلع ملف على جهازك، وFile ▸ Restore Library بيرجّعه.</li>
+      <li>افتح تاب واحد بس في نفس الوقت: البرنامج مش بيمنع تابين يكتبوا في نفس المكتبة، وآخر واحد بيحفظ هو اللي بيفضل.</li>
+      <li>ملفات RAW بتتقرا، بس معالجة الألوان لسه مش مظبوطة لكل الكاميرات. الفريق بيقول إنه مناسب أكتر لـ JPEG وDNG وكاميرات سوني وباناسونيك وفوجي ونيكون وكانون القديمة.</li>
+      <li>التصدير على المعالج، فبياخد وقت.</li>
+      <li>محتاج متصفح حديث فيه WebGL2.</li>
+      <li>الخط الصيني مش معانا في التحميل: ١٦ ميجا مش محتاجينها، فمش بتنزل معاك. لو حبيت تشغّل الواجهة صيني، الحروف هتكون ناقصة.</li>
+    </ul>
+  </section>
+  <div class="open"><a class="btn primary" href="./light-studio/">افتح استوديو الصور</a></div>
+  <section class="phonecard">
+    <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/></svg></div>
+    <h2>الاستوديو ده محتاج كمبيوتر</h2>
+    <p>استوديو الصور الاحترافي محتاج شاشة كمبيوتر. افتح الموقع على الكمبيوتر عشان تستخدمه.</p>
+    <a class="btn" href="index.html">رجوع للمشاريع</a>
+  </section>
+</main>
+<footer>
+  <span class="credit"><b>LightCraft — based on LightCraft by the ArtCraft team</b></span>
+  <a href="light-studio/NOTICE">NOTICE</a>
+  <a href="light-studio/LICENSE-APACHE">LICENSE-APACHE</a>
+  <a href="light-studio/LICENSE-MIT">LICENSE-MIT</a>
+  <a href="artcraft.html">عن الأدوات دي</a>
+</footer>
+<script>
+(function(){var KEY='mgLightIntro', intro=document.getElementById('intro'), ok=document.getElementById('ok');var open=true;try{open=localStorage.getItem(KEY)!=='1'}catch(e){}intro.hidden=!open;ok.addEventListener('click',function(){intro.hidden=true;try{localStorage.setItem(KEY,'1')}catch(e){}})})();
+</script>
+</body>
+</html>
