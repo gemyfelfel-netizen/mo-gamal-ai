@@ -1659,8 +1659,87 @@ react-dom/cjs/react-dom.production.min.js:
   };
   function uintElPayload(v) { if (v === 0) return new Uint8Array([0]); var a = []; while (v > 0) { a.unshift(v & 0xff); v = Math.floor(v / 256); } return new Uint8Array(a); }
 
+  var CAPTION_KEY = 'ais.film.captions.v1';
+  function captionPreset() {
+    var p = { on: true, size: 44 };
+    try {
+      var raw = localStorage.getItem(CAPTION_KEY);
+      if (raw) { var o = JSON.parse(raw); if (typeof o.on === 'boolean') p.on = o.on; if (typeof o.size === 'number' && o.size >= 12 && o.size <= 120) p.size = o.size; }
+    } catch (e) {}
+    return p;
+  }
+  var fontReady = null;
+  function loadCaptionFont() {
+    if (fontReady) return fontReady;
+    fontReady = (async function () {
+      try {
+        if (!window.FontFace || !document.fonts) return null;
+        var face = new FontFace('FilmCaption', "url('fonts/naskh/NotoNaskhArabic.ttf')");
+        await face.load();
+        document.fonts.add(face);
+        try { await document.fonts.load('44px FilmCaption'); } catch (e) {}
+        return 'FilmCaption';
+      } catch (e) { return null; }
+    })();
+    return fontReady;
+  }
+  function sceneText(scene) {
+    if (!scene) return '';
+    var d = scene.dialogue;
+    if (typeof d === 'string') return d.trim();
+    if (Array.isArray(d)) return d.map(function (x) { return (x && (x.line || x.text)) || ''; }).filter(Boolean).join(' ').trim();
+    return '';
+  }
+  function wrapLines(ctx, text, maxW) {
+    var words = text.split(/\s+/).filter(Boolean), lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var t = cur ? cur + ' ' + words[i] : words[i];
+      if (!cur || ctx.measureText(t).width <= maxW) cur = t;
+      else { lines.push(cur); cur = words[i]; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function drawCaption(ctx, text, W, H, size, face) {
+    if (!text) return;
+    ctx.save();
+    ctx.direction = /[\u0600-\u06FF]/.test(text) ? 'rtl' : 'ltr';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = size + "px " + (face ? "'" + face + "', " : '') + "'Noto Naskh Arabic', serif";
+    var lines = wrapLines(ctx, text, W * 0.40);
+    if (lines.length > 3) lines = lines.slice(0, 3);
+    var lh = Math.round(size * 1.35);
+    var lastY = Math.round(H * 0.90);
+    var firstY = lastY - (lines.length - 1) * lh;
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = Math.round(size * 0.22);
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#FBF3E4';
+    for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], W / 2, firstY + i * lh);
+    ctx.restore();
+  }
+  // Music bed hook. There is no track in the repo yet; when one exists this mixes it
+  // under the narration at the given level, and with no track it does nothing.
+  async function mixMusic(oc, music) {
+    if (!music || !music.buffer) return;
+    var src = oc.createBufferSource();
+    src.buffer = music.buffer;
+    var gain = oc.createGain();
+    var lvl = Math.pow(10, (music.db == null ? -20 : music.db) / 20);
+    var start = music.startSec == null ? 4 : music.startSec;
+    var ramp = music.rampSec == null ? 1.5 : music.rampSec;
+    gain.gain.setValueAtTime(0.0001, 0);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(lvl, start + ramp);
+    src.connect(gain); gain.connect(oc.destination);
+    src.start(0);
+  }
+
   async function render(cfg) {
     var W = cfg.width || 1920, H = cfg.height || 1080, fps = cfg.fps || 30;
+    var cap = captionPreset();
+    var capFace = cap.on ? await loadCaptionFont() : null;
     var scenes = cfg.scenes, images = cfg.images || [], audio = cfg.audio || [];
     var canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     var ctx = canvas.getContext('2d');
@@ -1685,6 +1764,7 @@ react-dom/cjs/react-dom.production.min.js:
         var src = oc.createBufferSource(); src.buffer = audio[s]; src.connect(oc.destination);
         src.start(plan[s + 1].start / 1000);
       }
+      await mixMusic(oc, cfg.music);
       audioBuffer = await oc.startRendering();
     }
 
@@ -1719,6 +1799,10 @@ react-dom/cjs/react-dom.production.min.js:
         ctx.globalAlpha = 1;
       } else {
         paint(ctx, seg, prog);
+      }
+      if (cap.on && seg.kind === 'scene') {
+        var capSize = Math.round(cap.size * (H / 1080));
+        drawCaption(ctx, sceneText(scenes[seg.index]), W, H, capSize, capFace);
       }
       var vf = new VideoFrame(canvas, { timestamp: Math.round(tMs * 1000), duration: frameUs });
       venc.encode(vf, { keyFrame: f % (fps * 2) === 0 });
