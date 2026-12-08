@@ -1679,7 +1679,7 @@ react-dom/cjs/react-dom.production.min.js:
         document.fonts.add(face);
         try { await document.fonts.load('44px FilmCaption'); } catch (e) {}
         try { await document.fonts.load('44px Cairo'); } catch (e) {}
-        try { await document.fonts.load('44px Inter'); } catch (e) {}
+        try { await document.fonts.load('700 44px Poppins'); } catch (e) {}
         return 'FilmCaption';
       } catch (e) { return null; }
     })();
@@ -1706,12 +1706,13 @@ react-dom/cjs/react-dom.production.min.js:
     if (!text) return;
     ctx.save();
     var naskh = (face ? "'" + face + "', " : '') + "Cairo, 'Noto Naskh Arabic', serif";
-    var latin = "Inter";
     var hasAr = function (t) { return /[\u0600-\u06FF]/.test(t); };
+    var arFont = size + "px " + naskh;
+    var laFont = "700 " + size + "px Poppins";
     ctx.direction = hasAr(text) ? 'rtl' : 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = size + "px " + (hasAr(text) ? naskh : latin);
+    ctx.font = hasAr(text) ? arFont : laFont;
     var lines = wrapLines(ctx, text, W * 0.40);
     if (lines.length > 3) lines = lines.slice(0, 3);
     var lh = Math.round(size * 1.35);
@@ -1723,7 +1724,7 @@ react-dom/cjs/react-dom.production.min.js:
     ctx.fillStyle = '#FBF3E4';
     for (var i = 0; i < lines.length; i++) {
       var ln = lines[i];
-      ctx.font = size + "px " + (hasAr(ln) ? naskh : latin);
+      ctx.font = hasAr(ln) ? arFont : laFont;
       ctx.direction = hasAr(ln) ? 'rtl' : 'ltr';
       ctx.fillText(ln, W / 2, firstY + i * lh);
     }
