@@ -1,4 +1,4 @@
-const CACHE = 'rafiq-v2';
+const CACHE = 'rafiq-v3';
 const ASSETS = [
   './', './index.html', './app.css', './app.js',
   './data/adhkar.js', './data/quran.js',
@@ -13,8 +13,23 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim())
   );
 });
+function isShell(url) {
+  return /\.(?:html|css|js)$/.test(url.pathname) || url.pathname.endsWith('/');
+}
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== location.origin) return;
+  if (isShell(url)) {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(event.request, copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match(event.request).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((hit) => hit || fetch(event.request).then((res) => {
       const copy = res.clone();

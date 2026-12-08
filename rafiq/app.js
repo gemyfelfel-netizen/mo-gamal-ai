@@ -1013,9 +1013,12 @@
             cur = { title: '', body: [] };
         }
         lines.forEach(function (ln) {
-            var t = ln.trim();
-            var isHead = t.length > 0 && t.length <= 60 && HEAD_RE.test(t) && !/[.:،؛]$/.test(t);
-            if (isHead && cur.body.join('').trim().length > 200) {
+            var raw = ln.trim();
+            var marked = /^#{1,6}\s/.test(raw) || /^={2,}.*={2,}$/.test(raw) || /^\*\*.*\*\*$/.test(raw);
+            var t = raw.replace(/^[=#*\s]+/, '').replace(/[=#*\s]+$/, '');
+            var isHead = t.length > 0 && t.length <= 60 && (marked || HEAD_RE.test(t)) && !/[.:،؛]$/.test(t);
+            var bodyLen = cur.body.join('').trim().length;
+            if (isHead && ((marked && bodyLen > 0) || bodyLen > 200)) {
                 flush();
                 cur.title = t;
             } else {
