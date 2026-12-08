@@ -10,7 +10,8 @@
     --glass-border: rgba(255, 255, 255, 0.10);
     --text: #F7F5EF;
     --text-2: rgba(247, 245, 239, 0.72);
-    --text-3: rgba(247, 245, 239, 0.45);
+    --text-3: rgba(247, 245, 239, 0.55);
+    --nav-idle: rgba(247, 245, 239, 0.66);
     --page: #101B17;
     --card: var(--glass);
     --radius: 20px;
@@ -27,7 +28,8 @@ html[data-theme="light"] {
     --glass-border: rgba(13, 73, 56, 0.10);
     --text: #092F27;
     --text-2: rgba(9, 47, 39, 0.68);
-    --text-3: rgba(9, 47, 39, 0.42);
+    --text-3: rgba(9, 47, 39, 0.70);
+    --nav-idle: rgba(9, 47, 39, 0.75);
     --page: #F7F5EF;
     --card: rgba(255, 255, 255, 0.55);
     --ok: #2F7D63;
@@ -338,13 +340,13 @@ html[data-theme="light"] .nav { background: rgba(247, 245, 239, 0.9); }
     gap: 3px;
     background: none;
     border: 0;
-    color: var(--text-3);
+    color: var(--nav-idle);
     font-family: var(--font);
     font-size: 0.7rem;
     cursor: pointer;
 }
 .nav button .ico { font-size: 1.15rem; }
-.nav button[aria-current="page"] { color: var(--gold); }
+.nav button[aria-current="page"] { color: var(--gold-text); }
 
 .ayah { font-family: var(--quran-font); font-size: 1.45rem; line-height: 2.6; margin: 0 0 18px; text-align: right; word-spacing: normal; }
 .ayah .keep { white-space: nowrap; }
