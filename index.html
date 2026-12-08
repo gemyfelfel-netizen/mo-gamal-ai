@@ -1943,6 +1943,11 @@ react-dom/cjs/react-dom.production.min.js:
   }
   function save(p) { try { localStorage.setItem(KEY, JSON.stringify({ on: p.on, size: p.size })); } catch (e) {} }
   function ar(text) { return /[\u0600-\u06FF]/.test(text || ''); }
+  function lang() { try { return localStorage.getItem('ais.lang.v1') === 'ar' ? 'ar' : 'en'; } catch (e) { return 'en'; } }
+  var COPY = {
+    ar: { title: 'كابشن على الفيديو', off: 'الكابشن مقفول', px: 'بكسل' },
+    en: { title: 'Captions on the video', off: 'Captions off', px: 'px' }
+  };
   function stripSpeaker(t) {
     var m = /^([^:：]{1,24})[:：]\s*(.+)$/.exec(t);
     return m ? m[2] : t;
@@ -1998,7 +2003,8 @@ react-dom/cjs/react-dom.production.min.js:
     lab.style.cssText = 'display:flex;align-items:center;gap:8px;cursor:pointer';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = p.on; cb.id = 'aisCapOn';
     lab.appendChild(cb);
-    lab.appendChild(document.createTextNode('كابشن على الفيديو (Captions)'));
+    var labText = document.createTextNode('');
+    lab.appendChild(labText);
     var rng = document.createElement('input'); rng.type = 'range'; rng.min = '28'; rng.max = '72'; rng.step = '2'; rng.value = String(p.size); rng.id = 'aisCapSize'; rng.style.width = '120px';
     var val = document.createElement('span'); val.textContent = p.size + 'px'; val.id = 'aisCapVal';
     head.appendChild(lab); head.appendChild(rng); head.appendChild(val);
@@ -2007,6 +2013,12 @@ react-dom/cjs/react-dom.production.min.js:
     cv.width = 640; cv.height = 360;
     box.appendChild(head); box.appendChild(cv);
     btn.parentNode.insertBefore(box, btn);
+    function syncCopy() {
+      var c = COPY[lang()];
+      labText.nodeValue = c.title;
+      box.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+      val.textContent = p.size + ' ' + c.px;
+    }
     function draw() {
       var x = cv.getContext('2d');
       x.clearRect(0, 0, cv.width, cv.height);
@@ -2014,16 +2026,16 @@ react-dom/cjs/react-dom.production.min.js:
       var iw = img ? (img.naturalWidth || img.width) : 0, ih = img ? (img.naturalHeight || img.height) : 0;
       if (img && iw > 0 && ih > 0) { var s = Math.max(cv.width / iw, cv.height / ih); var w = iw * s, h = ih * s; try { x.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h); } catch (e) {} }
       else { var g = x.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#1b2416'); g.addColorStop(1, '#3a3226'); x.fillStyle = g; x.fillRect(0, 0, cv.width, cv.height); }
-      if (!cb.checked) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, cv.height - 46, cv.width, 46); x.fillStyle = '#FBF3E4'; x.font = '15px Inter, sans-serif'; x.textAlign = 'center'; x.fillText('الكابشن مقفول - captions off', cv.width / 2, cv.height - 16); return; }
+      if (!cb.checked) { x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, cv.height - 46, cv.width, 46); x.fillStyle = '#FBF3E4'; x.font = '15px Inter, sans-serif'; x.textAlign = 'center'; x.fillText(COPY[lang()].off, cv.width / 2, cv.height - 16); return; }
       var txt = firstLine();
       var scaled = Math.round(p.size * cv.height / 1080);
       if (window.__filmCaption) window.__filmCaption.draw(x, txt, cv.width, cv.height, scaled, 'FilmCaption');
       else { x.fillStyle = '#FBF3E4'; x.font = scaled + 'px Inter, sans-serif'; x.textAlign = 'center'; x.fillText(txt, cv.width / 2, cv.height * 0.87); }
     }
     cb.addEventListener('change', function () { p.on = cb.checked; save(p); draw(); });
-    rng.addEventListener('input', function () { p.size = Number(rng.value); val.textContent = p.size + 'px'; save(p); draw(); });
+    rng.addEventListener('input', function () { p.size = Number(rng.value); save(p); syncCopy(); draw(); });
     var t = 0;
-    function refresh() { draw(); clearTimeout(t); t = setTimeout(refresh, 1200); }
+    function refresh() { syncCopy(); draw(); clearTimeout(t); t = setTimeout(refresh, 1200); }
     refresh();
     window.__aisCaptionPanel = { draw: draw, preset: preset };
   }
