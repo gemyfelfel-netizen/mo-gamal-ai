@@ -1678,6 +1678,7 @@ react-dom/cjs/react-dom.production.min.js:
         await face.load();
         document.fonts.add(face);
         try { await document.fonts.load('44px FilmCaption'); } catch (e) {}
+        try { await document.fonts.load('44px Cairo'); } catch (e) {}
         return 'FilmCaption';
       } catch (e) { return null; }
     })();
@@ -1703,10 +1704,13 @@ react-dom/cjs/react-dom.production.min.js:
   function drawCaption(ctx, text, W, H, size, face) {
     if (!text) return;
     ctx.save();
-    ctx.direction = /[\u0600-\u06FF]/.test(text) ? 'rtl' : 'ltr';
+    var naskh = (face ? "'" + face + "', " : '') + "Cairo, 'Noto Naskh Arabic', serif";
+    var latin = "Cairo, " + (face ? "'" + face + "', " : '') + "'Noto Naskh Arabic', serif";
+    var hasAr = function (t) { return /[\u0600-\u06FF]/.test(t); };
+    ctx.direction = hasAr(text) ? 'rtl' : 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = size + "px " + (face ? "'" + face + "', " : '') + "'Noto Naskh Arabic', serif";
+    ctx.font = size + "px " + (hasAr(text) ? naskh : latin);
     var lines = wrapLines(ctx, text, W * 0.40);
     if (lines.length > 3) lines = lines.slice(0, 3);
     var lh = Math.round(size * 1.35);
@@ -1716,7 +1720,12 @@ react-dom/cjs/react-dom.production.min.js:
     ctx.shadowBlur = Math.round(size * 0.22);
     ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#FBF3E4';
-    for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], W / 2, firstY + i * lh);
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      ctx.font = size + "px " + (hasAr(ln) ? naskh : latin);
+      ctx.direction = hasAr(ln) ? 'rtl' : 'ltr';
+      ctx.fillText(ln, W / 2, firstY + i * lh);
+    }
     ctx.restore();
   }
   // Music bed hook. There is no track in the repo yet; when one exists this mixes it
