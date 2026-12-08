@@ -2,6 +2,7 @@
     --emerald: #0D4938;
     --deep: #092F27;
     --gold: #D5B36A;
+    --gold-text: #D5B36A;
     --gold-soft: rgba(213, 179, 106, 0.35);
     --ivory: #F7F5EF;
     --dark: #101B17;
@@ -32,6 +33,7 @@ html[data-theme="light"] {
     --ok: #2F7D63;
     --warn: #A9701F;
     --err: #B4472F;
+    --gold-text: #7A5A18;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -77,7 +79,7 @@ html[data-scale="xl"] { font-size: 21px; }
 .topbar .sub { font-size: 0.8rem; color: var(--text-2); }
 .brand { display: flex; flex-direction: column; gap: 2px; }
 .brand-mark { font-size: 1.1rem; font-weight: 700; letter-spacing: 0; }
-.brand-tag { font-size: 0.72rem; color: var(--gold); }
+.brand-tag { font-size: 0.72rem; color: var(--gold-text); }
 
 .iconbtn {
     width: 44px;
@@ -116,7 +118,7 @@ p.note { color: var(--text-2); font-size: 0.85rem; line-height: 24px; }
 .next-prayer .label { font-size: 0.78rem; color: var(--text-2); }
 .next-prayer .name { font-size: 1.15rem; font-weight: 600; }
 .next-prayer .time { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
-.next-prayer .left { font-size: 0.85rem; color: var(--gold); }
+.next-prayer .left { font-size: 0.85rem; color: var(--gold-text); }
 
 .times { display: flex; flex-direction: column; margin: 4px -16px -6px; }
 .time-row {
@@ -134,7 +136,7 @@ p.note { color: var(--text-2); font-size: 0.85rem; line-height: 24px; }
 .time-row.active .tname, .time-row.active .tval { color: var(--gold); }
 .time-row .state { font-size: 0.7rem; color: var(--text-3); margin-inline-start: 8px; }
 
-.shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.shortcuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .shortcut {
     display: flex;
     flex-direction: column;
@@ -346,8 +348,8 @@ html[data-theme="light"] .nav { background: rgba(247, 245, 239, 0.9); }
 
 .ayah { font-family: var(--quran-font); font-size: 1.45rem; line-height: 2.6; margin: 0 0 18px; text-align: right; word-spacing: normal; }
 .ayah .keep { white-space: nowrap; }
-.ayah .mark { display: inline-block; white-space: nowrap; color: var(--gold); font-family: var(--font); font-size: 0.62em; line-height: 1.7; padding: 0 7px; margin: 0 6px; border: 1px solid rgba(212,175,55,0.55); border-radius: 999px; vertical-align: middle; }
-.ayah b { color: var(--gold); font-size: 0.9rem; font-weight: 400; font-family: var(--font); }
+.ayah .mark { display: inline-block; white-space: nowrap; color: var(--gold-text); font-family: var(--font); font-size: 0.62em; line-height: 1.7; padding: 0 7px; margin: 0 6px; border: 1px solid rgba(212,175,55,0.55); border-radius: 999px; vertical-align: middle; }
+.ayah b { color: var(--gold-text); font-size: 0.9rem; font-weight: 400; font-family: var(--font); }
 .surah-head { text-align: center; margin: 8px 0 20px; }
 .surah-head .sname { font-size: 1.3rem; font-weight: 700; }
 .surah-head .smeta { font-size: 0.78rem; color: var(--text-2); }
@@ -379,7 +381,7 @@ html[data-motion="reduce"] .fade-in { animation: none; }
 /* ---- Quran hub, marks, reader tools, library ---- */
 .seg { margin-top: 14px; }
 .chip { font-size: 0.7rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
-.chip.on { border-color: var(--gold-soft); color: var(--gold); background: rgba(213,179,106,0.12); }
+.chip.on { border-color: var(--gold-soft); color: var(--gold-text); background: rgba(213,179,106,0.12); }
 .list-item.block { display: block; width: 100%; text-align: start; }
 .linkish { background: none; border: 0; color: var(--text); font: inherit; padding: 0; text-align: start; }
 .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; padding: 7px 0; border-top: 1px solid var(--line); }
@@ -388,15 +390,15 @@ html[data-motion="reduce"] .fade-in { animation: none; }
 .iconbtn.small { width: 34px; height: 34px; font-size: 0.85rem; }
 .reader-tools { display: flex; gap: 8px; margin: 0 0 10px; }
 .reader-tools .tool { flex: 1; padding: 9px 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--text-2); font-family: var(--font); font-size: 0.9rem; }
-.reader-tools .tool:last-child { flex: 1.4; color: var(--gold); border-color: var(--gold-soft); }
+.reader-tools .tool:last-child { flex: 1.4; color: var(--gold-text); border-color: var(--gold-soft); }
 .quran-card[data-qf-size="sm"] .ayah { font-size: 1.25rem; line-height: 2.5; }
 .quran-card[data-qf-size="md"] .ayah { font-size: 1.45rem; line-height: 2.6; }
 .quran-card[data-qf-size="lg"] .ayah { font-size: 1.7rem; line-height: 2.75; }
-.basmala { text-align: center; font-family: var(--quran-font); font-size: 1.15rem; color: var(--gold); margin: 0 0 14px; }
+.basmala { text-align: center; font-family: var(--quran-font); font-size: 1.15rem; color: var(--gold-text); margin: 0 0 14px; }
 
 /* ---- Sami ---- */
 .sami-note { background: rgba(213,179,106,0.10); border: 1px solid var(--gold-soft); border-radius: 14px; padding: 10px 13px; font-size: 0.8rem; color: var(--text-2); line-height: 1.7; margin-bottom: 14px; }
-.sami-note b { color: var(--gold); font-weight: 600; }
+.sami-note b { color: var(--gold-text); font-weight: 600; }
 #thread { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .bubble { max-width: 88%; padding: 11px 14px; border-radius: 16px; font-size: 0.92rem; line-height: 1.75; }
 .bubble.me { align-self: flex-start; background: rgba(213,179,106,0.16); border: 1px solid var(--gold-soft); }
@@ -449,3 +451,36 @@ input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(0.8); }
 [data-theme="light"] .bubble.sami { background: #ffffff; }
 [data-theme="light"] .chip-q { background: #ffffff; }
 [data-theme="light"] .composer input { background: #ffffff; }
+
+[data-theme="light"] .linkish[style] { color: var(--gold-text) !important; }
+[data-theme="light"] .ayah .mark { border-color: rgba(122,90,24,0.55); }
+[data-theme="light"] .chip.on { background: rgba(122,90,24,0.10); }
+
+@media (max-width: 359px) { .shortcuts { grid-template-columns: repeat(3, 1fr); } }
+.shortcut { padding-inline: 4px; }
+
+/* ————— قارئ الكتب ————— */
+.tool { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.03); color: var(--text-2); font-family: var(--font); font-size: 0.85rem; cursor: pointer; }
+.tool:active { transform: scale(0.98); }
+.rd-panel { margin-top: 10px; max-height: 340px; overflow: auto; }
+.rd-body { margin-top: 4px; }
+.rd-ch { margin: 0 0 18px; }
+.rd-title { font-size: 0.98rem; color: var(--gold-text); margin: 20px 0 8px; font-weight: 600; }
+.rd-text { font-family: var(--font); font-size: 1.02rem; line-height: 2.05; text-align: right; word-spacing: normal; margin: 0; white-space: normal; }
+.rd-text mark.hl { background: rgba(213, 179, 106, 0.30); color: inherit; border-radius: 4px; padding: 0 2px; }
+[data-theme="light"] .rd-text mark.hl { background: rgba(122, 90, 24, 0.18); }
+.rd-selbar { position: fixed; inset-inline: 10px; bottom: 86px; z-index: 40; display: flex; flex-direction: column; gap: 8px;
+    padding: 10px; border-radius: 16px; border: 1px solid var(--gold-soft); background: var(--page); box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+.rd-selbar[hidden] { display: none; }
+.rd-selbtns { display: flex; gap: 8px; }
+.rd-selbtns .tool { flex: 1; }
+.rd-selbtns .tool:last-child { color: var(--gold-text); border-color: var(--gold-soft); }
+.rd-quote { color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; line-height: 1.6; }
+.rd-actions { display: flex; gap: 8px; margin-top: 8px; }
+.rd-actions .tool { padding: 6px 12px; }
+#book-file { width: 100%; font-family: var(--font); font-size: 0.82rem; color: var(--text-2); }
+#rd-note-input { margin-top: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; pointer-events: none; }
+.btn-add { display: block; text-align: center; padding: 11px 12px; margin: 2px 0 0; border: 1px dashed var(--gold-soft); border-radius: 14px; color: var(--gold-text); font-size: 0.9rem; cursor: pointer; }
+.btn-add:active { background: rgba(213, 179, 106, 0.10); }
