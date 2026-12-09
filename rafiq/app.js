@@ -1284,7 +1284,11 @@
                 if (idx < 0) break;
                 var s = nm.map[idx];
                 var e = nm.map[Math.min(nm.map.length - 1, idx + needle.length - 1)] + 1;
-                hits.push({ ch: c, start: s, end: e, snippet: src.slice(Math.max(0, s - 40), Math.min(src.length, e + 40)).replace(/\s+/g, ' ') });
+                var a = Math.max(0, s - 40), b = Math.min(src.length, e + 40);
+                var piece = src.slice(a, b);
+                if (a > 0) piece = piece.replace(/^\S*\s/, '… ');
+                if (b < src.length) piece = piece.replace(/\s\S*$/, ' …');
+                hits.push({ ch: c, start: s, end: e, snippet: piece.replace(/\s+/g, ' ') });
                 from = idx + needle.length;
             }
         }
