@@ -689,6 +689,12 @@ svg{display:block}
 #wsScene .scrow{display:flex;gap:4px;align-items:center}
 #wsScene .scx{width:24px;height:24px;border-radius:7px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer;flex:0 0 24px}
 #wsScene .scpill{font-size:11px;font-weight:700;color:var(--muted);padding:0 6px}
+
+/* sequence strip: one segment per scene, lives in the stage footer so no panel grows */
+#seqBar{direction:ltr;display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
+#seqBar .seqseg{flex:0 0 auto;height:22px;border-radius:6px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.06);color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;padding:0 3px;overflow:hidden}
+#seqBar .seqseg.on{background:rgba(139,92,246,.35);border-color:var(--purple);color:#ede9fe}
 /* rig panel */
 .rigbones{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
 .rigrow{display:flex;align-items:center;gap:6px}
@@ -11171,6 +11177,146 @@ document.addEventListener("click",(e)=>{
     try{ ensureScenes(); scSelSync(); }
     catch(e){ setTimeout(scBoot,60); }
   })();
+})();
+
+/* ======================= ONE CLOCK OVER ALL SCENES =======================
+   The playhead runs over the sum of the scene durations. Crossing a seam swaps
+   the live scene and the outgoing transition is drawn across the seam, so a
+   scene fades or wipes INTO the next one instead of fading in at its own head.
+   Export walks the same clock, so the file carries every scene in order. */
+(function(){
+  function L(ar,en){ return LANG==="ar"?ar:en; }
+  const SEQ={t:0,last:0};
+  function scs(){ return (S.proj.scenes&&S.proj.scenes.length)?S.proj.scenes:null; }
+  function durOf(s){ return Math.max(0.5,(s&&s.duration_sec)||10); }
+  function seqDur(){ const l=scs(); return l?l.reduce((n,s)=>n+durOf(s),0):(S.proj.duration||10); }
+  function seqStart(i){ const l=scs(); if(!l) return 0; let n=0; for(let k=0;k<i&&k<l.length;k++) n+=durOf(l[k]); return n; }
+  function idxAt(T){ const l=scs(); if(!l) return 0; let n=0;
+    for(let i=0;i<l.length;i++){ n+=durOf(l[i]); if(T<n-1e-6) return i; }
+    return l.length-1; }
+  function swap(i){ const l=scs(); if(!l||!l[i]) return;
+    if(l[S.proj.scene]) l[S.proj.scene].objects=S.proj.objects;
+    S.proj.scene=i; S.proj.objects=l[i].objects||[]; }
+  function syncTo(T){
+    const l=scs(); if(!l) return Math.max(0,Math.min(T,S.proj.duration||10));
+    const i=idxAt(T);
+    if(i!==S.proj.scene) swap(i);
+    return Math.max(0,T-seqStart(i));
+  }
+  function trLen(){ return 0.5; }
+  /* the seam: the outgoing scene's transition runs over the last beat of that
+     scene and the first beat of the next one */
+  function seamOverlay(){
+    const l=scs(); if(!l||l.length<2) return;
+    const T=SEQ.t, i=idxAt(T), st=seqStart(i), local=T-st, d=durOf(l[i]);
+    const cur=l[i], nxt=l[i+1];
+    const inTail=local>d-trLen();
+    const inHead=local<trLen()&&i>0;
+    let sc=null, p=0;
+    if(inTail&&nxt&&nxt.transition&&nxt.transition!=="cut"){ sc=nxt.transition; p=1-(d-local)/trLen(); }
+    else if(inHead&&cur.transition&&cur.transition!=="cut"){ sc=cur.transition; p=1-local/trLen(); }
+    if(!sc) return;
+    const c=document.getElementById("stage"); if(!c||!c.getContext) return;
+    const g=c.getContext("2d"); g.save();
+    const q=Math.max(0,Math.min(1,p));
+    if(sc==="fade"){ g.globalAlpha=q; g.fillStyle="#000"; g.fillRect(0,0,c.width,c.height); }
+    else if(sc==="wipe"){ g.fillStyle="#000";
+      if(inTail) g.fillRect(c.width*(1-q),0,c.width*q,c.height);
+      else g.fillRect(-c.width*(1-q),0,c.width*q,c.height); }
+    g.restore();
+  }
+  if(typeof paintStage==="function"){
+    const _ps=paintStage;
+    paintStage=function(){ const r=_ps.apply(null,arguments); try{ seamOverlay(); }catch(e){} return r; };
+  }
+  /* ---------- playback over the whole sequence ---------- */
+  const _start=startPlayback;
+  startPlayback=function(from){
+    stopPlayback();
+    S.playing=true;
+    SEQ.t=Math.max(0,Math.min(from||0,seqDur()));
+    const total=seqDur();
+    const a=S.proj.audio;
+    if(AUD.ready && a && !a.muted && a.vol>0){
+      try{
+        const ctx=actx(); if(ctx.state==="suspended") ctx.resume();
+        const src=ctx.createBufferSource(); src.buffer=AUD.buf;
+        const g=ctx.createGain(); g.gain.value=a.vol;
+        src.connect(g); g.connect(ctx.destination);
+        const off=a.inPoint+(SEQ.t-a.start);
+        if(off>=a.inPoint-0.01 && off<a.outPoint){
+          src.start(0,Math.max(0,off));
+          src.stop(ctx.currentTime+Math.max(0.05,a.outPoint-off));
+          S.audioSrc=src;
+        }
+      }catch(e){}
+    }
+    const pi=$("#playIcon");
+    if(pi) pi.innerHTML='<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
+    const t0=performance.now()/1000;
+    const tick=()=>{
+      if(!S.playing) return;
+      const el=performance.now()/1000-t0;
+      SEQ.t=Math.min(total,(from||0)+el);
+      S.time=syncTo(SEQ.t);
+      placePlayhead(); renderStage(); seqBar();
+      if(SEQ.t>=total-1e-4){
+        if(S.loop){ stopPlayback(); S.time=0; startPlayback(0); return; }
+        stopPlayback(); return;
+      }
+      S.raf=requestAnimationFrame(tick);
+    };
+    S.raf=requestAnimationFrame(tick);
+  };
+  const _toggle=togglePlay;
+  togglePlay=function(){
+    if(S.playing){ stopPlayback(); return; }
+    if(SEQ.t>=seqDur()-0.01) SEQ.t=0;
+    startPlayback(SEQ.t);
+  };
+  const _setTime=setTime;
+  setTime=function(t){ // scrubbing stays inside the active scene
+    _setTime(t); SEQ.t=seqStart(S.proj.scene||0)+S.time; seqBar();
+  };
+  /* ---------- export walks the same clock ---------- */
+  if(typeof drawFrameTo==="function"){
+    const _dft=drawFrameTo;
+    drawFrameTo=function(cv,t){
+      const local=syncTo(Math.max(0,t||0));
+      const save=S.time; S.time=local; SEQ.t=t||0;
+      let r;
+      try{ r=_dft(cv,local); }
+      finally{ S.time=save; }
+      return r;
+    };
+  }
+  /* ---------- the sequence strip: one segment per scene ---------- */
+  function seqBar(){
+    const foot=document.getElementById("stageFoot"); if(!foot) return;
+    let bar=document.getElementById("seqBar");
+    if(!bar){
+      bar=document.createElement("div"); bar.id="seqBar";
+      const anchor=foot.querySelector(".spacer")||null;
+      if(anchor) foot.insertBefore(bar,anchor.nextSibling); else foot.appendChild(bar);
+    }
+    const l=scs(); if(!l){ bar.innerHTML=""; return; }
+    const total=seqDur()||1;
+    bar.innerHTML=l.map((s,i)=>{
+      const w=Math.max(6,Math.round(durOf(s)/total*100));
+      return '<button class="seqseg'+(i===(S.proj.scene||0)?" on":"")+'" data-seq="'+i+'" style="flex:0 0 '+w+'%" title="'+esc(L("مشهد ","Scene ")+(i+1)+" · "+(s.heading||L("من غير عنوان","untitled")))+'">'+(i+1)+'</button>';
+    }).join("");
+    bar.querySelectorAll("[data-seq]").forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.seq;
+      SEQ.t=seqStart(i); S.time=syncTo(SEQ.t);
+      stopPlayback(); placePlayhead(); renderAll(true); seqBar();
+      toast(L("المشهد ","Scene ")+(i+1));
+    });
+  }
+  window.SEQ={dur:seqDur,start:seqStart,idx:idxAt,at:()=>SEQ.t,jump:(t)=>{SEQ.t=t;S.time=syncTo(t);renderAll(true);seqBar();},
+    draw:(cv,t)=>drawFrameTo(cv,t)};
+  (function boot(){ try{ seqBar(); }catch(e){ setTimeout(boot,80); } })();
+  const _renderAll=renderAll;
+  renderAll=function(){ const r=_renderAll.apply(null,arguments); try{ seqBar(); }catch(e){} return r; };
 })();
 })();
 </script>
