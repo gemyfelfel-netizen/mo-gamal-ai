@@ -193,6 +193,84 @@
         Object.keys(raw).forEach(function (k) { out[k] = toDate(date, raw[k]); });
         return out;
     }
+    /* ————— تصدير المواقيت إلى تقويم الهاتف ————— */
+    var ICS_DAYS = 30;
+    function icsEsc(s) {
+        return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    }
+    function icsStamp(d) {
+        function p(n) { return (n < 10 ? '0' : '') + n; }
+        return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + 'T' +
+            p(d.getUTCHours()) + p(d.getUTCMinutes()) + '00Z';
+    }
+    function icsFold(line) {
+        var out = [], cur = '', bytes = 0;
+        for (var i = 0; i < line.length; i++) {
+            var ch = line.charAt(i), code = line.charCodeAt(i), b;
+            if (code < 0x80) b = 1;
+            else if (code < 0x800) b = 2;
+            else if (code < 0xd800 || code > 0xdfff) b = 3;
+            else { b = 4; i++; ch += line.charAt(i); }
+            if (bytes + b > (out.length ? 74 : 75)) { out.push(cur); cur = ' '; bytes = 1; }
+            cur += ch; bytes += b;
+        }
+        out.push(cur);
+        return out.join('\r\n');
+    }
+    function buildPrayerICS(days) {
+        var city = currentCity();
+        var order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+        var now = new Date();
+        var stamp = icsStamp(now);
+        var tz = 'Africa/Cairo';
+        try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) { }
+        var L = [
+            'BEGIN:VCALENDAR', 'VERSION:2.0',
+            'PRODID:-//RAFIQ AL MUSLIM//prayer times//AR',
+            'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+            'X-WR-CALNAME:' + icsEsc('رفيق المسلم — مواقيت الصلاة'),
+            'X-WR-TIMEZONE:' + tz
+        ];
+        var count = 0;
+        for (var i = 0; i < days; i++) {
+            var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+            var times = dayTimes(day);
+            for (var j = 0; j < order.length; j++) {
+                var key = order[j];
+                if (state.adhan[key] === 'off') continue;
+                var t = times[key];
+                if (!t) continue;
+                var end = new Date(t.getTime() + 15 * 60000);
+                L.push('BEGIN:VEVENT');
+                L.push('UID:rafiq-' + key + '-' + icsStamp(t) + '@rafiq-almuslim');
+                L.push('DTSTAMP:' + stamp);
+                L.push('DTSTART:' + icsStamp(t));
+                L.push('DTEND:' + icsStamp(end));
+                L.push('SUMMARY:' + icsEsc(nameOf(key)));
+                L.push('CATEGORIES:' + icsEsc('رفيق المسلم'));
+                L.push('DESCRIPTION:' + icsEsc(city.name + ' · ' + METHODS[state.method].name));
+                L.push('BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(nameOf(key)), 'END:VALARM');
+                L.push('END:VEVENT');
+                count++;
+            }
+        }
+        L.push('END:VCALENDAR');
+        return { text: L.map(icsFold).join('\r\n') + '\r\n', count: count };
+    }
+    function downloadICS() {
+        var built = buildPrayerICS(ICS_DAYS);
+        var blob = new Blob([built.text], { type: 'text/calendar;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'rafiq-prayer-times-' + ICS_DAYS + 'd.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        return built.count;
+    }
+
     function nextPrayer(now) {
         var today = dayTimes(now);
         var order = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -410,6 +488,12 @@
             '<button class="btn secondary" id="test-sound">تجربة التنبيه على هذا الجهاز</button>' +
             '<div class="banner">الأذان الكامل يحتاج ملفاً صوتياً مرخصاً، ويُضاف في المرحلة ٣. الآن يُشغّل التنبيه نغمة اختبار. ويعمل التنبيه والتذكير داخل التطبيق أثناء فتحه؛ والعمل والتطبيق مغلق يحتاج نسخة أصلية أو إشعارات نظام.</div>' +
             '</div>' +
+            '<h2 class="section">تنبيه المواقيت على هاتفك</h2>' +
+            '<div class="card">' +
+            '<button class="btn secondary" id="export-ics">أضف ' + num(ICS_DAYS) + ' يوماً إلى تقويم هاتفك</button>' +
+            '<p class="tiny" style="margin:8px 0 0">تنبيه من تقويم الهاتف عند دقيقة الصلاة، وليس صوت أذان. يغطي ' + num(ICS_DAYS) + ' يوماً، فكرّر التصدير بعدها. الاستيراد مرة واحدة: أنشئ تقويماً باسم «رفيق المسلم» واستورد الملف فيه، فتحذفه أو تخفيه بضغطة.</p>' +
+            '<p class="tiny" id="ics-done" hidden style="margin:6px 0 0"></p>' +
+            '</div>' +
             '</div>';
 
         document.getElementById('city').addEventListener('change', function (e) {
@@ -433,6 +517,11 @@
             if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
             beep(2);
             notify('تجربة التنبيه', 'هكذا يصل تنبيه الصلاة على هذا الجهاز.');
+        });
+        document.getElementById('export-ics').addEventListener('click', function () {
+            var n = downloadICS();
+            var d = document.getElementById('ics-done');
+            if (d) { d.hidden = false; d.textContent = 'جاهز: ' + num(n) + ' تنبيهاً في ملف واحد. افتح الملف واستورده في تقويم «رفيق المسلم».'; }
         });
     }
 
