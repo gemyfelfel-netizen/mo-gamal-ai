@@ -691,7 +691,7 @@ svg{display:block}
 #wsScene .scpill{font-size:11px;font-weight:700;color:var(--muted);padding:0 6px}
 
 /* sequence strip: one segment per scene, lives in the stage footer so no panel grows */
-#seqBar{direction:ltr;display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
+#seqBar{display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
 #seqBar .seqseg{flex:0 0 auto;height:22px;border-radius:6px;border:1px solid var(--line2);
   background:rgba(255,255,255,.06);color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;padding:0 3px;overflow:hidden}
 #seqBar .seqseg.on{background:rgba(139,92,246,.35);border-color:var(--purple);color:#ede9fe}
@@ -867,6 +867,15 @@ svg{display:block}
   #msMulti .sbtn{min-height:40px;min-width:40px;font-size:12px}
   #msMulti .lbl{font-size:11.5px}
 }
+/* seq strip */ #seqBar{direction:ltr;display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
+#seqBar .seqseg{flex:0 0 auto;height:22px;border-radius:6px;border:1px solid var(--line2);
+  background:rgba(255,255,255,.06);color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;padding:0 3px;overflow:hidden}
+#seqBar .seqseg.on{background:rgba(139,92,246,.35);border-color:var(--purple);color:#ede9fe}
+@media (max-width:760px){
+  #seqBar{position:fixed;left:10px;right:10px;bottom:calc(52px + env(safe-area-inset-bottom,0px));height:24px;width:auto;min-width:0;margin:0;z-index:60}
+  #seqBar .seqseg{height:24px;font-size:11px}
+}
+
 </style>
 </head>
 <body>
@@ -11294,8 +11303,12 @@ document.addEventListener("click",(e)=>{
   function seqBar(){
     const foot=document.getElementById("stageFoot"); if(!foot) return;
     let bar=document.getElementById("seqBar");
-    if(!bar){
-      bar=document.createElement("div"); bar.id="seqBar";
+    const st=document.getElementById("stage");
+    const narrow=innerWidth<760;
+    if(!bar){ bar=document.createElement("div"); bar.id="seqBar"; }
+    if(narrow && st && st.parentNode){
+      if(bar.parentNode!==st.parentNode || bar.nextSibling!==st) st.parentNode.insertBefore(bar,st);
+    } else if(bar.parentNode!==foot){
       const anchor=foot.querySelector(".spacer")||null;
       if(anchor) foot.insertBefore(bar,anchor.nextSibling); else foot.appendChild(bar);
     }
