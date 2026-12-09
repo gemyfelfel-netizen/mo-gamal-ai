@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sun Egypt — Egypt Tours: Giza, Cairo, Alexandria, Fayoum, Siwa</title>
-<meta name="description" content="Sun Egypt runs private tours across Egypt: the Pyramids, the Egyptian Museum, the Citadel, Dahshur, Saqqara and Memphis in Giza and Cairo, plus Alexandria, Fayoum, Siwa and Marsa Matrouh for longer trips. Airport pickup, lunch is free.">
+<meta name="description" content="Sun Egypt runs private tours across Egypt: the Pyramids, the Egyptian Museum, the Citadel, Khan el-Khalili, Dahshur, Saqqara and Memphis in Giza and Cairo, plus Alexandria, Fayoum, Siwa and Marsa Matrouh for longer trips. Airport pickup, lunch is free.">
 <link rel="canonical" href="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Sun Egypt">
@@ -70,7 +70,8 @@
         { "@type": "ListItem", "position": 5, "item": { "@type": "TouristAttraction", "name": "The Hanging Church", "alternateName": "الكنيسة المعلقة", "description": "The church built over the Roman gate in Old Cairo.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/hanging-church.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Cairo", "addressCountry": "EG" } } },
         { "@type": "ListItem", "position": 6, "item": { "@type": "TouristAttraction", "name": "Dahshur", "alternateName": "دهشور", "description": "The Bent Pyramid and the Red Pyramid in the desert south of Giza.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/dahshur-bent.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Dahshur", "addressCountry": "EG" } } },
         { "@type": "ListItem", "position": 7, "item": { "@type": "TouristAttraction", "name": "Mit Rahina (Memphis)", "alternateName": "ميت رهينة / منف", "description": "The open-air museum at Egypt's old capital, with the fallen colossus of Ramses II.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/memphis-colossus.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Mit Rahina", "addressCountry": "EG" } } },
-        { "@type": "ListItem", "position": 8, "item": { "@type": "TouristAttraction", "name": "Saqqara", "alternateName": "سقارة", "description": "The Step Pyramid of Djoser, the first pyramid built in Egypt.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/saqqara-djoser.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Saqqara", "addressCountry": "EG" } } }
+        { "@type": "ListItem", "position": 8, "item": { "@type": "TouristAttraction", "name": "Saqqara", "alternateName": "سقارة", "description": "The Step Pyramid of Djoser, the first pyramid built in Egypt.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/saqqara-djoser.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Saqqara", "addressCountry": "EG" } } },
+        { "@type": "ListItem", "position": 9, "item": { "@type": "TouristAttraction", "name": "Khan el-Khalili", "alternateName": "خان الخليلي", "description": "The bazaar of medieval Cairo, its alleys full of workshops, copper and lanterns.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/khan-el-khalili.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Cairo", "addressCountry": "EG" } } }
       ]
     },
     {
@@ -81,6 +82,14 @@
         { "@type": "ListItem", "position": 2, "item": { "@type": "TouristDestination", "name": "Fayoum", "alternateName": "الفيوم", "description": "Wadi El Hitan (Valley of the Whales), the Wadi El Rayan waterfalls, desert safari and Tunis Village." } },
         { "@type": "ListItem", "position": 3, "item": { "@type": "TouristDestination", "name": "Siwa Oasis", "alternateName": "سيوة", "description": "Cleopatra's Spring, Gebel Dakrour, the Siwa salt lakes and Shali Fortress." } },
         { "@type": "ListItem", "position": 4, "item": { "@type": "TouristDestination", "name": "Marsa Matrouh", "alternateName": "مرسى مطروح", "description": "Cleopatra's Bath, Agiba Beach and the Aqr El Khadem sea window on Egypt's north coast." } }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "name": "Cairo day programmes",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "item": { "@type": "TouristTrip", "name": "Cairo day, programme A", "description": "One day: the Citadel of Saladin, the Hanging Church and Khan el-Khalili. For one or two people; more than two costs more, confirmed on WhatsApp. No tour guide, entrance tickets not included, lunch free.", "offers": { "@type": "Offer", "price": "50", "priceCurrency": "USD", "description": "The day for one or two people" } } },
+        { "@type": "ListItem", "position": 2, "item": { "@type": "TouristTrip", "name": "Cairo day, programme B", "description": "One day: the Citadel of Saladin, the churches of Old Cairo and the National Museum of Egyptian Civilization. For one or two people; more than two costs more, confirmed on WhatsApp. No tour guide, entrance tickets not included, lunch free.", "offers": { "@type": "Offer", "price": "50", "priceCurrency": "USD", "description": "The day for one or two people" } } }
       ]
     }
   ]
@@ -225,6 +234,29 @@
   .step h3{margin-bottom:10px}
   .step p{color:rgba(239,233,223,.7);font-size:15.5px;margin:0}
   @media (max-width:860px){ .steps{grid-template-columns:1fr} }
+
+  /* day programmes */
+  .programmes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,2.4vw,34px);margin-top:10px}
+  .programme{padding-top:26px;border-top:1px solid var(--line)}
+  .programme .num{
+    font-family:var(--serif);font-size:15px;letter-spacing:.2em;color:var(--gold);
+    display:block;margin-bottom:16px;
+  }
+  .programme h3{margin-bottom:14px}
+  .programme ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:stop}
+  .programme li{
+    color:rgba(239,233,223,.74);font-size:15.5px;display:flex;gap:12px;align-items:baseline;
+  }
+  .programme li::before{
+    counter-increment:stop;content:counter(stop,decimal-leading-zero);
+    font-family:var(--serif);font-size:12px;letter-spacing:.18em;color:var(--gold);flex:0 0 auto;
+  }
+  .price.price--day{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+  .price.price--day .label{flex:0 0 auto}
+  .price.price--day .slot{justify-self:auto}
+  .price.price--day .note{flex:1 1 100%;max-width:66ch}
+  .programmes + .price{margin-top:clamp(26px,3vw,40px)}
+  @media (max-width:860px){ .programmes{grid-template-columns:1fr} }
 
   /* places */
   .places{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(12px,1.4vw,18px)}
@@ -470,6 +502,41 @@
     </div>
   </section>
 
+  <section class="band-pad" id="programmes" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">The Cairo day</p>
+        <h2>One day, three places.</h2>
+        <p class="lead">Two versions of the same day. Both cost 50 US dollars for one or two people, and the day is the same whichever one you take.</p>
+      </div>
+      <div class="programmes">
+        <article class="programme reveal">
+          <span class="num">Programme A</span>
+          <h3>Citadel, Old Cairo, the bazaar</h3>
+          <ol>
+            <li>Citadel of Saladin</li>
+            <li>The Hanging Church</li>
+            <li>Khan el-Khalili</li>
+          </ol>
+        </article>
+        <article class="programme reveal">
+          <span class="num">Programme B</span>
+          <h3>Citadel, the churches, the museum</h3>
+          <ol>
+            <li>Citadel of Saladin</li>
+            <li>The churches of Old Cairo</li>
+            <li>National Museum of Egyptian Civilization</li>
+          </ol>
+        </article>
+      </div>
+      <div class="price price--day reveal">
+        <span class="label">Price</span>
+        <span class="slot">50 USD</span>
+        <p class="note">Fifty US dollars for the day, on either programme, for one or two people. For more than two people the price goes up, and that price is confirmed on WhatsApp before you book. No tour guide, entrance tickets are not included, and lunch is free.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="band-pad" id="places" style="padding-top:0">
     <div class="wrap">
       <div class="sec-head reveal">
@@ -531,7 +598,7 @@
 
       <div class="subhead reveal">
         <span>Giza and Cairo</span>
-        <h3>The eight places the short trips are built from</h3>
+        <h3>The nine places the short trips are built from</h3>
       </div>
 
       <div class="places">
@@ -619,6 +686,17 @@
               <span class="en">Saqqara</span>
               <span class="ar">سقارة</span>
               <span class="note">The Step Pyramid of Djoser, the first pyramid built in Egypt.</span>
+            </figcaption>
+          </figure>
+        </article>
+
+        <article class="place full reveal">
+          <figure>
+            <img src="assets/khan-el-khalili.jpg" alt="The bazaar of Khan el-Khalili under its stone gates in Cairo" loading="lazy" width="1200" height="825">
+            <figcaption class="cap">
+              <span class="en">Khan el-Khalili</span>
+              <span class="ar">خان الخليلي</span>
+              <span class="note">The bazaar of medieval Cairo, its alleys full of workshops, copper and lanterns.</span>
             </figcaption>
           </figure>
         </article>
@@ -761,6 +839,7 @@
       <li>The harbour of Alexandria from the Citadel of Qaitbay — <a href="https://commons.wikimedia.org/wiki/User:Slyronit" rel="noopener nofollow">Slyronit</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:A_view_of_Alexandria_from_the_Citadel_of_Qaitbay.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>A whale skeleton at Wadi El Hitan, Fayoum — <a href="https://commons.wikimedia.org/wiki/User:M_mousa_86" rel="noopener nofollow">Mohammed Moussa</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="noopener nofollow">CC BY-SA 3.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Wadi_AlHitan.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>Shali Fortress in Siwa Oasis — <a href="https://commons.wikimedia.org/w/index.php?title=User:AmiraAdel93&amp;action=edit&amp;redlink=1" rel="noopener nofollow">AmiraAdel93</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Shali_Fortress_in_Siwa_Oasis.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+      <li>Khan el-Khalili — Ahmed Al.Badawy · <a href="https://creativecommons.org/licenses/by-sa/2.0" rel="noopener nofollow">CC BY-SA 2.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Flickr_-_HuTect_ShOts_-_Khan_El-Khalili_Street_%D8%B4%D8%A7%D8%B1%D8%B9_%D8%AE%D8%A7%D9%86_%D8%A7%D9%84%D8%AE%D9%84%D9%8A%D9%84%D9%8A_-_Cairo_-_Egypt_-_09_04_2010.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>Agiba Beach, Marsa Marouh — <a href="https://commons.wikimedia.org/w/index.php?title=User:%D9%84%D8%A7_%D8%B1%D9%88%D8%B3%D8%A7&amp;action=edit&amp;redlink=1" rel="noopener nofollow">لا روسا</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Agaiba_Beach,_Marsa_Matrouh00_(66).jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
     </ol>
     </details>

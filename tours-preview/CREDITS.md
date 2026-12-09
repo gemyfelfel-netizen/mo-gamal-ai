@@ -18,6 +18,7 @@ Every photograph on this page is a real photograph of the place it shows, taken 
 | assets/alexandria.jpg | The harbour of Alexandria from the Citadel of Qaitbay | Slyronit | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:A_view_of_Alexandria_from_the_Citadel_of_Qaitbay.jpg) |
 | assets/fayoum.jpg | Sandstone formations at Wadi El Hitan, Fayoum | Mohammed Moussa | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Wadi_AlHitan.jpg) |
 | assets/siwa.jpg | Shali Fortress in Siwa Oasis | AmiraAdel93 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Shali_Fortress_in_Siwa_Oasis.jpg) |
+| assets/khan-el-khalili.jpg | The bazaar of Khan el-Khalili, Cairo | Ahmed Al.Badawy | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [Commons](https://commons.wikimedia.org/wiki/File:Flickr_-_HuTect_ShOts_-_Khan_El-Khalili_Street_%D8%B4%D8%A7%D8%B1%D8%B9_%D8%AE%D8%A7%D9%86_%D8%A7%D9%84%D8%AE%D9%84%D9%8A%D9%84%D9%8A_-_Cairo_-_Egypt_-_09_04_2010.jpg) |
 | assets/matrouh.jpg | Agiba Beach, Marsa Marouh | لا روسا | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Agaiba_Beach,_Marsa_Matrouh00_(66).jpg) |
 
 ## Type
@@ -30,3 +31,7 @@ Names for the added regions were checked against published sources before they w
 
 - Aqr El Khadem (عقر الخادم), also called شباك البحر, the Sea Window, Marsa Matrouh: [CNN Arabic, 12 Sep 2021](https://arabic.cnn.com/travel/article/2021/09/12/mersa-matrouh-egypt) and [Al-Shorouk, 12 Sep 2021](https://www.shorouknews.com/mobile/news/view.aspx?cdate=12092021&id=3cacd3b1-d5f3-49c8-8d2b-3bf69ede2c2b). Described on the page as a photography spot, not a swimming beach, and its legend as a folk tale.
 - Cleopatra's Bath (حمام كليوباترا), Marsa Matrouh, is kept separate from Cleopatra's Spring (عين كليوباترا) in Siwa; they are two different places.
+
+## Prices
+
+The Cairo day price, 50 US dollars, is the operator's own figure, given on 10 Dec 2026. His own words on what it covers: فرد أو فردين، أكثر من فردين هيضطر يدفع زيادة. So the page says 50 US dollars for one or two people, and that more than two costs more, confirmed on WhatsApp. No amount for the extra people is given, because he has not given one. The other regions carry no price and keep the "Confirmed on WhatsApp" placeholder.
