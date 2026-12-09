@@ -65,6 +65,11 @@
   .mylist .meta{font-size:11.5px;color:var(--muted)}
   .mylist .btn{height:28px;padding:0 10px;font-size:12px}
   .mylist .empty{font-size:12.5px;color:var(--muted)}
+  .warn{flex:0 0 auto;display:flex;align-items:flex-start;gap:10px;padding:10px 18px;background:rgba(251,191,36,.1);
+    border-bottom:1px solid rgba(251,191,36,.45);color:#ffe9b0;font-size:12.5px;line-height:1.7}
+  .warn[hidden]{display:none}
+  .warn .txt{flex:1 1 auto}
+  .warn .btn{height:26px;padding:0 10px;font-size:12px;flex:0 0 auto}
   footer{padding:8px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:11.5px;
     display:flex;gap:14px;flex-wrap:wrap;align-items:center;background:#0b1020;flex:0 0 auto}
   footer a{color:var(--cyan);text-decoration:none}
@@ -116,6 +121,7 @@
   <button type="button" class="btn" id="mine" aria-expanded="false">ملفاتي هنا</button>
   <span class="st" id="st">المحرر لسه بيفتح…</span>
 </div>
+<div class="warn" id="warn" hidden><span class="txt" id="warntext"></span><button type="button" class="btn" id="warnx">فهمت</button></div>
 <div class="mylist" id="mylist" hidden></div>
 
 <div class="stage" id="stage">
@@ -207,6 +213,12 @@
   var mineBtn = document.getElementById('mine');
   var list = document.getElementById('mylist');
   var picker = document.getElementById('openfile');
+  var warnBox = document.getElementById('warn'), warnText = document.getElementById('warntext');
+  var warnX = document.getElementById('warnx');
+  function arNum(n){ return String(n).replace(/[0-9]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+  function warn(msg){ warnText.textContent = msg; warnBox.hidden = false; }
+  function clearWarn(){ warnBox.hidden = true; }
+  warnX.addEventListener('click', clearWarn);
   var CAP = 256 * 1024 * 1024, KEEP = 8;
   var AUTO = 'mg-autosave.fcproj', AUTO_PATH = '/autosave/' + AUTO, AUTO_ID = 'autosave';
   var docName = null, tickMs = 20000, acted = false;
@@ -241,6 +253,39 @@
   function send(msg, transfer){
     if (!frame.contentWindow) return;
     try { frame.contentWindow.postMessage(msg, location.origin, transfer || []); } catch(e) { say('مقدرناش نبعت للمحرر'); }
+  }
+
+  /* التصدير: لو فيه وسايط ناقصة الملف بيطلع سودا من غير ما يبان فيه حاجة غلط،
+     فبنسأل المحرر الأول (media.findMissing) وبنرفض التصدير بدل ما نسلّمه ملف أسود.
+     لو المحرر أصلاً ما عندوش السؤال ده، بنسيب التصدير زي ما هو. */
+  function noSuchCheck(err){
+    var t = String((err && (err.message || err.error)) || err || '');
+    return /unknown method|unknown command|not found|unsupported/i.test(t);
+  }
+  function refuseUnconfirmed(){
+    warn('التصدير اتوقف — مقدرناش نتأكد إن الوسايط موجودة، فمش هنصدّر من غير ما نتأكد. جرّب تصدّر تاني، ولو وقف كده تاني اربط الوسايط من File ← Link Media.');
+    say('التصدير اتوقف: مقدرناش نتأكد من الوسايط', true);
+  }
+  function guardExport(name, bytes, saveAs){
+    var fc = frame.contentWindow && frame.contentWindow.filmcraft;
+    if (!fc || typeof fc.execute !== 'function') { keep(name, bytes, saveAs); return; }
+    var ask;
+    try { ask = fc.execute('media.findMissing', {}); }
+    catch(e){ if (noSuchCheck(e)) { keep(name, bytes, saveAs); } else { refuseUnconfirmed(); } return; }
+    if (!ask || typeof ask.then !== 'function') { keep(name, bytes, saveAs); return; }
+    ask.then(function(res){
+      var miss = (res && res.missing) || [];
+      if (!miss.length) { keep(name, bytes, saveAs); return; }
+      var names = miss.map(function(m){ return m.name || m.fileName || m.path || ''; }).filter(Boolean);
+      var head = names.slice(0, 4).join('، ');
+      var more = names.length > 4 ? '، وغيرهم ' + arNum(names.length - 4) : '';
+      warn('التصدير اتوقف — ' + (names.length === 1 ? 'مقطع وسيطه مش موجود' : arNum(names.length) + ' مقاطع وسايطها مش موجودة') +
+           '، ولو صدّرت دلوقتي هيطلع أسود. رجّع الوسايط من File ← Link Media وبعدين صدّر تاني: ' + head + more);
+      say('التصدير اتوقف: فيه وسايط ناقصة', true);
+    }, function(err){
+      if (noSuchCheck(err)) { keep(name, bytes, saveAs); return; }
+      refuseUnconfirmed();
+    });
   }
 
   async function keep(name, bytes, saveAs){
@@ -387,7 +432,8 @@
       if (d.name === AUTO) { keepAuto(d.bytes); }
       else {
         if (d.name) docName = d.name;
-        keep(d.name || 'ملف', d.bytes, d.saveAs);
+        if (/\.fcproj$/i.test(d.name || '')) keep(d.name || 'ملف', d.bytes, d.saveAs);
+        else guardExport(d.name || 'ملف', d.bytes, d.saveAs);
       }
     } else if (d.type === 'filmcraft:dirty') {
       dirty = !!d.dirty;
