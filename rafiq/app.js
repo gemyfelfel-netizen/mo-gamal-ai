@@ -866,8 +866,9 @@
             '<div class="card"><div class="list">' + rows + '</div></div>' +
             '<div class="card" style="margin-top:14px">' +
             '<h3 style="margin:0 0 6px">قارئ الكتب</h3>' +
-            '<p class="note" style="margin:0 0 10px">قارئ EPUB وPDF مبني في المرحلة الخامسة: فهرس، حفظ موضع، تحديد نص، ملاحظة مرتبطة بالصفحة، ووضع ليلي. أما النص العادي فيُفتح الآن.</p>' +
-            '<div class="kv"><span>EPUB · PDF</span><b>المرحلة ' + num(5) + '</b></div>' +
+            '<p class="note" style="margin:0 0 10px">قارئ الكتب يفتح الآن TXT وEPUB: فهرس، حفظ موضع، تحديد نص، ملاحظة مرتبطة بالصفحة، ووضع ليلي. ملفات PDF غير مدعومة بعد.</p>' +
+            '<div class="kv"><span>المدعوم الآن</span><b>TXT · EPUB</b></div>' +
+            '<div class="kv"><span>PDF</span><b>غير مدعوم بعد</b></div>' +
             '<div class="kv"><span>الكتب المحمّلة</span><b>' + num((state.books || []).length) + '</b></div>' +
             '</div>' +
             booksCard() + '</div></div>';
@@ -1542,9 +1543,9 @@
         }).join('');
         return '<div class="card" style="margin-top:14px">' +
             '<h3 style="margin:0 0 6px">كتب من جهازك</h3>' +
-            '<p class="tiny" style="margin:0 0 10px">النص العادي (TXT) يُفتح الآن: فهرس، حفظ موضع، تظليل، وملاحظة. EPUB وPDF يصلان في المرحلة الخامسة.</p>' +
-            '<input id="book-file" class="sr-only" type="file" accept=".txt,.md,text/plain" />' +
-            '<label class="btn-add" for="book-file">اختر ملفاً نصياً من جهازك</label>' +
+            '<p class="tiny" style="margin:0 0 10px">TXT وEPUB يُفتحان الآن: فهرس، حفظ موضع، تظليل، وملاحظة. ملفات PDF غير مدعومة بعد ولن تُفتح.</p>' +
+            '<input id="book-file" class="sr-only" type="file" accept=".txt,.md,.epub,text/plain,application/epub+zip" />' +
+            '<label class="btn-add" for="book-file">اختر كتاباً من جهازك (TXT أو EPUB)</label>' +
             '<p class="tiny" id="book-msg" style="margin:8px 0 0" hidden></p>' +
             (rows ? '<div class="list" style="margin-top:10px">' + rows + '</div>'
                   : '<p class="note" style="margin:10px 0 0">لا كتاب محمّل بعد.</p>') +
@@ -1560,7 +1561,7 @@
             if (!f) return;
             var lower = f.name.toLowerCase();
             if (/\.pdf$/.test(lower)) {
-                say('ملف PDF يحتاج قارئ المرحلة الخامسة. لم يُفتح ولم يُحفظ.');
+                say('ملفات PDF غير مدعومة بعد. لم يُفتح ولم يُحفظ.');
                 input.value = '';
                 return;
             }
