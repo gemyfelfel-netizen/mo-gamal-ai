@@ -209,7 +209,7 @@
   var picker = document.getElementById('openfile');
   var CAP = 256 * 1024 * 1024, KEEP = 8;
   var AUTO = 'mg-autosave.fcproj', AUTO_PATH = '/autosave/' + AUTO, AUTO_ID = 'autosave';
-  var docName = null, tickMs = 20000;
+  var docName = null, tickMs = 20000, acted = false;
   var db = null, dirty = false, ready = false, busy = false;
 
   function say(text, strong){ st.textContent = ''; if (strong) { var b = document.createElement('b'); b.textContent = text; st.appendChild(b); } else { st.textContent = text; } }
@@ -300,7 +300,7 @@
   function keepAuto(bytes){
     var nm = docName || 'آخر شغل.fcproj';
     if (!/\.fcproj$/i.test(nm)) nm += '.fcproj';
-    var rec = {id: AUTO_ID, name: nm, at: Date.now(), bytes: bytes};
+    var rec = {id: AUTO_ID, name: nm, doc: docName || '', at: Date.now(), bytes: bytes};
     put(rec).then(function(){ say('نسخة تلقائية اتحفظت ' + when(rec.at)); }).catch(function(){});
   }
 
@@ -317,14 +317,45 @@
   function restore(){
     get(AUTO_ID).then(function(rec){
       if (!rec || !rec.bytes || !rec.bytes.byteLength) return;
-      var nm = rec.name || 'آخر شغل.fcproj';
+      var nm = rec.doc || rec.name || 'آخر شغل.fcproj';
       if (!/\.fcproj$/i.test(nm)) nm += '.fcproj';
-      send({type:'filmcraft:open', name: nm, bytes: rec.bytes}, [rec.bytes]);
-      say('رجّعنا آخر شغل كنت فيه (' + when(rec.at) + ')');
+      var tries = 0;
+      function opened(){
+        try {
+          var fc = frame.contentWindow && frame.contentWindow.filmcraft;
+          if (!fc || !fc.files) return false;
+          var want = nm.toLowerCase().replace(/\.fcproj$/, '').replace(/\s*\(\d+\)$/, '');
+          var fs = fc.files() || [];
+          for (var i = 0; i < fs.length; i++) {
+            var p = String((fs[i] && fs[i].path) || '');
+            if (p.indexOf('/projects/') !== 0) continue;
+            if (p.slice(10).toLowerCase().replace(/\.fcproj$/, '').replace(/\s*\(\d+\)$/, '') === want) return true;
+          }
+        } catch(e) {}
+        return false;
+      }
+      function attempt(){
+        tries++;
+        var copy = new Uint8Array(rec.bytes);
+        send({type:'filmcraft:open', name: nm, bytes: copy}, [copy.buffer]);
+        setTimeout(function(){
+          if (opened()) {
+            if (rec.doc) docName = rec.doc;
+            say('رجّعنا آخر شغل كنت فيه (' + when(rec.at) + ')');
+            return;
+          }
+          if (tries < 3 && !acted) { attempt(); return; }
+          say('النسخة التلقائية محفوظة في «ملفاتي هنا» بس المحرر مقالش إنه فتحها — افتحها من هناك');
+        }, 3000);
+      }
+      attempt();
     }).catch(function(){});
   }
 
   setInterval(tick, tickMs);
+
+  /* المستخدم لمس الصفحة: بلاش نعيد إرسال الفتح ونمسح شغله */
+  document.addEventListener('pointerdown', function(){ acted = true; }, true);
 
   mineBtn.addEventListener('click', function(){
     var open = mineBtn.getAttribute('aria-expanded') !== 'true';
@@ -355,7 +386,7 @@
     } else if (d.type === 'filmcraft:save') {
       if (d.name === AUTO) { keepAuto(d.bytes); }
       else {
-        if (d.saveAs) docName = d.name;
+        if (d.name) docName = d.name;
         keep(d.name || 'ملف', d.bytes, d.saveAs);
       }
     } else if (d.type === 'filmcraft:dirty') {
