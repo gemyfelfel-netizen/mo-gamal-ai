@@ -11246,7 +11246,7 @@ document.addEventListener("click",(e)=>{
   function trLen(){ return 0.5; }
   /* the seam: the outgoing scene's transition runs over the last beat of that
      scene and the first beat of the next one */
-  function seamOverlay(){
+  function seamOverlay(cv){
     const l=scs(); if(!l||l.length<2) return;
     const T=SEQ.t, i=idxAt(T), st=seqStart(i), local=T-st, d=durOf(l[i]);
     const cur=l[i], nxt=l[i+1];
@@ -11256,7 +11256,7 @@ document.addEventListener("click",(e)=>{
     if(inTail&&nxt&&nxt.transition&&nxt.transition!=="cut"){ sc=nxt.transition; p=1-(d-local)/trLen(); }
     else if(inHead&&cur.transition&&cur.transition!=="cut"){ sc=cur.transition; p=1-local/trLen(); }
     if(!sc) return;
-    const c=document.getElementById("stage"); if(!c||!c.getContext) return;
+    const c=cv||document.getElementById("stage"); if(!c||!c.getContext) return;
     const g=c.getContext("2d"); g.save();
     const q=Math.max(0,Math.min(1,p));
     if(sc==="fade"){ g.globalAlpha=q; g.fillStyle="#000"; g.fillRect(0,0,c.width,c.height); }
@@ -11325,7 +11325,7 @@ document.addEventListener("click",(e)=>{
       const local=syncTo(Math.max(0,t||0));
       const save=S.time; S.time=local; SEQ.t=t||0;
       let r;
-      try{ r=_dft(cv,local); }
+      try{ r=_dft(cv,local); try{ seamOverlay(cv); }catch(e){} }
       finally{ S.time=save; }
       return r;
     };
@@ -11356,11 +11356,19 @@ document.addEventListener("click",(e)=>{
       toast(L("المشهد ","Scene ")+(i+1));
     });
   }
-  window.SEQ={dur:seqDur,start:seqStart,idx:idxAt,at:()=>SEQ.t,jump:(t)=>{SEQ.t=t;S.time=syncTo(t);renderAll(true);seqBar();},
+  window.SEQ={sync:seqSync,dur:seqDur,start:seqStart,idx:idxAt,at:()=>SEQ.t,jump:(t)=>{SEQ.t=t;S.time=syncTo(t);renderAll(true);seqBar();},
     draw:(cv,t)=>drawFrameTo(cv,t)};
-  (function boot(){ try{ seqBar(); }catch(e){ setTimeout(boot,80); } })();
+  /* the project length IS the sequence length: the timeline, the export range and
+     the duration readout all read S.proj.duration, so it has to follow the sum of
+     the scenes or the export stops at the first scene */
+  function seqSync(){
+    const l=scs(); if(!l) return;
+    const total=seqDur();
+    if(Math.abs((S.proj.duration||0)-total)>1e-6) S.proj.duration=total;
+  }
+  (function boot(){ try{ seqSync(); seqBar(); }catch(e){ setTimeout(boot,80); } })();
   const _renderAll=renderAll;
-  renderAll=function(){ const r=_renderAll.apply(null,arguments); try{ seqBar(); }catch(e){} return r; };
+  renderAll=function(){ try{ seqSync(); }catch(e){} const r=_renderAll.apply(null,arguments); try{ seqBar(); }catch(e){} return r; };
 })();
 /* ======================= CHARACTER ANIMATION =======================
    A workspace for a rigged figure. It does three real things:
