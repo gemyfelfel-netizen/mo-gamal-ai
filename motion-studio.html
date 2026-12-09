@@ -689,12 +689,6 @@ svg{display:block}
 #wsScene .scrow{display:flex;gap:4px;align-items:center}
 #wsScene .scx{width:24px;height:24px;border-radius:7px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer;flex:0 0 24px}
 #wsScene .scpill{font-size:11px;font-weight:700;color:var(--muted);padding:0 6px}
-
-/* sequence strip: one segment per scene, lives in the stage footer so no panel grows */
-#seqBar{display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
-#seqBar .seqseg{flex:0 0 auto;height:22px;border-radius:6px;border:1px solid var(--line2);
-  background:rgba(255,255,255,.06);color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;padding:0 3px;overflow:hidden}
-#seqBar .seqseg.on{background:rgba(139,92,246,.35);border-color:var(--purple);color:#ede9fe}
 /* rig panel */
 .rigbones{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow:auto}
 .rigrow{display:flex;align-items:center;gap:6px}
@@ -867,13 +861,50 @@ svg{display:block}
   #msMulti .sbtn{min-height:40px;min-width:40px;font-size:12px}
   #msMulti .lbl{font-size:11.5px}
 }
-/* seq strip */ #seqBar{direction:ltr;display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
-#seqBar .seqseg{flex:0 0 auto;height:22px;border-radius:6px;border:1px solid var(--line2);
-  background:rgba(255,255,255,.06);color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;padding:0 3px;overflow:hidden}
+/* ============================== SEQUENCE STRIP ============================== */
+/* one segment per scene, in the stage footer on desktop and above the bottom nav
+   on phones; direction is fixed ltr because scene order is temporal, not textual */
+#seqBar{direction:ltr;display:flex;gap:3px;align-items:center;flex:0 1 240px;min-width:80px;height:22px;margin:0 6px}
+#seqBar .seqseg{flex:0 0 auto;height:22px;border-radius:6px;border:1px solid var(--line2);background:rgba(255,255,255,.06);color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;padding:0 3px;overflow:hidden}
 #seqBar .seqseg.on{background:rgba(139,92,246,.35);border-color:var(--purple);color:#ede9fe}
+
+/* ============================ CHARACTER ANIMATION ========================== */
+/* the panel sits over the left tools column so the stage stays visible: pressing a
+   preset has to be seen on the character, not inferred from a toast */
+#wsChar{inset:54px auto 0 0;width:452px;background:#0f0d18;border-inline-end:1px solid var(--line)}
+#wsChar .scbody{flex:1 1 auto;display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);min-height:0;direction:ltr}
+#wsChar .scside{display:flex;flex-direction:column;flex:0 0 auto;min-height:0;padding:8px;gap:6px;border-bottom:1px solid var(--line);background:var(--panel);overflow:hidden}
+#wsChar .scsideh{font-size:10.5px;font-weight:800;color:var(--muted);display:flex;align-items:center;gap:6px}
+#wsChar .scmain{padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+#wsChar .scgrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#wsChar .scfld{display:flex;flex-direction:column;gap:3px;min-width:0}
+#wsChar .scfld>span{font-size:10px;font-weight:700;color:var(--muted)}
+#wsChar .scin{height:30px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:var(--text);padding:0 8px;font-size:12px;min-width:0;width:100%;font-family:inherit}
+#wsChar .wstitle{white-space:nowrap;flex:0 0 auto;font-weight:800}
+#wsChar .scpill{font-size:11px;font-weight:800;color:var(--muted);padding:0 8px}
+#wsChar .mini{font-size:11px;color:var(--muted)}
+#wsChar .chlist{display:grid;grid-template-columns:1fr 1fr;gap:4px 6px;min-height:0}
+.chrow{display:grid;grid-template-columns:minmax(0,1fr) 88px 56px;gap:6px;align-items:center;font-size:12px}
+.chrow .chnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.chrow .chpar{opacity:.6;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrow .chk{padding:4px 6px;font-size:11.5px;height:30px}
+.chbtns{display:flex;gap:6px;margin-top:8px}
+.chpresets{display:flex;gap:6px;flex-wrap:wrap}
+.chpreset{min-width:64px}
+.chrow2{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.chrow2 .sbtn{white-space:nowrap}
+.chrow2 .mini{flex:1 1 160px;min-width:0;line-height:1.35}
+
+/* ================================= PHONES ================================= */
 @media (max-width:760px){
   #seqBar{position:fixed;left:10px;right:10px;bottom:calc(52px + env(safe-area-inset-bottom,0px));height:24px;width:auto;min-width:0;margin:0;z-index:60}
   #seqBar .seqseg{height:24px;font-size:11px}
+  #wsChar{inset:54px 0 0 0;width:auto}
+  #wsChar .scgrid2{grid-template-columns:1fr}
+  #wsChar .chrow{grid-template-columns:minmax(0,1fr) 66px;font-size:11px;text-align:start}
+  #wsChar .chnm,#wsChar .chpar{text-align:start}
+  #wsChar .chrow .chpar{display:none}
+  #wsChar .chk{height:26px;padding:2px 4px;font-size:11px}
 }
 
 </style>
@@ -11330,6 +11361,159 @@ document.addEventListener("click",(e)=>{
   (function boot(){ try{ seqBar(); }catch(e){ setTimeout(boot,80); } })();
   const _renderAll=renderAll;
   renderAll=function(){ const r=_renderAll.apply(null,arguments); try{ seqBar(); }catch(e){} return r; };
+})();
+/* ======================= CHARACTER ANIMATION =======================
+   A workspace for a rigged figure. It does three real things:
+   1. shows the rig as a parts list, each part with its kind (body, head, arm...)
+      so auto-parenting can be corrected without re-drawing the character
+   2. writes a looping motion cycle (idle, walk, run) onto the rig's bones as
+      ordinary rigAng keyframes, over the whole scene, so it plays and exports
+      like any other animation
+   3. clears that motion again
+   Nothing here invents a second animation system: it writes the same keyframes
+   the stage handles write, so the timeline and export already understand them. */
+(function(){
+  function L(ar,en){ return LANG==="ar"?ar:en; }
+  const KIND_EN={body:"Body",head:"Head",arm:"Arm",hand:"Hand",leg:"Leg",foot:"Foot",wheel:"Wheel",hinge:"Hinge",shadow:"Shadow",other:"Other"};
+
+  const PRESETS={
+    idle:{ar:"سكون",en:"Idle",cycle:1.4,amp:{body:2,head:2.5,arm:5,hand:4,leg:1.5,foot:1}},
+    walk:{ar:"مشي",en:"Walk",cycle:1.0,amp:{body:3,head:2,arm:16,hand:6,leg:20,foot:8}},
+    run:{ar:"جري",en:"Run",cycle:0.7,amp:{body:6,head:3,arm:28,hand:8,leg:34,foot:12}}
+  };
+  function bones(){ return (typeof RIG!=="undefined"&&RIG&&RIG.bones)?RIG.bones:[]; }
+  function kName(k){ return LANG==="ar"?kLabel(k):(KIND_EN[k]||k); }
+
+  function phaseOf(b,i){
+    const list=bones();
+    const same=list.map((x,ix)=>x.kind===b.kind?ix:-1).filter(ix=>ix>=0);
+    const at=same.indexOf(i);
+    if(b.kind==="leg"||b.kind==="foot") return (at%2)?0.5:0;
+    if(b.kind==="arm"||b.kind==="hand") return (at%2)?0:0.5;
+    if(b.kind==="body") return 0.25;
+    if(b.kind==="head") return 0.12;
+    return 0;
+  }
+
+  function applyPreset(key){
+    const bs=bones();
+    if(!bs.length){ toast(L("ابنِ الريج الأول من زرار ابنِ ريج","Build the rig first with Build rig")); return; }
+    const p=PRESETS[key]; if(!p) return;
+    const dur=Math.max(1,S.proj.duration||10);
+    const el=document.getElementById("chCycle");
+    const cyc=Math.max(0.2,Math.min(10,+((el&&el.value)||p.cycle)));
+    if(el) el.value=cyc;
+    let wrote=0, touched=0;
+    bs.forEach((b,i)=>{
+      const o=getObj(b.id); if(!o) return;
+      if(o.kf&&o.kf.rigAng) delete o.kf.rigAng;
+      const amp=p.amp[b.kind]||0;
+      if(!amp) return;
+      const ph=phaseOf(b,i);
+      const steps=Math.max(10,Math.round(16*cyc));
+      let any=false;
+      for(let k=0;k<=steps;k++){
+        const t=+(k*cyc/steps).toFixed(3);
+        if(t>dur+1e-6) break;
+        const v=+(amp*Math.sin(2*Math.PI*(ph+k/steps))).toFixed(2);
+        addKf(o,"rigAng",t,v); wrote++; any=true;
+      }
+      if(any) touched++;
+    });
+    S.time=0; renderAll(true);
+    toast(L("اتكتبت ","Wrote ")+wrote+L(" حركة على "," keys on ")+touched+L(" عظمة · دورة "," bones · cycle ")+cyc+L(" ث","s"));
+    chRender();
+  }
+
+  function clearMotion(){
+    const bs=bones(); let n=0;
+    bs.forEach(b=>{ const o=getObj(b.id); if(o&&o.kf&&o.kf.rigAng){ delete o.kf.rigAng; n++; } });
+    renderAll(true);
+    toast(n?(L("اتمسحت الحركة من ","Motion cleared from ")+n+L(" عظمة"," bones")):L("مفيش حركة على الريج","No motion on the rig"));
+    chRender();
+  }
+
+  function setKind(i,k){
+    const b=bones()[i]; if(!b) return;
+    b.kind=k;
+    if(typeof RIG!=="undefined"&&RIG){ RIG.sel=i; }
+    renderAll(true);
+    toast(L("نوع القطعة: ","Part kind: ")+kName(k)+L(" · اضغط ابنِ ريج تاني لإعادة الترتيب"," · press Build rig again to re-parent"));
+    chRender();
+  }
+
+  function chRender(){
+    const v=document.getElementById("wsChar"); if(!v) return;
+    const bs=bones();
+    const rows=bs.map((b,i)=>{
+      const o=getObj(b.id);
+      const par=(b.parent>=0&&bs[b.parent])?bs[b.parent].name:"—";
+      const kOpts=KIND_OPTS.map(o2=>'<option value="'+o2[0]+'"'+(b.kind===o2[0]?" selected":"")+'>'+esc(kName(o2[0]))+'</option>').join("");
+      return '<div class="chrow"><span class="chnm">'+esc(b.name||(o&&o.name)||("bone "+(i+1)))+'</span>'+
+        '<select class="scin chk" data-ck="'+i+'">'+kOpts+'</select>'+
+        '<span class="chpar">'+esc(par)+'</span></div>';
+    }).join("");
+    const presetBtns=Object.keys(PRESETS).map(k=>
+      '<button class="sbtn chpreset" data-chp="'+k+'">'+esc(LANG==="ar"?PRESETS[k].ar:PRESETS[k].en)+'</button>').join("");
+    v.setAttribute("dir",LANG==="ar"?"rtl":"ltr");
+    v.style.direction=LANG==="ar"?"rtl":"ltr";
+    v.innerHTML='<div class="wsh">'+
+        '<button class="tbtn icon ghost" id="chBack" title="'+esc(t("close"))+'"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>'+
+        '<span class="wstitle">'+esc(t("ws_char"))+'</span>'+
+        '<div class="spacer"></div>'+
+        '<span class="scpill">'+bs.length+L(" عظمة"," bones")+'</span>'+
+        '<button class="tbtn icon ghost" id="chClose" title="'+esc(t("close"))+'"><svg class="ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>'+
+      '</div>'+
+      '<div class="scbody">'+
+        '<div class="scside">'+
+          '<div class="scsideh">'+L("الأجزاء","Parts")+'</div>'+
+          '<div class="chlist" id="chList">'+(rows||'<div class="mini">'+L("مفيش ريج لسه","No rig yet")+'</div>')+'</div>'+
+          '<div class="chbtns"><button class="sbtn" id="chBuild">'+L("ابنِ ريج","Build rig")+'</button>'+
+          '<button class="sbtn" id="chRefresh" title="'+L("تحديث","Refresh")+'">⟳</button></div>'+
+        '</div>'+
+        '<div class="scmain">'+
+          '<div class="scgrid2">'+
+            '<label class="scfld"><span>'+L("طول الدورة (ث)","Cycle length (s)")+'</span><input class="scin" id="chCycle" type="number" min="0.2" max="10" step="0.1" value="1"></label>'+
+            '<label class="scfld"><span>'+L("الحركة","Motion")+'</span><div class="chpresets">'+presetBtns+'</div></label>'+
+          '</div>'+
+          '<div class="chrow2"><button class="sbtn" id="chClear">'+L("امسح الحركة","Clear motion")+'</button>'+
+          '<span class="mini" id="chStat">'+L("الحركة بتتكتب كـ keyframes على عظام الريج، فبتتشغّل وتتصدّر زي أي أنيميشن تاني","Motion is written as keyframes on the rig bones, so it plays and exports like any other animation")+'</span></div>'+
+        '</div>'+
+      '</div>';
+    v.querySelectorAll("[data-ck]").forEach(s=>s.onchange=()=>setKind(+s.dataset.ck,s.value));
+    v.querySelectorAll("[data-chp]").forEach(b=>b.onclick=()=>{ const k=b.dataset.chp; const el=document.getElementById("chCycle"); if(el&&!el.dataset.touched) el.value=PRESETS[k].cycle; applyPreset(k); });
+    const cy=document.getElementById("chCycle"); if(cy) cy.oninput=()=>{ cy.dataset.touched="1"; };
+    const bb=document.getElementById("chBuild"); if(bb) bb.onclick=()=>{ const r=(typeof rigBuild==="function")?rigBuild():false; chRender(); return r; };
+    const rf=document.getElementById("chRefresh"); if(rf) rf.onclick=()=>{ chRender(); toast(L("اتحدّث","Refreshed")); };
+    const cl=document.getElementById("chClear"); if(cl) cl.onclick=clearMotion;
+    const bk=document.getElementById("chBack"); if(bk) bk.onclick=()=>wsOpen("motion");
+    const xc=document.getElementById("chClose"); if(xc) xc.onclick=()=>wsOpen("motion");
+  }
+
+  if(WS_LIST.indexOf("char")<0) WS_LIST.push("char");
+  STR.ar.ws_char="تحريك الشخصية"; STR.en.ws_char="Character Animation";
+  const _wsOpen2=wsOpen;
+  wsOpen=function(name){
+    const v=document.getElementById("wsChar");
+    if(name==="char"){
+      if(!v){ const d=document.createElement("div"); d.id="wsChar"; d.className="wsview"; document.body.appendChild(d); }
+      const dv=document.getElementById("wsDraw"); if(dv) dv.classList.remove("on");
+      if(typeof DRAW!=="undefined") DRAW.open=false;
+      document.getElementById("wsChar").classList.add("on");
+      const sel=document.getElementById("wsSel"); if(sel) sel.value="char";
+      chRender();
+      return;
+    }
+    if(v) v.classList.remove("on");
+    return _wsOpen2.apply(null,arguments);
+  };
+  window.wsOpen=function(n){ return wsOpen(n); };
+  const _al2=applyLang;
+  applyLang=function(){ const r=_al2.apply(null,arguments); try{ chSelSync(); if(document.getElementById("wsChar")) chRender(); }catch(e){} return r; };
+  window.applyLang=applyLang;
+  function chSelSync(){ const sel=document.getElementById("wsSel"); if(!sel) return; const v=sel.value;
+    sel.innerHTML=WS_LIST.map(k=>'<option value="'+k+'">'+esc(t("ws_"+k))+'</option>').join(""); sel.value=v||"motion"; }
+  window.CHAR={render:chRender,preset:applyPreset,clear:clearMotion,kind:setKind,bones:bones};
 })();
 })();
 </script>
