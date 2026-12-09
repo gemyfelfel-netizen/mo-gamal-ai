@@ -72,7 +72,8 @@
             duaDate: '',
             books: [],
             readPos: {},
-            notes: []
+            notes: [],
+            readerFont: 'md'
         };
     }
 
@@ -1122,8 +1123,9 @@
                 '<h3 class="rd-title">' + esc(chTitle(c, i)) + '</h3>' +
                 '<p class="rd-text" data-ch="' + i + '">' + chapterHtml(chapters, i, notes) + '</p></section>';
         }).join('');
+        var rf = state.readerFont || 'md';
         view.innerHTML =
-            '<div class="topbar"><h1>' + esc(meta.name) + '</h1>' +
+            '<div class="topbar sticky"><h1>' + esc(meta.name) + '</h1>' +
             '<button class="iconbtn" data-go="#/library" aria-label="رجوع إلى المكتبة">→</button></div>' +
             '<div class="fade-in">' +
             '<div class="reader-tools">' +
@@ -1131,9 +1133,14 @@
             '<button class="tool" id="rd-notes">الملاحظات (' + num(notes.length) + ')</button>' +
             '<button class="tool" id="rd-hl">تظليل</button>' +
             '</div>' +
+            '<div class="rd-font" id="rd-font">' +
+            '<button data-rf="sm" aria-pressed="' + (rf === 'sm') + '">أ−</button>' +
+            '<button data-rf="md" aria-pressed="' + (rf === 'md') + '">أ</button>' +
+            '<button data-rf="lg" aria-pressed="' + (rf === 'lg') + '">أ+</button>' +
+            '</div>' +
             '<div class="card rd-panel" id="rd-toc-panel" hidden><div class="list">' + toc + '</div></div>' +
             '<div class="card rd-panel" id="rd-notes-panel" hidden>' + notesHtml(notes) + '</div>' +
-            '<div class="rd-body" id="rd-body">' + body + '</div>' +
+            '<div class="rd-body rd-' + rf + '" id="rd-body">' + body + '</div>' +
             '<p class="tiny" style="margin:16px 2px 0">لتظليل نص: حدّده بإصبعك ثم اضغط «تظليل». الموضع والتظليل والملاحظات محفوظة على هذا الجهاز فقط.</p>' +
             '</div>' +
             '<div class="rd-selbar" id="rd-selbar" hidden>' +
@@ -1159,6 +1166,15 @@
                 if (sec) window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY - 10);
                 tocPanel.hidden = true;
             });
+        });
+        var fontRow = document.getElementById('rd-font');
+        if (fontRow) fontRow.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-rf]');
+            if (!b) return;
+            state.readerFont = b.getAttribute('data-rf');
+            save();
+            var pos = currentPos();
+            paintReader(pos);
         });
         var hlBtn = document.getElementById('rd-hl');
         var selbar = document.getElementById('rd-selbar');
@@ -1270,6 +1286,123 @@
         paintReader(pos);
     }
 
+
+    /* ————— فكّ ملف EPUB داخل الجهاز ————— */
+    function zipEntries(buf) {
+        var dv = new DataView(buf), u8 = new Uint8Array(buf);
+        var eocd = -1, lim = Math.max(0, u8.length - 66000);
+        for (var i = u8.length - 22; i >= lim; i--) {
+            if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd < 0) throw new Error('not-zip');
+        var count = dv.getUint16(eocd + 10, true);
+        var p = dv.getUint32(eocd + 16, true);
+        var out = {};
+        for (var n = 0; n < count; n++) {
+            if (dv.getUint32(p, true) !== 0x02014b50) break;
+            var method = dv.getUint16(p + 10, true);
+            var compSize = dv.getUint32(p + 20, true);
+            var nameLen = dv.getUint16(p + 28, true);
+            var extraLen = dv.getUint16(p + 30, true);
+            var cmtLen = dv.getUint16(p + 32, true);
+            var localOff = dv.getUint32(p + 42, true);
+            var name = new TextDecoder('utf-8').decode(u8.subarray(p + 46, p + 46 + nameLen));
+            out[name] = { method: method, compSize: compSize, localOff: localOff };
+            p += 46 + nameLen + extraLen + cmtLen;
+        }
+        return out;
+    }
+
+    function zipRead(buf, entry) {
+        var dv = new DataView(buf), u8 = new Uint8Array(buf);
+        var p = entry.localOff;
+        var nameLen = dv.getUint16(p + 26, true), extraLen = dv.getUint16(p + 28, true);
+        var start = p + 30 + nameLen + extraLen;
+        var data = u8.subarray(start, start + entry.compSize);
+        if (entry.method === 0) return Promise.resolve(new TextDecoder('utf-8').decode(data));
+        if (typeof DecompressionStream !== 'function') return Promise.reject(new Error('no-inflate'));
+        var stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return new Response(stream).arrayBuffer().then(function (ab) {
+            return new TextDecoder('utf-8').decode(ab);
+        });
+    }
+
+    function epubToChapters(buf) {
+        var files = zipEntries(buf);
+        var container = null;
+        Object.keys(files).forEach(function (n) { if (/META-INF\/container\.xml$/i.test(n)) container = n; });
+        if (!container) return Promise.reject(new Error('no-container'));
+        return zipRead(buf, files[container]).then(function (xml) {
+            var cd = new DOMParser().parseFromString(xml, 'application/xml');
+            var root = cd.querySelector('rootfile');
+            var opfPath = root ? root.getAttribute('full-path') : null;
+            if (!opfPath || !files[opfPath]) throw new Error('no-opf');
+            return zipRead(buf, files[opfPath]).then(function (opf) {
+                var od = new DOMParser().parseFromString(opf, 'application/xml');
+                var base = opfPath.replace(/[^\/]*$/, '');
+                var manifest = {};
+                Array.prototype.forEach.call(od.querySelectorAll('manifest > item'), function (it) {
+                    manifest[it.getAttribute('id')] = it.getAttribute('href');
+                });
+                var navIds = {};
+                Array.prototype.forEach.call(od.querySelectorAll('manifest > item'), function (it) {
+                    var props = it.getAttribute('properties') || '';
+                    if (props.indexOf('nav') >= 0) navIds[it.getAttribute('id')] = 1;
+                });
+                var spine = Array.prototype.map.call(od.querySelectorAll('spine > itemref'), function (r) {
+                    var id = r.getAttribute('idref');
+                    if (r.getAttribute('linear') === 'no' || navIds[id]) return null;
+                    return manifest[id];
+                }).filter(Boolean);
+                var chapters = [];
+                var chain = Promise.resolve();
+                spine.forEach(function (href) {
+                    chain = chain.then(function () {
+                        var clean = decodeURIComponent(href).replace(/^\.\//, '');
+                        var full = (base + clean).replace(/\/\.\//g, '/');
+                        var entry = files[full] || files[base + href];
+                        if (!entry) return null;
+                        return zipRead(buf, entry).then(function (xhtml) {
+                            var xd = new DOMParser().parseFromString(xhtml, 'application/xhtml+xml');
+                            var body = xd.querySelector('body');
+                            if (!body) {
+                                xd = new DOMParser().parseFromString(xhtml, 'text/html');
+                                body = xd.querySelector('body');
+                            }
+                            if (!body) return null;
+                            var docTitle = '';
+                            var tel = xd.querySelector('title');
+                            if (tel) docTitle = (tel.textContent || '').replace(/\s+/g, ' ').trim();
+                            if (/\.(x?html?)$/i.test(docTitle)) docTitle = '';
+                            var cur = { title: docTitle, paras: [] };
+                            var flushOne = function () {
+                                var text = cur.paras.join('\n\n').trim();
+                                if (text.length >= 40) chapters.push({ title: cur.title.slice(0, 90), text: text });
+                                cur = { title: '', paras: [] };
+                            };
+                            var blocks = body.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, div, td');
+                            Array.prototype.forEach.call(blocks, function (el) {
+                                if (el.querySelector('h1, h2, h3, h4, p, li, blockquote, td')) return;
+                                var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                                if (!t) return;
+                                var tag = el.tagName.toLowerCase();
+                                if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
+                                    if (cur.paras.length) flushOne();
+                                    cur.title = t;
+                                    return;
+                                }
+                                cur.paras.push(t);
+                            });
+                            flushOne();
+                            return null;
+                        });
+                    });
+                });
+                return chain.then(function () { return chapters; });
+            });
+        });
+    }
+
     function booksCard() {
         var books = state.books || [];
         var rows = books.map(function (b) {
@@ -1305,9 +1438,28 @@
             var f = input.files && input.files[0];
             if (!f) return;
             var lower = f.name.toLowerCase();
-            if (/\.epub$/.test(lower) || /\.pdf$/.test(lower)) {
-                say('ملف ' + (/\.pdf$/.test(lower) ? 'PDF' : 'EPUB') + ' يحتاج قارئ المرحلة الخامسة. لم يُفتح ولم يُحفظ.');
+            if (/\.pdf$/.test(lower)) {
+                say('ملف PDF يحتاج قارئ المرحلة الخامسة. لم يُفتح ولم يُحفظ.');
                 input.value = '';
+                return;
+            }
+            if (/\.epub$/.test(lower)) {
+                say('جارٍ فتح ملف EPUB…');
+                var er = new FileReader();
+                er.onload = function () {
+                    epubToChapters(er.result).then(function (chapters) {
+                        if (!chapters || !chapters.length) { say('لم أستخرج نصاً من هذا الملف؛ لم يُحفظ.'); return; }
+                        var eid = 'b' + Date.now().toString(36);
+                        bookSave(eid, chapters).then(function () {
+                            state.books.push({ id: eid, name: f.name.replace(/\.[^.]+$/, ''), bytes: f.size,
+                                chapters: chapters.length, format: 'epub', at: new Date().toISOString() });
+                            save();
+                            renderLibrary();
+                        }).catch(function () { say('تعذّر حفظ الكتاب على هذا الجهاز.'); });
+                    }).catch(function () { say('تعذّر فتح ملف EPUB هذا؛ لم يُحفظ.'); });
+                };
+                er.onerror = function () { say('تعذّرت قراءة الملف.'); };
+                er.readAsArrayBuffer(f);
                 return;
             }
             if (f.size > 8 * 1024 * 1024) {

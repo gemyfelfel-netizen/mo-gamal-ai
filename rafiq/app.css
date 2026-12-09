@@ -486,3 +486,11 @@ input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(0.8); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; pointer-events: none; }
 .btn-add { display: block; text-align: center; padding: 11px 12px; margin: 2px 0 0; border: 1px dashed var(--gold-soft); border-radius: 14px; color: var(--gold-text); font-size: 0.9rem; cursor: pointer; }
 .btn-add:active { background: rgba(213, 179, 106, 0.10); }
+.topbar.sticky { position: sticky; top: 0; z-index: 15; background: var(--page); border-bottom: 1px solid var(--glass-border); padding-bottom: 8px; }
+.rd-font { display: flex; gap: 8px; margin: 0 0 10px; }
+.rd-font button { flex: 1; padding: 7px 0; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.03);
+    color: var(--text-2); font-family: var(--font); font-size: 0.9rem; cursor: pointer; }
+.rd-font button[aria-pressed="true"] { color: var(--gold-text); border-color: var(--gold-soft); }
+.rd-body.rd-sm .rd-text { font-size: 0.92rem; line-height: 1.95; }
+.rd-body.rd-md .rd-text { font-size: 1.02rem; line-height: 2.05; }
+.rd-body.rd-lg .rd-text { font-size: 1.18rem; line-height: 2.15; }
