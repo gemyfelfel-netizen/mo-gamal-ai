@@ -1041,6 +1041,10 @@
         return out;
     }
 
+    function prettyName(file) {
+        return String(file || '').replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
     function chTitle(c, i) { return c.title || ('المقطع ' + num(i + 1)); }
 
     function bookNotes(id) {
@@ -1132,6 +1136,12 @@
             '<button class="tool" id="rd-toc">الفهرس</button>' +
             '<button class="tool" id="rd-notes">الملاحظات (' + num(notes.length) + ')</button>' +
             '<button class="tool" id="rd-hl">تظليل</button>' +
+            '<button class="tool" id="rd-find">بحث</button>' +
+            '</div>' +
+            '<div class="card rd-panel" id="rd-find-panel" hidden>' +
+            '<input id="rd-find-input" type="text" placeholder="ابحث داخل الكتاب" />' +
+            '<p class="tiny" id="rd-find-count" style="margin:8px 0 0"></p>' +
+            '<div class="list" id="rd-find-list" style="margin-top:8px"></div>' +
             '</div>' +
             '<div class="rd-font" id="rd-font">' +
             '<button data-rf="sm" aria-pressed="' + (rf === 'sm') + '">أ−</button>' +
@@ -1165,6 +1175,38 @@
                 var sec = document.getElementById('rd-ch-' + i);
                 if (sec) window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY - 10);
                 tocPanel.hidden = true;
+            });
+        });
+        var findBtn = document.getElementById('rd-find');
+        var findPanel = document.getElementById('rd-find-panel');
+        if (findBtn) findBtn.addEventListener('click', function () {
+            findPanel.hidden = !findPanel.hidden;
+            if (!findPanel.hidden) {
+                var inp = document.getElementById('rd-find-input');
+                if (inp) { inp.focus(); }
+            }
+        });
+        var findInput = document.getElementById('rd-find-input');
+        if (findInput) findInput.addEventListener('input', function () {
+            var q = findInput.value;
+            var list = document.getElementById('rd-find-list');
+            var count = document.getElementById('rd-find-count');
+            if (!q || q.trim().length < 2) { list.innerHTML = ''; count.textContent = ''; return; }
+            var hits = searchBook(q);
+            count.textContent = hits.length ? (num(hits.length) + ' نتيجة') : 'لا نتيجة';
+            list.innerHTML = hits.map(function (h, i) {
+                return '<button class="list-item block" data-hit="' + i + '">' +
+                    '<div class="tiny">' + esc(chTitle(readerState.chapters[h.ch], h.ch)) + '</div>' +
+                    '<div style="margin-top:4px">' + esc(h.snippet) + '</div></button>';
+            }).join('');
+            Array.prototype.forEach.call(list.querySelectorAll('[data-hit]'), function (b) {
+                b.addEventListener('click', function () {
+                    var h = hits[Number(b.getAttribute('data-hit'))];
+                    if (!h) return;
+                    findPanel.hidden = true;
+                    saveReaderPos();
+                    jumpToMatch(h.ch, h.start, h.end);
+                });
             });
         });
         var fontRow = document.getElementById('rd-font');
@@ -1204,6 +1246,75 @@
             var top = sec.getBoundingClientRect().top + window.scrollY;
             window.scrollTo(0, Math.max(0, top + (pos.ratio || 0) * (sec.offsetHeight || 0) - 8));
         });
+    }
+
+
+    /* ————— البحث داخل الكتاب ————— */
+    function normWithMap(s) {
+        var out = '', map = [];
+        for (var i = 0; i < s.length; i++) {
+            var ch = s.charAt(i);
+            if (/[\u064B-\u0652\u0670\u06D6-\u06ED]/.test(ch)) continue;
+            var m = ch;
+            if ('أإآٱ'.indexOf(ch) >= 0) m = 'ا';
+            else if (ch === 'ى') m = 'ي';
+            else if (ch === 'ة') m = 'ه';
+            if (/\s/.test(m)) {
+                if (out.charAt(out.length - 1) === ' ') continue;
+                m = ' ';
+            }
+            out += m;
+            map.push(i);
+        }
+        return { text: out, map: map };
+    }
+
+    function searchBook(q) {
+        var needle = normWithMap(String(q || '').trim()).text.toLowerCase();
+        if (needle.length < 2) return [];
+        var hits = [];
+        var chapters = readerState.chapters || [];
+        for (var c = 0; c < chapters.length && hits.length < 40; c++) {
+            var src = chapters[c].text;
+            var nm = normWithMap(src);
+            var hay = nm.text.toLowerCase();
+            var from = 0;
+            while (hits.length < 40) {
+                var idx = hay.indexOf(needle, from);
+                if (idx < 0) break;
+                var s = nm.map[idx];
+                var e = nm.map[Math.min(nm.map.length - 1, idx + needle.length - 1)] + 1;
+                hits.push({ ch: c, start: s, end: e, snippet: src.slice(Math.max(0, s - 40), Math.min(src.length, e + 40)).replace(/\s+/g, ' ') });
+                from = idx + needle.length;
+            }
+        }
+        return hits;
+    }
+
+    function jumpToMatch(ch, start, end) {
+        var p = document.querySelector('.rd-text[data-ch="' + ch + '"]');
+        if (!p) return false;
+        var walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null);
+        var acc = 0, node, sn = null, so = 0, en = null, eo = 0;
+        while ((node = walker.nextNode())) {
+            var len = node.nodeValue.length;
+            if (!sn && acc + len > start) { sn = node; so = start - acc; }
+            if (sn && acc + len >= end) { en = node; eo = end - acc; break; }
+            acc += len;
+            var sib = node.nextSibling;
+            while (sib && sib.nodeName !== 'BR' && sib.nodeType !== 3 && !sib.textContent) sib = sib.nextSibling;
+            if (sib && sib.nodeName === 'BR') acc += 1;
+        }
+        if (!sn || !en) return false;
+        var r = document.createRange();
+        try { r.setStart(sn, so); r.setEnd(en, eo); } catch (err) { return false; }
+        var rect = r.getBoundingClientRect();
+        var y = rect.top + window.scrollY - 140;
+        window.scrollTo(0, Math.max(0, y));
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        return true;
     }
 
     function notesHtml(notes) {
@@ -1344,6 +1455,12 @@
                 Array.prototype.forEach.call(od.querySelectorAll('manifest > item'), function (it) {
                     manifest[it.getAttribute('id')] = it.getAttribute('href');
                 });
+                var dcTitle = '';
+                Array.prototype.forEach.call(od.querySelectorAll('metadata > *'), function (m) {
+                    if (!dcTitle && /(^|:)title$/i.test(m.tagName || m.nodeName || '')) {
+                        dcTitle = (m.textContent || '').replace(/\s+/g, ' ').trim();
+                    }
+                });
                 var navIds = {};
                 Array.prototype.forEach.call(od.querySelectorAll('manifest > item'), function (it) {
                     var props = it.getAttribute('properties') || '';
@@ -1398,7 +1515,7 @@
                         });
                     });
                 });
-                return chain.then(function () { return chapters; });
+                return chain.then(function () { return { title: dcTitle, chapters: chapters }; });
             });
         });
     }
@@ -1447,11 +1564,12 @@
                 say('جارٍ فتح ملف EPUB…');
                 var er = new FileReader();
                 er.onload = function () {
-                    epubToChapters(er.result).then(function (chapters) {
+                    epubToChapters(er.result).then(function (res) {
+                        var chapters = res && res.chapters;
                         if (!chapters || !chapters.length) { say('لم أستخرج نصاً من هذا الملف؛ لم يُحفظ.'); return; }
                         var eid = 'b' + Date.now().toString(36);
                         bookSave(eid, chapters).then(function () {
-                            state.books.push({ id: eid, name: f.name.replace(/\.[^.]+$/, ''), bytes: f.size,
+                            state.books.push({ id: eid, name: (res.title || prettyName(f.name)), bytes: f.size,
                                 chapters: chapters.length, format: 'epub', at: new Date().toISOString() });
                             save();
                             renderLibrary();
@@ -1474,7 +1592,7 @@
                 var id = 'b' + Date.now().toString(36);
                 bookSave(id, chapters).then(function () {
                     state.books.push({
-                        id: id, name: f.name.replace(/\.[^.]+$/, ''), bytes: f.size,
+                        id: id, name: prettyName(f.name), bytes: f.size,
                         chapters: chapters.length, at: new Date().toISOString()
                     });
                     save();
