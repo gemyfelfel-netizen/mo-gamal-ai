@@ -430,6 +430,9 @@ body.lay-port #timeline{max-height:34vh}
   #topbar > *{flex:0 0 auto!important;white-space:nowrap!important}
   #topbar button,#topbar .tbtn{padding-left:4px!important;padding-right:4px!important;font-size:10.5px!important}
   #topbar button svg,#topbar .tbtn svg{width:13px!important;height:13px!important}
+  /* toasts sit on the bottom edge as one short bar, so they stop covering the inspector's buttons */
+  #toasts{top:auto!important;bottom:8px!important;left:8px!important;right:8px!important;transform:none!important;align-items:stretch!important}
+  #toasts .toast{max-width:none!important;font-size:11.5px!important;padding:7px 10px!important;text-align:center}
   #topbar .brand .name{font-size:11px!important}
   #topbar .topsep{display:none!important}
   #topbar .spacer{flex:0 1 auto!important;width:0!important;min-width:0!important}
@@ -5561,6 +5564,9 @@ let AIS_LANG=(function(){
      English stays one click away on the toggle, and a stored choice always wins. */
   return 'ar';
 })();
+/* one place that answers "are we in English right now", used by the formatters that build
+   strings with numbers in them (save time, counts, storage). Falls back to Arabic. */
+function AISEN(){ try{ return AIS_LANG==='en'; }catch(e){ return false; } }
 function t(key){
   const L=STR[AIS_LANG]||STR.en, A=STR.ar;
   if(L && L[key]!=null) return L[key];
@@ -5778,7 +5784,13 @@ const TXT={
   'تحريكه في الزمن، أو نقله إلى مسار آخر':'move it in time, or carry it to another track',
   'سحب الكيفريم لتغيير وقته، والضغط عليه ينقل المؤشر إليه':'drag a keyframe to change its time; press it to send the playhead there',
   'كل اختصار هنا يعمل فعلًا. اضغط':'Every shortcut here really works. Press',
-  'في أي وقت لفتح هذه القائمة.':'at any time to open this list.'};
+  'في أي وقت لفتح هذه القائمة.':'at any time to open this list.',
+  'تم حفظ المشروع':'Project saved',
+  'مشروع جديد':'New project',
+  'استيراد الوسائط • معاينة حقيقية • تايم لاين متعدد المسارات • تحريك/قص/تقسيم/حذف/تكرار • تراجع وإعادة • حفظ تلقائي وفتح المشاريع.':'Media import • real preview • multi-track timeline • move/trim/split/delete/duplicate • undo and redo • autosave and reopen projects.',
+  'النصوص والتأثيرات والانتقالات (2) • الكيفريم والكروم كي والقناع والترجمات (3) • الداونلود الحقيقي (4).':'Text, effects and transitions (2) • keyframes, chroma key, mask and captions (3) • real download (4).',
+  'يُضاف النص عند مؤشر التشغيل على مسار T1، ثم عدّله من لوحة الخصائص (الخط، اللون، الحركة، الاتجاه). ملف الترجمة يوزّع الأسطر على T1 بتوقيتها.':'Text lands at the playhead on track T1; edit it from the inspector (font, colour, motion, direction). A subtitle file spreads its lines over T1 with their timings.',
+  'النسخ التلقائي يأخذ صوت المقطع المحدد ويحوّله إلى أسطر كابشن بتوقيتها.':'Auto transcribe takes the selected clip\'s audio and turns it into timed caption lines.'};
 const __i18nOrig=new WeakMap();
 function i18nSwapNodes(lang){
   if(!document.body) return;
@@ -6048,7 +6060,7 @@ async function homeRender(){
   const n1=$('#hmN1'), n2=$('#hmN2'), n3=$('#hmN3');
   if(n1) n1.textContent=live.length; if(n2) n2.textContent=favs.length; if(n3) n3.textContent=trashed.length;
   if(typeof navigator!=='undefined' && navigator.storage && navigator.storage.estimate){
-    try{ const e=await navigator.storage.estimate(); const s=$('#hmStore'); if(s) s.textContent='المستخدم من التخزين: '+fmtSize(e.usage||0)+' من '+fmtSize(e.quota||0); }catch(e){}
+    try{ const e=await navigator.storage.estimate(); const s=$('#hmStore'); if(s) s.textContent=(AISEN()?'Storage used: ':'المستخدم من التخزين: ')+fmtSize(e.usage||0)+(AISEN()?' of ':' من ')+fmtSize(e.quota||0); }catch(e){}
   }
   let list = HOME.tab==='trash'?trashed:(HOME.tab==='fav'?favs:live);
   if(HOME.q){
@@ -6217,7 +6229,7 @@ function startNewProject(cfg){
   homeHide();
   renderAll(); fitStage(); updateHistoryUI(); dirty=true;
   persist(true); setSaveState('saved');
-  toast('مشروع جديد: '+P.name+' — '+P.width+'x'+P.height+' · '+P.fps+'fps','ok');
+  toast((AISEN()?'New project: ':'مشروع جديد: ')+P.name+' — '+P.width+'x'+P.height+' · '+P.fps+'fps','ok');
   if(old && old.id) setTimeout(()=>{ try{ homeRender(); }catch(e){} }, 300);
 }
 
@@ -9499,7 +9511,7 @@ function projectInfoHTML(){
     '<div class="row"><label>معدل الإطارات</label><div class="ctl"><span style="font-size:11.5px">'+(P.fps||30)+' fps</span></div></div>'+
     '<div class="row"><label>مدة المشروع</label><div class="ctl"><span style="font-size:11.5px">'+fmtTC(duration())+'</span></div></div>'+
     '<div class="row"><label>المقاطع</label><div class="ctl"><span style="font-size:11.5px">'+P.clips.length+'</span></div></div>'+
-    '<div class="row"><label>الملفات</label><div class="ctl"><span style="font-size:11.5px">'+P.media.length+' ('+usedMedia.size+' مستخدم)</span></div></div>'+
+    '<div class="row"><label>الملفات</label><div class="ctl"><span style="font-size:11.5px">'+P.media.length+' ('+usedMedia.size+(AISEN()?' used':' مستخدم')+')</span></div></div>'+
     '<div class="btnrow" style="margin-top:4px"><button class="mini" id="piSettings">إعدادات المشروع</button>'+
     '<button class="mini" id="piFit">ملاءمة التايم لاين</button></div>'
   )+
@@ -9784,7 +9796,9 @@ function setSaveState(kind,text){
   pendingSave = (kind==='saving');
   if(!el) return;
   el.className = kind==='saving'?'saving':(kind==='err'?'err':'');
-  t.textContent = text || (kind==='saving'?'جارٍ الحفظ…':(kind==='err'?'تعذر الحفظ':'تم الحفظ '+new Date().toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})));
+  const en=(typeof AISEN==='function')&&AISEN();
+  t.textContent = text || (kind==='saving'?(en?'Saving…':'جارٍ الحفظ…'):(kind==='err'?(en?'Could not save':'تعذر الحفظ'):
+    (en?'Saved ':'تم الحفظ ')+new Date().toLocaleTimeString(en?'en-US':'ar-EG',{hour:'2-digit',minute:'2-digit'})));
 }
 async function persist(manual){
   P.updatedAt=Date.now();
