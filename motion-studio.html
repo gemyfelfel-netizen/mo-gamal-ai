@@ -10980,6 +10980,7 @@ document.addEventListener("click",(e)=>{
       if(!s.storyboard) s.storyboard=[];
       if(!s.duration_sec) s.duration_sec=S.proj.duration||10;
       if(!s.transition) s.transition="cut";
+      if(!s.transition_sec) s.transition_sec=0.5;
       s.number=i+1;
     });
     S.proj.scene=Math.max(0,Math.min(S.proj.scene||0,S.proj.scenes.length-1));
@@ -11002,7 +11003,7 @@ document.addEventListener("click",(e)=>{
     ensureScenes();
     const cur=scNow();
     const sc={number:scList().length+1,heading:"",location:"",time_of_day:"",duration_sec:cur?cur.duration_sec:10,
-      summary:"",dialogue:[],storyboard:[],visual_prompt:"",image:"",transition:"cut",objects:[]};
+      summary:"",dialogue:[],storyboard:[],visual_prompt:"",image:"",transition:"cut",transition_sec:0.5,objects:[]};
     if(preset) Object.assign(sc,preset);
     S.proj.scenes.push(sc);
     scSwitch(S.proj.scenes.length-1);
@@ -11058,7 +11059,7 @@ document.addEventListener("click",(e)=>{
     const cards=list.map((s,k)=>
       '<div class="sccard'+(k===i?" on":"")+'" data-sc="'+k+'">'+
         '<b>'+(k+1)+'</b><div class="scmeta"><span>'+(esc(s.heading||L("من غير عنوان","untitled")))+'</span>'+
-        '<i>'+(s.duration_sec||10)+L(" ث · ","s · ")+esc(t("scTr_"+(s.transition||"cut")))+'</i></div>'+
+        '<i>'+(s.duration_sec||10)+L(" ث · ","s · ")+esc(t("scTr_"+(s.transition||"cut")))+((s.transition&&s.transition!=="cut")?(" "+(s.transition_sec||0.5)+"s"):"")+'</i></div>'+
       '</div>').join("");
     const tOpts=TIMES.map(k=>'<option value="'+k+'"'+(sc.time_of_day===k?" selected":"")+'>'+(k?esc(t(k)):L("— اختار —","— pick —"))+'</option>').join("");
     const trOpts=TRANS.map(o=>'<option value="'+o[0]+'"'+(sc.transition===o[0]?" selected":"")+'>'+esc(t(o[1]))+'</option>').join("");
@@ -11087,8 +11088,9 @@ document.addEventListener("click",(e)=>{
           field(t("scHeading"),'<input class="scin" id="scHeading" value="'+esc(sc.heading||"")+'" placeholder="'+esc(t("scHeadingPh"))+'">')+
           field(t("scLocation"),'<input class="scin" id="scLocation" value="'+esc(sc.location||"")+'" placeholder="'+esc(t("scPlace"))+'">')+
           field(t("scTime"),'<select class="scin" id="scTime">'+tOpts+'</select>')+
-          field(t("dur"),'<input class="scin" id="scDur" type="number" min="1" max="600" value="'+(sc.duration_sec||10)+'">')+
+          field(t("dur"),'<input class="scin" id="scDur" type="number" min="0.2" step="0.1" max="600" value="'+(sc.duration_sec||10)+'">')+
           field(t("scTransition"),'<select class="scin" id="scTr">'+trOpts+'</select>')+
+          field(L("مدة الانتقال (ث)","Transition length (s)"),'<input class="scin" id="scTrSec" type="number" min="0.1" max="2" step="0.1" value="'+(sc.transition_sec||0.5)+'">')+
           field(t("scSummary"),'<input class="scin" id="scSummary" value="'+esc(sc.summary||"")+'" placeholder="'+esc(t("scSummaryPh"))+'">')+
         '</div>'+
         '<div class="scgrid2">'+
@@ -11117,6 +11119,7 @@ document.addEventListener("click",(e)=>{
     bind("#scDur","duration_sec","onchange");
     q("#scTime").onchange=()=>scSet("time_of_day",q("#scTime").value);
     q("#scTr").onchange=()=>scSet("transition",q("#scTr").value);
+    const ts=q("#scTrSec"); if(ts) ts.oninput=()=>{ const v=Math.max(0.1,Math.min(2,+ts.value||0.5)); scSet("transition_sec",v); };
     q("#scAddDl").onclick=()=>{ const sc=scNow(); sc.dialogue.push({speaker:"",line:""}); pushHistory(); scRender(); };
     q("#scAddSb").onclick=()=>{ const sc=scNow(); sc.storyboard.push(""); pushHistory(); scRender(); };
     v.querySelectorAll("[data-dl]").forEach(el=>{
@@ -11228,7 +11231,9 @@ document.addEventListener("click",(e)=>{
   function L(ar,en){ return LANG==="ar"?ar:en; }
   const SEQ={t:0,last:0};
   function scs(){ return (S.proj.scenes&&S.proj.scenes.length)?S.proj.scenes:null; }
-  function durOf(s){ return Math.max(0.5,(s&&s.duration_sec)||10); }
+  /* no 0.5s floor any more: a short scene is legal because the seam length is
+     clamped to half the scene, so a 0.3s scene still shows for 0.15s */
+  function durOf(s){ return Math.max(0.2,(s&&s.duration_sec)||10); }
   function seqDur(){ const l=scs(); return l?l.reduce((n,s)=>n+durOf(s),0):(S.proj.duration||10); }
   function seqStart(i){ const l=scs(); if(!l) return 0; let n=0; for(let k=0;k<i&&k<l.length;k++) n+=durOf(l[k]); return n; }
   function idxAt(T){ const l=scs(); if(!l) return 0; let n=0;
@@ -11243,18 +11248,19 @@ document.addEventListener("click",(e)=>{
     if(i!==S.proj.scene) swap(i);
     return Math.max(0,T-seqStart(i));
   }
-  function trLen(){ return 0.5; }
+  function trLen(sc){ const d=durOf(sc||{}); return Math.max(0.1,Math.min((sc&&sc.transition_sec)||0.5,d/2)); }
   /* the seam: the outgoing scene's transition runs over the last beat of that
      scene and the first beat of the next one */
   function seamOverlay(cv){
     const l=scs(); if(!l||l.length<2) return;
     const T=SEQ.t, i=idxAt(T), st=seqStart(i), local=T-st, d=durOf(l[i]);
     const cur=l[i], nxt=l[i+1];
-    const inTail=local>d-trLen();
-    const inHead=local<trLen()&&i>0;
+    const tail=trLen(nxt), head=trLen(cur);
+    const inTail=local>d-tail;
+    const inHead=local<head&&i>0;
     let sc=null, p=0;
-    if(inTail&&nxt&&nxt.transition&&nxt.transition!=="cut"){ sc=nxt.transition; p=1-(d-local)/trLen(); }
-    else if(inHead&&cur.transition&&cur.transition!=="cut"){ sc=cur.transition; p=1-local/trLen(); }
+    if(inTail&&nxt&&nxt.transition&&nxt.transition!=="cut"){ sc=nxt.transition; p=1-(d-local)/tail; }
+    else if(inHead&&cur.transition&&cur.transition!=="cut"){ sc=cur.transition; p=1-local/head; }
     if(!sc) return;
     const c=cv||document.getElementById("stage"); if(!c||!c.getContext) return;
     const g=c.getContext("2d"); g.save();
