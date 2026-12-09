@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sun Egypt — Egypt Civilisation Tours from Giza, Cairo</title>
-<meta name="description" content="Sun Egypt runs private one, two and three day tours from Giza: the Pyramids, the Egyptian Museum, the Citadel, the Museum of Civilization, the Hanging Church, Dahshur, Saqqara and Memphis. Airport pickup, lunch is free.">
+<title>Sun Egypt — Egypt Tours: Giza, Cairo, Alexandria, Fayoum, Siwa</title>
+<meta name="description" content="Sun Egypt runs private tours across Egypt: the Pyramids, the Egyptian Museum, the Citadel, Dahshur, Saqqara and Memphis in Giza and Cairo, plus Alexandria, Fayoum, Siwa and Marsa Matrouh for longer trips. Airport pickup, lunch is free.">
 <link rel="canonical" href="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Sun Egypt">
@@ -13,8 +13,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sun Egypt">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Sun Egypt — Egypt Civilisation Tours from Giza, Cairo">
-<meta property="og:description" content="One, two or three days around Giza and Cairo, built around what you have already booked. Airport pickup, lunch is free.">
+<meta property="og:title" content="Sun Egypt — Egypt Tours: Giza, Cairo, Alexandria, Fayoum, Siwa">
+<meta property="og:description" content="Private days in Giza and Cairo, and longer trips to Alexandria, Fayoum, Siwa and Marsa Matrouh. Airport pickup, lunch is free.">
 <meta property="og:url" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/">
 <meta property="og:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg">
 <meta property="og:image:secure_url" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg">
@@ -24,8 +24,8 @@
 <meta property="og:image:alt" content="The pyramids of Giza at dusk">
 
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Sun Egypt — Egypt Civilisation Tours from Giza">
-<meta name="twitter:description" content="Private one, two and three day tours around Giza and Cairo. Airport pickup, lunch is free.">
+<meta name="twitter:title" content="Sun Egypt — Egypt Tours from Giza, Cairo, Alexandria, Siwa">
+<meta name="twitter:description" content="Private tours in Giza and Cairo, and longer trips to Alexandria, Fayoum, Siwa and Marsa Matrouh. Airport pickup, lunch is free.">
 <meta name="twitter:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg">
 <meta name="twitter:image:alt" content="The pyramids of Giza at dusk">
 
@@ -71,6 +71,16 @@
         { "@type": "ListItem", "position": 6, "item": { "@type": "TouristAttraction", "name": "Dahshur", "alternateName": "دهشور", "description": "The Bent Pyramid and the Red Pyramid in the desert south of Giza.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/dahshur-bent.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Dahshur", "addressCountry": "EG" } } },
         { "@type": "ListItem", "position": 7, "item": { "@type": "TouristAttraction", "name": "Mit Rahina (Memphis)", "alternateName": "ميت رهينة / منف", "description": "The open-air museum at Egypt's old capital, with the fallen colossus of Ramses II.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/memphis-colossus.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Mit Rahina", "addressCountry": "EG" } } },
         { "@type": "ListItem", "position": 8, "item": { "@type": "TouristAttraction", "name": "Saqqara", "alternateName": "سقارة", "description": "The Step Pyramid of Djoser, the first pyramid built in Egypt.", "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/saqqara-djoser.jpg", "address": { "@type": "PostalAddress", "addressLocality": "Saqqara", "addressCountry": "EG" } } }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "name": "Regions",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "item": { "@type": "TouristDestination", "name": "Alexandria", "alternateName": "الإسكندرية", "description": "Qaitbay Citadel, Pompey's Pillar, the Catacombs of Kom El Shoqafa, the Roman Theatre and the Bibliotheca Alexandrina." } },
+        { "@type": "ListItem", "position": 2, "item": { "@type": "TouristDestination", "name": "Fayoum", "alternateName": "الفيوم", "description": "Wadi El Hitan (Valley of the Whales), the Wadi El Rayan waterfalls, desert safari and Tunis Village." } },
+        { "@type": "ListItem", "position": 3, "item": { "@type": "TouristDestination", "name": "Siwa Oasis", "alternateName": "سيوة", "description": "Cleopatra's Spring, Gebel Dakrour, the Siwa salt lakes and Shali Fortress." } },
+        { "@type": "ListItem", "position": 4, "item": { "@type": "TouristDestination", "name": "Marsa Matrouh", "alternateName": "مرسى مطروح", "description": "Cleopatra's Bath and Agiba Beach on Egypt's north coast." } }
       ]
     }
   ]
@@ -255,6 +265,23 @@
     .place.wide figure,.place.narrow figure,.place.full figure{aspect-ratio:4/3}
     .place.third figure{aspect-ratio:4/3}
   }
+
+  /* regions */
+  .regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,1.4vw,18px);margin-bottom:clamp(44px,6vw,76px)}
+  .region{border:1px solid var(--line-soft);background:var(--panel);border-radius:2px;overflow:hidden}
+  .region figure{margin:0;aspect-ratio:16/10;overflow:hidden}
+  .region img{width:100%;height:100%;object-fit:cover;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+  .region:hover img{transform:scale(1.04)}
+  .region .body{padding:20px 22px 24px}
+  .region h3{font-size:clamp(21px,2.1vw,27px)}
+  .region .ar{color:var(--gold);font-size:14px;display:block;margin-top:4px;font-family:"Segoe UI","Geeza Pro","Noto Naskh Arabic",serif;direction:rtl}
+  .region p{color:rgba(239,233,223,.68);font-size:14px;margin:12px 0 0;line-height:1.55}
+  .region ul{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:7px}
+  .region li{font-size:12.5px;color:rgba(239,233,223,.74);border:1px solid rgba(239,233,223,.16);border-radius:2px;padding:5px 9px}
+  @media (max-width:860px){ .regions{grid-template-columns:1fr} }
+  .subhead{display:flex;align-items:baseline;gap:16px;margin:0 0 clamp(18px,2.4vw,28px);flex-wrap:wrap}
+  .subhead h3{font-size:clamp(20px,2vw,26px)}
+  .subhead span{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
 
   /* band */
   .band{position:relative;min-height:clamp(320px,58vh,560px);display:grid;place-items:center;overflow:hidden;text-align:center}
@@ -441,8 +468,63 @@
     <div class="wrap">
       <div class="sec-head reveal">
         <p class="eyebrow">The places</p>
-        <h2>Eight places the days are built from.</h2>
-        <p class="lead">Choose the ones that matter to you. The order and the timing are mine to work out.</p>
+        <h2>From Giza to Siwa.</h2>
+        <p class="lead">Cairo and Giza for the short trips. Alexandria, Fayoum, Siwa and Marsa Matrouh when you have longer, or when you want the desert and the sea instead of the city. Choose the ones that matter to you; the order and the timing are mine to work out.</p>
+      </div>
+
+      <div class="regions">
+        <article class="region reveal">
+          <figure><img src="assets/alexandria.jpg" alt="The harbour of Alexandria seen from the Citadel of Qaitbay" loading="lazy" width="1100" height="825"></figure>
+          <div class="body">
+            <h3>Alexandria</h3>
+            <span class="ar">الإسكندرية</span>
+            <p>The Mediterranean city, and the sea along the whole corniche.</p>
+            <ul>
+              <li>Qaitbay Citadel</li><li>Pompey's Pillar</li><li>Catacombs of Kom El Shoqafa</li><li>Roman Theatre</li><li>Bibliotheca Alexandrina</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="region reveal">
+          <figure><img src="assets/fayoum.jpg" alt="Sandstone formations in the desert at Wadi El Hitan in Fayoum" loading="lazy" width="1100" height="736"></figure>
+          <div class="body">
+            <h3>Fayoum</h3>
+            <span class="ar">الفيوم</span>
+            <p>South-west of Cairo, where the desert drops into lakes and palm gardens.</p>
+            <ul>
+              <li>Wadi El Hitan — Valley of the Whales</li><li>Wadi El Rayan waterfalls</li><li>Desert safari</li><li>Tunis Village</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="region reveal">
+          <figure><img src="assets/siwa.jpg" alt="The mud-brick ruins of Shali Fortress in Siwa Oasis" loading="lazy" width="1100" height="733"></figure>
+          <div class="body">
+            <h3>Siwa</h3>
+            <span class="ar">سيوة</span>
+            <p>An oasis deep in the western desert, close to the Libyan border.</p>
+            <ul>
+              <li>Cleopatra's Spring</li><li>Gebel Dakrour</li><li>The Siwa salt lakes</li><li>Shali Fortress</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="region reveal">
+          <figure><img src="assets/matrouh.jpg" alt="The turquoise cove of Agiba Beach near Marsa Matrouh" loading="lazy" width="1100" height="733"></figure>
+          <div class="body">
+            <h3>Marsa Matrouh</h3>
+            <span class="ar">مرسى مطروح</span>
+            <p>White sand and clear water on Egypt's north coast.</p>
+            <ul>
+              <li>Cleopatra's Bath</li><li>Agiba Beach</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+
+      <div class="subhead reveal">
+        <span>Giza and Cairo</span>
+        <h3>The eight places the short trips are built from</h3>
       </div>
 
       <div class="places">
@@ -586,8 +668,12 @@
         <p class="sub">Three answers and the message is ready.</p>
 
         <fieldset>
-          <legend>Which places</legend>
+          <legend>Where you want to go</legend>
           <div class="chips" id="chips">
+            <label class="chip"><input type="checkbox" value="Alexandria">Alexandria</label>
+            <label class="chip"><input type="checkbox" value="Fayoum">Fayoum</label>
+            <label class="chip"><input type="checkbox" value="Siwa">Siwa</label>
+            <label class="chip"><input type="checkbox" value="Marsa Matrouh">Marsa Matrouh</label>
             <label class="chip"><input type="checkbox" value="The Pyramids">The Pyramids</label>
             <label class="chip"><input type="checkbox" value="The Egyptian Museum">The Egyptian Museum</label>
             <label class="chip"><input type="checkbox" value="The Citadel">The Citadel</label>
@@ -664,6 +750,11 @@
       <li>The Step Pyramid of Djoser — <a href="https://commons.wikimedia.org/wiki/User:Wknight94" rel="noopener nofollow">Wknight94 talk</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="noopener nofollow">CC BY-SA 3.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Pyramid_of_Djoser_2010.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>Camels below the pyramids of Giza — <a href="https://commons.wikimedia.org/wiki/User:Ludovic_Delot" rel="noopener nofollow">Ludovic Delot</a> · <a href="https://creativecommons.org/licenses/by/4.0" rel="noopener nofollow">CC BY 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Giza_Pyramids_Egypt_Camels_Desert_Landscape_Photo_by_Ludovic_Delot_Bravo.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>The dome of the mosque of Muhammad Ali, inside — <a href="https://www.flickr.com/people/101561334@N08" rel="noopener nofollow">Gary Todd from Xinzheng, China</a> · <a href="http://creativecommons.org/publicdomain/zero/1.0/deed.en" rel="noopener nofollow">CC0</a> · <a href="https://commons.wikimedia.org/wiki/File:Mosque_of_Muhammad_Ali,_Selah-Al-Din_(Saladin)_Citadel,_Cairo_(9797510186).jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+    
+      <li>The harbour of Alexandria from the Citadel of Qaitbay — <a href="https://commons.wikimedia.org/wiki/User:Slyronit" rel="noopener nofollow">Slyronit</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:A_view_of_Alexandria_from_the_Citadel_of_Qaitbay.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+      <li>A whale skeleton at Wadi El Hitan, Fayoum — <a href="https://commons.wikimedia.org/wiki/User:M_mousa_86" rel="noopener nofollow">Mohammed Moussa</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="noopener nofollow">CC BY-SA 3.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Wadi_AlHitan.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+      <li>Shali Fortress in Siwa Oasis — <a href="https://commons.wikimedia.org/w/index.php?title=User:AmiraAdel93&amp;action=edit&amp;redlink=1" rel="noopener nofollow">AmiraAdel93</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Shali_Fortress_in_Siwa_Oasis.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+      <li>Agiba Beach, Marsa Marouh — <a href="https://commons.wikimedia.org/w/index.php?title=User:%D9%84%D8%A7_%D8%B1%D9%88%D8%B3%D8%A7&amp;action=edit&amp;redlink=1" rel="noopener nofollow">لا روسا</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Agaiba_Beach,_Marsa_Matrouh00_(66).jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
     </ol>
     </details>
 

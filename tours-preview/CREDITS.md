@@ -15,6 +15,10 @@ Every photograph on this page is a real photograph of the place it shows, taken 
 | assets/saqqara-djoser.jpg | The Step Pyramid of Djoser | Wknight94 talk | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Pyramid_of_Djoser_2010.jpg) |
 | assets/pyramids-camels.jpg | Camels below the pyramids of Giza | Ludovic Delot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Giza_Pyramids_Egypt_Camels_Desert_Landscape_Photo_by_Ludovic_Delot_Bravo.jpg) |
 | assets/citadel-interior.jpg | The dome of the mosque of Muhammad Ali, inside | Gary Todd from Xinzheng, China | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [Commons](https://commons.wikimedia.org/wiki/File:Mosque_of_Muhammad_Ali,_Selah-Al-Din_(Saladin)_Citadel,_Cairo_(9797510186).jpg) |
+| assets/alexandria.jpg | The harbour of Alexandria from the Citadel of Qaitbay | Slyronit | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:A_view_of_Alexandria_from_the_Citadel_of_Qaitbay.jpg) |
+| assets/fayoum.jpg | Sandstone formations at Wadi El Hitan, Fayoum | Mohammed Moussa | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Commons](https://commons.wikimedia.org/wiki/File:Wadi_AlHitan.jpg) |
+| assets/siwa.jpg | Shali Fortress in Siwa Oasis | AmiraAdel93 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Shali_Fortress_in_Siwa_Oasis.jpg) |
+| assets/matrouh.jpg | Agiba Beach, Marsa Marouh | لا روسا | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Commons](https://commons.wikimedia.org/wiki/File:Agaiba_Beach,_Marsa_Matrouh00_(66).jpg) |
 
 ## Type
 
