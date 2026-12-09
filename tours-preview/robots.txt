@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/sitemap.xml
