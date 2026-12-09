@@ -5505,7 +5505,7 @@ function renderLibPanel(host, cat){
   inp.oninput=paint; paint();
 }
 /* ============================================================
-   LANGUAGE LAYER — English by default, Arabic one click away.
+   LANGUAGE LAYER — Arabic by default, English one click away.
    Same scheme as the other standalone studios: a STR table, t(key) that falls back to
    Arabic when an English key is missing, data-i18n attributes on static markup, and
    applyLang() that rewrites the document, flips the toggle and re-renders what JS drew.
@@ -5557,7 +5557,9 @@ const STR={
 };
 let AIS_LANG=(function(){
   try{ const v=localStorage.getItem(AIS_LANG_LS); if(v==='ar'||v==='en') return v; }catch(e){}
-  return 'en';   /* the site is English by default; Arabic stays one click away */
+  /* Arabic is the default: the owner reads Arabic, and the other studios open in Arabic too.
+     English stays one click away on the toggle, and a stored choice always wins. */
+  return 'ar';
 })();
 function t(key){
   const L=STR[AIS_LANG]||STR.en, A=STR.ar;
