@@ -298,7 +298,9 @@
      إننا نطلب من المحرر يعمل Save a Copy على مسار ثابت، والملف بيرجع هنا
      كـfilmcraft:save عادي، وبنخزنه لوحده. على الفتح بنبعته تاني كـfilmcraft:open. */
   function keepAuto(bytes){
-    var rec = {id: AUTO_ID, name: docName || 'آخر شغل', at: Date.now(), bytes: bytes};
+    var nm = docName || 'آخر شغل.fcproj';
+    if (!/\.fcproj$/i.test(nm)) nm += '.fcproj';
+    var rec = {id: AUTO_ID, name: nm, at: Date.now(), bytes: bytes};
     put(rec).then(function(){ say('نسخة تلقائية اتحفظت ' + when(rec.at)); }).catch(function(){});
   }
 
@@ -315,7 +317,9 @@
   function restore(){
     get(AUTO_ID).then(function(rec){
       if (!rec || !rec.bytes || !rec.bytes.byteLength) return;
-      send({type:'filmcraft:open', name: rec.name || 'آخر شغل.fcproj', bytes: rec.bytes}, [rec.bytes]);
+      var nm = rec.name || 'آخر شغل.fcproj';
+      if (!/\.fcproj$/i.test(nm)) nm += '.fcproj';
+      send({type:'filmcraft:open', name: nm, bytes: rec.bytes}, [rec.bytes]);
       say('رجّعنا آخر شغل كنت فيه (' + when(rec.at) + ')');
     }).catch(function(){});
   }
