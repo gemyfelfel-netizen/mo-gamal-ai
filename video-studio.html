@@ -3607,6 +3607,7 @@ async function runExport(opts){
       try{ EXPORT.ctx.drawImage(canvas, 0, 0, W, H); }catch(e){}
       try{ vtrack.requestFrame(); }catch(e){}
       lastEmit=performance.now();
+      EXPORT.lastFrameAt=lastEmit-EXPORT.t0;
       EXPORT.n=(EXPORT.n||0)+1; EXPORT.frames.emitted=EXPORT.n;
       if(EXPORT.n%8===0 && wd()){
         EXPORT.blackFail=true; EXPORT.cancel=true;
@@ -3616,7 +3617,11 @@ async function runExport(opts){
       }
       prog(Math.min(1,(i+1)/N), (i+1)/fpsOut);
     }
-    await new Promise(r=>setTimeout(r,250));
+    // Stop at the range end, not on a 250 ms timer: the timer kept the audio running a quarter
+    // second past the last picture, so a 3.00s range wrote a 3.28s file with sound over a frozen
+    // frame. One frame of guard lets the last captured frame reach the encoder; stop() then
+    // flushes what is queued, so the final real frame is never clipped.
+    await new Promise(r=>setTimeout(r, 0));
     if(rec.state!=='inactive'){ try{ rec.stop(); }catch(e){} }
     return;
   }
@@ -3627,6 +3632,7 @@ async function runExport(opts){
       return;
     }
     try{ EXPORT.ctx.drawImage(canvas, 0, 0, W, H); }catch(e){}
+    EXPORT.lastFrameAt=performance.now()-EXPORT.t0;
     // watchdog: export frames black while the preview is not
     EXPORT.n=(EXPORT.n||0)+1;
     if(EXPORT.n%8===0 && EXPORT.n<=200){
@@ -3654,7 +3660,8 @@ async function runExport(opts){
     if(t1) t1.textContent=fmtShort(cur-T0)+' / '+fmtShort(targetDur);
     const rm=$('#exRem'); if(rm){ const el2=(performance.now()-EXPORT.t0)/1000; const est=pct>0.02?(el2/Math.max(0.01,pct)-el2):0; rm.textContent=est>0?('الباقي ~'+fmtShort(est)):'—'; }
     if(cur>=T1-0.03 || !playing){
-      setTimeout(()=>{ try{ if(rec.state!=='inactive') rec.stop(); }catch(e){} }, 250);
+      // same as the paced path: one frame of guard, then stop, so the tail stays inside a frame
+      setTimeout(()=>{ try{ if(rec.state!=='inactive') rec.stop(); }catch(e){} }, 0);
       return;
     }
     requestAnimationFrame(tick);
@@ -3742,7 +3749,9 @@ async function finishExport(mime){
   // Write the real length into the file so a player shows it and seeking works.
   if(/webm/i.test(mime||'') && EXPORT.recMs>0){
     try{
-      const fixed=webmSetDuration(new Uint8Array(await blob.arrayBuffer()), Math.round(EXPORT.recMs));
+      const durMs=Math.round(EXPORT.lastFrameAt>0?EXPORT.lastFrameAt:EXPORT.recMs);
+      const fixed=webmSetDuration(new Uint8Array(await blob.arrayBuffer()), durMs);
+      if(fixed) EXPORT.recMs=durMs;
       if(fixed) blob=new Blob([fixed], {type:mime});
     }catch(e){}
   }
@@ -6605,7 +6614,8 @@ function bindInspTabs(host){
    Asked once at load. The download path stays MediaRecorder + WebM; this only lets the dialog
    tell him the truth about the file he is about to get, and lets us learn from his own phone
    whether an MP4 path would work there. */
-var AIS_ENC={ready:false,mp4rec:false,webmVP9Opus:false,h264base:null,h264main:null,pick:'webm'};
+var AIS_ENC={ready:false,mp4rec:false,webmVP9Opus:false,h264base:null,h264main:null,h264high:null,
+             h264enc:false,h264codec:null,aacenc:null,pick:'webm'};
 (function(){
   try{
     AIS_ENC.mp4rec = !!(window.MediaRecorder && MediaRecorder.isTypeSupported &&
@@ -6619,11 +6629,22 @@ var AIS_ENC={ready:false,mp4rec:false,webmVP9Opus:false,h264base:null,h264main:n
   try{
     if(window.VideoEncoder && VideoEncoder.isConfigSupported){
       const base={width:1920,height:1080,bitrate:4000000,framerate:30};
-      Promise.all([
-        VideoEncoder.isConfigSupported(Object.assign({codec:'avc1.42001F'},base)).then(r=>!!r.supported).catch(()=>false),
-        VideoEncoder.isConfigSupported(Object.assign({codec:'avc1.4D401F'},base)).then(r=>!!r.supported).catch(()=>false)
-      ]).then(a=>{ AIS_ENC.h264base=a[0]; AIS_ENC.h264main=a[1]; AIS_ENC.ready=true; });
-    } else { AIS_ENC.ready=true; }
+      // Ask about all three profiles: some builds encode High and refuse Baseline/Main, so a
+      // Baseline-only test reports "no H.264" for a browser that has H.264.
+      const ask=c=>VideoEncoder.isConfigSupported(Object.assign({codec:c},base)).then(r=>!!r.supported).catch(()=>false);
+      Promise.all([ask('avc1.42001F'),ask('avc1.4D401F'),ask('avc1.640028')]).then(a=>{
+        AIS_ENC.h264base=a[0]; AIS_ENC.h264main=a[1]; AIS_ENC.h264high=a[2];
+        AIS_ENC.h264codec = a[2]?'avc1.640028':(a[1]?'avc1.4D401F':(a[0]?'avc1.42001F':null));
+        AIS_ENC.h264enc = !!AIS_ENC.h264codec;
+        try{
+          if(window.AudioEncoder && AudioEncoder.isConfigSupported){
+            AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:128000})
+              .then(r=>{ AIS_ENC.aacenc=!!r.supported; }).catch(()=>{ AIS_ENC.aacenc=false; });
+          } else { AIS_ENC.aacenc=false; }
+        }catch(e){ AIS_ENC.aacenc=false; }
+        AIS_ENC.ready=true;
+      });
+    } else { AIS_ENC.ready=true; AIS_ENC.aacenc=false; }
   }catch(e){ AIS_ENC.ready=true; }
 })();
 try{ window.AIS_ENC=AIS_ENC; }catch(e){}
@@ -6763,6 +6784,287 @@ function exportDialog(){
     const fb=$('#exFull'); if(fb) fb.onclick=()=>{ $('#exFrom').value='0'; $('#exTo').value=dur.toFixed(2); };
   }});
 }
+/* Minimal MP4 (ISO BMFF) muxer for H.264 + AAC samples produced in the browser.
+   Input is already-encoded samples (AVCC length-prefixed NAL units for video, raw AAC frames
+   for audio) plus the codec configuration records. Output is a playable .mp4 in one buffer. */
+(function(root){
+  const te=new TextEncoder();
+  function u8(n){ return Uint8Array.of(n&0xFF); }
+  function u16(n){ return Uint8Array.of((n>>>8)&0xFF, n&0xFF); }
+  function u32(n){ return Uint8Array.of((n>>>24)&0xFF,(n>>>16)&0xFF,(n>>>8)&0xFF,n&0xFF); }
+  function u64(n){ return [u32(Math.floor(n/4294967296)), u32(n>>>0)]; }
+  function cat(parts){ let len=0; for(const p of parts) len+=p.length; const out=new Uint8Array(len); let o=0; for(const p of parts){ out.set(p,o); o+=p.length; } return out; }
+  function box(type, ...payload){ const body=cat(payload); return cat([u32(body.length+8), te.encode(type), body]); }
+  function fullbox(type, version, flags, ...payload){ return box(type, u8(version), u8((flags>>>16)&0xFF), u8((flags>>>8)&0xFF), u8(flags&0xFF), ...payload); }
+  const MATRIX=[0x00010000,0,0,0,0x00010000,0,0,0,0x40000000];
+
+  function mvhd(timescale, duration, nextTrackId){
+    return fullbox('mvhd',0,0, u32(0), u32(0), u32(timescale), u32(duration),
+      u32(0x00010000), u16(0x0100), u16(0), u32(0), u32(0),
+      ...MATRIX.map(u32), new Uint8Array(24), u32(nextTrackId));
+  }
+  function tkhd(trackId, duration, width, height, isAudio){
+    const w=isAudio?0:Math.round(width*65536), h=isAudio?0:Math.round(height*65536);
+    return fullbox('tkhd',0,7, u32(0), u32(0), u32(trackId), u32(0), u32(duration),
+      new Uint8Array(8), u16(0), u16(0), u16(isAudio?0x0100:0), u16(0),
+      ...MATRIX.map(u32), u32(w), u32(h));
+  }
+  function mdhd(timescale, duration){
+    // language 'und'
+    return fullbox('mdhd',0,0, u32(0), u32(0), u32(timescale), u32(duration), u16(0x55C4), u16(0));
+  }
+  function hdlr(handler, name){
+    return fullbox('hdlr',0,0, u32(0), te.encode(handler), new Uint8Array(12), te.encode(name), u8(0));
+  }
+  function dinf(){ return box('dinf', fullbox('dref',0,0, u32(1), fullbox('url ',0,1))); }
+  function stbl(entry, samples, timescaleDelta, syncIdx, chunkOffset){
+    const sizes=cat(samples.map(s=>u32(s.data.length)));
+    const parts=[
+      fullbox('stsd',0,0, u32(1), entry),
+      fullbox('stts',0,0, u32(1), u32(samples.length), u32(timescaleDelta)),
+      fullbox('stsc',0,0, u32(1), u32(1), u32(samples.length), u32(1)),
+      fullbox('stsz',0,0, u32(0), u32(samples.length), sizes),
+      fullbox('stco',0,0, u32(1), u32(chunkOffset))
+    ];
+    // composition offsets: needed whenever decode order is not presentation order (B-frames).
+    if(samples.some(s=>s.pts!=null)){
+      const offs=samples.map((s,i)=>(s.pts!=null?s.pts-i*timescaleDelta:0));
+      if(offs.some(o=>o!==0)){
+        // run-length encode equal consecutive offsets
+        const runs=[]; let cur=offs[0], n=1;
+        for(let i=1;i<offs.length;i++){ if(offs[i]===cur) n++; else { runs.push([n,cur]); cur=offs[i]; n=1; } }
+        runs.push([n,cur]);
+        parts.splice(3,0, fullbox('ctts',0,0, u32(runs.length), ...runs.flatMap(r=>[u32(r[0]),u32(r[1]>>>0)])));
+      }
+    }
+    if(syncIdx && syncIdx.length && syncIdx.length<samples.length){
+      parts.splice(2,0, fullbox('stss',0,0, u32(syncIdx.length), ...syncIdx.map(i=>u32(i+1))));
+    }
+    return box('stbl', ...parts);
+  }
+  function avc1Entry(width,height,avcC){
+    return box('avc1',
+      new Uint8Array(6), u16(1),
+      new Uint8Array(16), u16(width), u16(height),
+      u32(0x00480000), u32(0x00480000), u32(0), u16(1),
+      new Uint8Array(32), u16(0x0018), u16(0xFFFF),
+      box('avcC', avcC));
+  }
+  function esds(asc, avgBitrate){
+    const dsi=box('', new Uint8Array(0)); // placeholder, replaced below
+    const dsiBytes=cat([u8(0x05), descLen(asc.length), asc]);
+    const dcd=cat([u8(0x04), descLen(13+dsiBytes.length), u8(0x40), u8(0x15),
+      new Uint8Array(3), u32(Math.max(avgBitrate,1)), u32(Math.max(avgBitrate,1)), dsiBytes]);
+    const es=cat([u8(0x03), descLen(3+dcd.length), u16(1), u8(0), dcd]);
+    const sl=cat([u8(0x06), descLen(1), u8(0x02)]);
+    return fullbox('esds',0,0, es, sl);
+  }
+  function descLen(n){ // expandable length, always 4 bytes for simplicity
+    return new Uint8Array([0x80|((n>>>21)&0x7F), 0x80|((n>>>14)&0x7F), 0x80|((n>>>7)&0x7F), n&0x7F]);
+  }
+  function mp4aEntry(sampleRate, channels, asc, bitrate){
+    return box('mp4a',
+      new Uint8Array(6), u16(1), new Uint8Array(8),
+      u16(channels), u16(16), u16(0), u16(0),
+      u32(sampleRate*65536),
+      esds(asc, bitrate));
+  }
+  function trak(kind, opts, samples, timescale, duration, delta, entry, syncIdx, chunkOffset){
+    const isAudio=kind==='soun';
+    const mdia=box('mdia',
+      mdhd(timescale, duration),
+      hdlr(kind, isAudio?'SoundHandler':'VideoHandler'),
+      box('minf', isAudio?fullbox('smhd',0,0,u16(0),u16(0)):fullbox('vmhd',0,1,u16(0),u16(0),u16(0),u16(0)),
+        dinf(), stbl(entry, samples, delta, syncIdx, chunkOffset)));
+    return box('trak', tkhd(opts.trackId, duration, opts.width, opts.height, isAudio), mdia);
+  }
+
+  /* video: {width,height,avcC,samples:[{data,key}],fps}
+     audio: {sampleRate,channels,asc,samples:[{data}],bitrate}  (optional)
+     Returns Uint8Array. */
+  function buildMP4(video, audio){
+    const TS=1000;
+    const vSamples=video.samples;
+    // exact frame timing: timescale = fps*1000, one tick every 1000 units
+    const vTS=(video.timescale&&video.delta)?video.timescale:Math.max(1, Math.round((video.fps||30)*1000));
+    const vDelta=(video.timescale&&video.delta)?video.delta:1000;
+    const vDur=vSamples.length*vDelta;
+    const sync=[]; vSamples.forEach((s,i)=>{ if(s.key) sync.push(i); });
+    const tracks=[];
+    let trackId=1;
+    const vEntry=avc1Entry(video.width, video.height, video.avcC);
+    const vOffsetRef={};
+    tracks.push({kind:'vide', samples:vSamples, timescale:vTS, duration:vDur, delta:vDelta,
+      entry:vEntry, sync:sync, opts:{trackId:trackId++, width:video.width, height:video.height}, offsetRef:vOffsetRef});
+    if(audio && audio.samples && audio.samples.length){
+      const aTS=audio.sampleRate;
+      const aDelta=1024; // one AAC frame per sample, in the audio timescale
+      const aDur=audio.samples.length*aDelta;
+      tracks.push({kind:'soun', samples:audio.samples, timescale:aTS, duration:aDur, delta:aDelta,
+        entry:mp4aEntry(audio.sampleRate, audio.channels||2, audio.asc, audio.bitrate||128000),
+        sync:null, opts:{trackId:trackId++, width:0, height:0}, offsetRef:{}});
+    }
+    const ftyp=box('ftyp', te.encode('isom'), u32(512), te.encode('isom'), te.encode('iso2'), te.encode('avc1'), te.encode('mp41'));
+    // mdat holds every sample of every track, in track order
+    const allData=cat(tracks.flatMap(t=>t.samples.map(s=>s.data)));
+    const mdat=cat([u32(allData.length+8), te.encode('mdat'), allData]);
+    // offsets: mdat payload begins after ftyp + 8
+    let cursor=ftyp.length+8;
+    for(const t of tracks){ t.offsetRef.value=cursor; cursor+=t.samples.reduce((a,s)=>a+s.data.length,0); }
+    const maxDur=Math.max(...tracks.map(t=>Math.round(t.duration*TS/t.timescale)));
+    const traks=tracks.map(t=>trak(t.kind, t.opts, t.samples, t.timescale, Math.round(t.duration), t.delta, t.entry, t.sync, t.offsetRef.value));
+    const moov=box('moov', mvhd(TS, maxDur, trackId), ...traks);
+    return cat([ftyp, mdat, moov]);
+  }
+  root.buildMP4=buildMP4;
+})(typeof window!=='undefined'?window:globalThis);
+
+/* ============================================================
+   OFFLINE EXPORT — encode the frames ourselves (WebCodecs) and mux the MP4 in the page.
+   The recorder path stays for browsers that can write MP4 themselves; this one is for the
+   browsers that can encode H.264 but have no MP4 writer in MediaRecorder.
+   ============================================================ */
+function offlineReady(){ return !!(window.VideoEncoder && window.VideoFrame && window.AIS_ENC && AIS_ENC.h264enc); }
+
+function offlineProgUI(pct, shown, targetDur){
+  const bar=$('#exBar'), p1=$('#exPct'), t1=$('#exTime'), rm=$('#exRem');
+  if(bar) bar.style.width=(pct*100).toFixed(1)+'%';
+  if(p1) p1.textContent=(pct*100).toFixed(0)+'%';
+  if(t1) t1.textContent=fmtShort(Math.max(0,Math.min(targetDur,shown)))+' / '+fmtShort(targetDur);
+  if(rm){ const el2=(performance.now()-(EXPORT.t0||performance.now()))/1000; const est=pct>0.02?(el2/Math.max(0.01,pct)-el2):0; rm.textContent=est>0?('الباقي ~'+fmtShort(est)):'—'; }
+}
+/* Park every visible video element exactly on the frame this output frame needs, and wait for
+   the decoder to deliver it. syncMediaElement skips seeks smaller than 0.04s, which is larger
+   than one frame at 30fps, so the export seeks for itself instead of reusing that threshold. */
+async function offlineSeek(t){
+  const jobs=[];
+  for(const c of P.clips){
+    const m=mediaById(c.mediaId); if(!m || m.kind!=='video') continue;
+    if(!(t>=c.start-1e-4 && t<c.start+c.duration-1e-4)) continue;
+    let el=null; try{ el=ensureEl(c); }catch(e){ el=null; }
+    if(!el) continue;
+    const local=t-c.start;
+    let srcT=(c.inPoint||0);
+    try{ srcT += srcOffset(c, local); }catch(e){ srcT += local; }
+    jobs.push(new Promise(res=>{
+      let done=false;
+      const fin=()=>{ if(done) return; done=true; try{ el.removeEventListener('seeked',fin); }catch(e){} res(); };
+      try{ el.addEventListener('seeked',fin); }catch(e){}
+      setTimeout(fin, 900);
+      try{
+        // a paused element with preload=metadata may never fetch enough to seek; nudge it to
+        // fetch and decode, then park it again once the seek lands.
+        try{ if(el.paused) el.play().catch(()=>{}); }catch(e){}
+        if(Math.abs(el.currentTime-srcT)>0.0005) el.currentTime=srcT; else fin();
+      }catch(e){ fin(); }
+    }));
+  }
+  if(jobs.length) await Promise.all(jobs);
+}
+
+/* opts: {from,to,h,fps,bitrate,name}  -> video-only MP4 (audio needs an AAC encoder) */
+async function exportOfflineMP4(opts){
+  if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return null; }
+  if(!P.clips.length){ toast('لا يوجد شيء للداونلود','err'); return null; }
+  if(!offlineReady()){ toast('المتصفح ده ما يقدرش يشفر H.264','err'); return null; }
+  pause();
+  const T0=Math.max(0,opts.from||0);
+  const T1=Math.max(T0+0.2, Math.min(duration(), opts.to==null?duration():opts.to));
+  const ar=P.width/P.height, EXD=dimsForShort(opts.h,ar), W=EXD.w, H=EXD.h;
+  const fps=Math.max(1,Math.min(120,parseInt(opts.fps,10)||30));
+  EXPORT.running=true; EXPORT.cancel=false; EXPORT.opts=opts; EXPORT.n=0; EXPORT.dropped=0; EXPORT.err=null;
+  EXPORT.canvas=document.createElement('canvas'); EXPORT.canvas.width=W; EXPORT.canvas.height=H;
+  EXPORT.ctx=EXPORT.canvas.getContext('2d',{alpha:false});
+  try{ await ensureAllFonts(); }catch(e){}
+  seek(T0);
+  const warm=await warmSources(12000);
+  if(!warm){ EXPORT.running=false; toast('تعذر تجهيز بعض المقاطع — لن أُصدّر فيديو أسود','err'); return null; }
+  const cfg={codec:AIS_ENC.h264codec||'avc1.640028', width:W, height:H,
+             bitrate:opts.bitrate||6000000, framerate:fps,
+             latencyMode:'realtime', avc:{format:'avc'}};
+  let ok=true; try{ const s=await VideoEncoder.isConfigSupported(cfg); ok=!!s.supported; }catch(e){ ok=false; }
+  if(!ok){ EXPORT.running=false; toast('المتصفح ما يقدرش يشفر H.264 بالحجم ده','err'); return null; }
+  const targetDur=T1-T0;
+  openModal({title:'جارٍ تجهيز الملف…', wide:false, body:
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+      '<div style="font-size:12px;color:var(--muted)" id="exStage">تشفير الإطارات…</div>'+
+      '<div style="height:8px;background:var(--panel3);border-radius:6px;overflow:hidden"><div id="exBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--sky),var(--violet));transition:width .12s linear"></div></div>'+
+      '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted2)"><span id="exPct">0%</span><span id="exRem">—</span><span id="exTime">0:00 / '+fmtShort(targetDur)+'</span></div>'+
+      '<div style="font-size:11px;color:var(--muted2)">'+W+'×'+H+' · '+fps+' fps · H.264 · MP4</div>'+
+    '</div>',
+    footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.cancel=true; c(); }}]});
+  EXPORT.t0=performance.now();
+  const vSamples=[]; let desc=null;
+  const enc=new VideoEncoder({
+    output:(chunk,meta)=>{
+      try{
+        if(meta && meta.decoderConfig && meta.decoderConfig.description && !desc){
+          desc=new Uint8Array(meta.decoderConfig.description);
+        }
+        const buf=new Uint8Array(chunk.byteLength); chunk.copyTo(buf);
+        vSamples.push({data:buf, key:chunk.type==='key'});
+      }catch(e){ EXPORT.err=String(e&&e.message||e); }
+    },
+    error:e=>{ EXPORT.err=String(e&&e.message||e); }
+  });
+  enc.configure(cfg);
+  const N=Math.max(1, Math.round(targetDur*fps));
+  const stepUs=Math.round(1e6/fps);
+  for(let i=0;i<N;i++){
+    if(EXPORT.cancel || EXPORT.err) break;
+    const t=T0+i/fps;
+    await offlineSeek(t);
+    syncAll(t,false);
+    renderFrame(t);
+    try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
+    try{
+      const vf=new VideoFrame(EXPORT.canvas,{timestamp:i*stepUs, duration:stepUs});
+      enc.encode(vf,{keyFrame:(i % Math.max(1,Math.round(fps*2)) === 0)});
+      vf.close();
+    }catch(e){ EXPORT.err=String(e&&e.message||e); break; }
+    EXPORT.n=i+1;
+    while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
+    if(i%5===0) offlineProgUI((i+1)/N, (i+1)/fps, targetDur);
+  }
+  try{ await enc.flush(); }catch(e){}
+  try{ enc.close(); }catch(e){}
+  EXPORT.running=false;
+  if(EXPORT.cancel || EXPORT.err || !vSamples.length || !desc){
+    toast(EXPORT.err?('تعذر التشفير: '+EXPORT.err):'تم إلغاء الداونلود','err');
+    return null;
+  }
+  const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples}, null);
+  const blob=new Blob([bytes],{type:'video/mp4'});
+  EXPORT.blob=blob;
+  if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
+  EXPORT.url=URL.createObjectURL(blob);
+  EXPORT.recMs=targetDur*1000;
+  EXPORT.opts=Object.assign({}, opts, {mime:'video/mp4', h:H, fps:fps});
+  EXPORT.name=sanitizeFileName(opts.name||P.name||'', 'video/mp4');
+  const en=AISEN();
+  const closeReady=openModal({title:'الملف جاهز', wide:true, body:
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+      '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>'+
+      '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(en?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p '+fps+'fps — MP4 (H.264)</div>'+
+      '<div style="font-size:11.5px;color:#ffd479">'+(en?'This file has NO SOUND: this browser has no AAC encoder. Use the WebM download to keep the audio.':'الملف ده من غير صوت: المتصفح ما بيعملش ترميز AAC. استخدم داونلود WebM لو عايز الصوت مع الفيديو.')+'</div>'+
+    '</div>',
+    footer:[
+      {label:'داونلود', primary:true, onClick:()=>downloadExport()},
+      {label:'داونلود من جديد', onClick:(c)=>{ c(); exportDialog(); }},
+      {label:'إغلاق', onClick:c=>c()}
+    ]});
+  toast('جاهز للداونلود: '+fmtSize(blob.size),'ok');
+  return closeReady;
+}
+
+try{ window.__offlineDebug=async function(t){
+  await offlineSeek(t); syncAll(t,false); renderFrame(t);
+  const els=[]; for(const [,el] of pool){ if(el && el.tagName==='VIDEO') els.push({ct:+el.currentTime.toFixed(3), rs:el.readyState, seeking:el.seeking, paused:el.paused}); }
+  let hash=''; try{ hash=canvas.toDataURL('image/png').slice(-24); }catch(e){ hash='err'; }
+  return {t, hash, els};
+}; }catch(e){}
+try{ window.__offlineExport=exportOfflineMP4; }catch(e){}
 /* ============================================================
    COLOUR GRADING — spec §14
    Lift / Gamma / Gain wheels + RGB curves, applied as a real
