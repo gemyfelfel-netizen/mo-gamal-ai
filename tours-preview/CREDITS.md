@@ -23,3 +23,10 @@ Every photograph on this page is a real photograph of the place it shows, taken 
 ## Type
 
 Cormorant Garamond by Christian Thalmann, Catharsis Fonts. SIL Open Font License 1.1. https://fonts.google.com/specimen/Cormorant+Garamond — the Latin subset is embedded in assets/fonts.css so the page loads no external files.
+
+## Place names
+
+Names for the added regions were checked against published sources before they went on the page, so nothing is spelled from memory or invented.
+
+- Aqr El Khadem (عقر الخادم), also called شباك البحر, the Sea Window, Marsa Matrouh: [CNN Arabic, 12 Sep 2021](https://arabic.cnn.com/travel/article/2021/09/12/mersa-matrouh-egypt) and [Al-Shorouk, 12 Sep 2021](https://www.shorouknews.com/mobile/news/view.aspx?cdate=12092021&id=3cacd3b1-d5f3-49c8-8d2b-3bf69ede2c2b). Described on the page as a photography spot, not a swimming beach, and its legend as a folk tale.
+- Cleopatra's Bath (حمام كليوباترا), Marsa Matrouh, is kept separate from Cleopatra's Spring (عين كليوباترا) in Siwa; they are two different places.
