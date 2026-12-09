@@ -6605,12 +6605,17 @@ function bindInspTabs(host){
    Asked once at load. The download path stays MediaRecorder + WebM; this only lets the dialog
    tell him the truth about the file he is about to get, and lets us learn from his own phone
    whether an MP4 path would work there. */
-var AIS_ENC={ready:false,mp4rec:false,h264base:null,h264main:null};
+var AIS_ENC={ready:false,mp4rec:false,webmVP9Opus:false,h264base:null,h264main:null,pick:'webm'};
 (function(){
   try{
     AIS_ENC.mp4rec = !!(window.MediaRecorder && MediaRecorder.isTypeSupported &&
       MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E,mp4a.40.2'));
   }catch(e){}
+  try{
+    AIS_ENC.webmVP9Opus = !!(window.MediaRecorder && MediaRecorder.isTypeSupported &&
+      (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') || MediaRecorder.isTypeSupported('video/webm')));
+  }catch(e){}
+  AIS_ENC.pick = AIS_ENC.mp4rec ? 'mp4' : 'webm';
   try{
     if(window.VideoEncoder && VideoEncoder.isConfigSupported){
       const base={width:1920,height:1080,bitrate:4000000,framerate:30};
@@ -6636,6 +6641,33 @@ function exportBaseName(){
   if(latin.length>=2) return latin.slice(0,60);
   const d=new Date();
   return 'mo-gamal-video-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+}
+
+/* ---------- what this download will actually be ----------
+   The probe above is the source of truth: MediaRecorder decides what the browser can write.
+   Say the format out loud in the dialog, and say the true thing about where it can go. */
+function encLineHTML(fmtId, mode, aMime){
+  const en=AISEN();
+  const lead=en?'This download produces: ':'الداونلود ده هيطلع: ';
+  if(mode==='audio'){
+    const mp4=/mp4/i.test(aMime||'');
+    return '<div style="margin-top:6px;font-weight:600">'+lead+(mp4?'MP4 (AAC)':'WebM (Opus)')+(en?' - audio only.':' — صوت فقط.')+'</div>';
+  }
+  const isMp4=(fmtId==='mp4');
+  let s='<div style="margin-top:6px;font-weight:600">'+lead+(isMp4?'MP4 (H.264 + AAC)':'WebM (VP9 + Opus)')+'</div>';
+  s+='<div style="color:var(--muted2);margin-top:2px">'+(isMp4
+      ? (en?'YouTube and WhatsApp both take it as it is.':'يوتيوب وواتساب بيقبلوه زي ما هو.')
+      : (en?'YouTube takes it as it is. WhatsApp needs MP4.':'يوتيوب بيقبله زي ما هو. واتساب محتاج MP4.'))+'</div>';
+  if(!isMp4 && !AIS_ENC.mp4rec){
+    s+='<div style="color:var(--muted2);margin-top:2px">'+(en?'This browser cannot record MP4, so the file comes out WebM.':'المتصفح ده ما بيسجّلش MP4، فالملف هيطلع WebM.')+'</div>';
+  }
+  return s;
+}
+function refreshEncLine(){
+  const host=$('#exEncLine'); if(!host) return;
+  const fmts=exportFormats(); const sel=$('#exFmt');
+  const f=fmts[(sel?parseInt(sel.value,10):0)||0]||fmts[0];
+  host.innerHTML=encLineHTML(f?f.id:'webm', window.__EXMODE||'av', audioExportMime());
 }
 function exportDialog(){
   const fmts=exportFormats();
@@ -6679,8 +6711,7 @@ function exportDialog(){
     '<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:11.5px;line-height:1.9">'+
       (AISEN()?'The download records exactly the frames you see in the preview. Full duration: ':'الداونلود يسجّل نفس الإطارات التي تراها في المعاينة. المدة الكاملة: ')+'<b>'+fmtTC(dur)+'</b>'+(AISEN()?'. Recording runs in real time, so leave the tab open until it finishes.':'. التسجيل بالزمن الحقيقي، فاترك التبويب مفتوحًا حتى ينتهي.')+
       '<div style="color:var(--muted2);margin-top:4px">'+(AISEN()?"Burned-in captions and text on the timeline are written into the file automatically. The save folder is your browser's Downloads folder (changeable in the browser settings). Encoding is H.264/VP9 depending on what the browser supports: ":'الترجمات والنصوص المحروقة على التايم لاين تُحرق داخل الملف تلقائيًا. مجلد الحفظ هو مجلد التنزيلات في المتصفح (يمكن تغييره من إعدادات المتصفح). ترميز H.264/VP9 يختاره المتصفح حسب الصيغة المتاحة: ')+fmts.map(f=>esc(f.label)).join(' · ')+'.'+'</div>'+
-      '<div style="margin-top:6px;font-weight:600">'+(AISEN()?'This download produces: ':'الداونلود ده بينتج: ')+'WebM (VP9 + Opus)</div>'+
-      '<div style="color:var(--muted2);margin-top:2px">'+(AISEN()?'YouTube takes it as it is. WhatsApp needs MP4.':'يوتيوب بيقبله زي ما هو. واتساب محتاج MP4.')+'</div>'+
+      '<div id="exEncLine"></div>'+
     '</div>';
   openModal({title:'داونلود الفيديو', body:body, wide:true, footer:[
     {label:'إلغاء',onClick:c=>c()},
@@ -6712,10 +6743,13 @@ function exportDialog(){
       $$('#exMode [data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
       const vr=$('#exVideoRows'); if(vr) vr.classList.toggle('hide', m==='audio');
       const ar2=$('#exAudRow'); if(ar2) ar2.classList.toggle('hide', m==='video');
+      refreshEncLine();
     };
     setMode('av');
     $$('#exMode [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
     const q=$('#exQ'); if(q) q.onchange=()=>{ const r=$('#exBitRow'); if(r) r.classList.toggle('hide', q.value!=='custom'); };
+    const fx=$('#exFmt'); if(fx) fx.onchange=refreshEncLine;
+    refreshEncLine();
     const pv=$('#exPreset');
     if(pv) pv.onchange=()=>{
       const p=PLUGIN_EXPORT[parseInt(pv.value,10)]; if(!p) return;
