@@ -72,11 +72,11 @@ html[dir="ltr"] .sec::after{order:2}
 .btn:focus-visible{box-shadow:0 0 0 3px rgba(137,87,255,.35)}
 .btn[disabled]:hover{background:rgba(255,255,255,.05)}
 .btn svg{width:15px;height:15px;fill:currentColor}
-.job{display:none;align-items:center;gap:8px;font-size:12px;color:var(--ink2);min-width:0}
+.job{display:none;align-items:center;gap:8px;font-size:12px;color:var(--ink2);min-width:0;flex:1 1 auto}
 .job.on{display:flex}
 .job .bar{width:120px;height:6px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
 .job .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc3));transition:width .3s}
-.job span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.job span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none;min-width:0;flex:1 1 auto}
 /* ============ panels ============ */
 .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden;position:relative}
 .pop{position:absolute;inset-inline:7px;bottom:7px;background:linear-gradient(180deg,#1d1a32,#15132a);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.65);padding:7px;z-index:30;display:none;max-height:calc(100% - 14px);overflow:auto}
@@ -1240,6 +1240,27 @@ function resplit(maxWords) {
   renderChips(); selectCaption(state.sel, false); drawStage(); saveProject();
 }
 
+function waitedPhrase(secs) {
+  const n = Math.max(1, Math.round(secs));
+  if (LANG !== "ar") return n + "s";
+  if (n === 1) return "بقالنا ثانية";
+  if (n === 2) return "بقالنا ثانيتين";
+  if (n <= 10) return "بقالنا " + n + " ثواني";
+  return "بقالنا " + n + " ثانية";
+}
+let waitTimer = null;
+function waitingJob(pct) {
+  const started = Date.now();
+  const tick = () => {
+    const secs = Math.max(1, Math.round((Date.now() - started) / 1000));
+    job(tp("busyWait", { w: waitedPhrase(secs) }), pct);
+  };
+  if (waitTimer) clearInterval(waitTimer);
+  tick();
+  waitTimer = setInterval(tick, 1000);
+  return () => { if (waitTimer) { clearInterval(waitTimer); waitTimer = null; } };
+}
+
 async function transcribe() {
   if (!state.hasVideo || state.busy) return;
   if (!state.file) { toast("الملف مش متسجل. ارفع الفيديو تاني."); return; }
@@ -1259,16 +1280,27 @@ async function transcribe() {
       const slice = new AudioBuffer({ length: Math.max(1, to - from), sampleRate: ab.sampleRate, numberOfChannels: 1 });
       slice.copyToChannel(ab.getChannelData(0).slice(from, to), 0);
       job(tp("listenPart", { i: i + 1, n: n }), 6 + (i / n) * 86);
-      let res = null, tries = 0;
-      while (tries < 7) {
+      let res = null, tries = 0, gapStart = 0;
+      const pct = 6 + (i / n) * 86;
+      while (tries < 7 && (!gapStart || Date.now() - gapStart < 240000)) {
         if (state.cancel) throw new Error("cancel");
-        try { res = await api("/api/transcribe", { audio: wavBase64(slice), mime: "audio/wav", hint: "ar" }); break; }
+        /* a request that is simply slow says so, with the seconds going up */
+        const asked = Date.now();
+        const slow = setInterval(() => {
+          const secs = Math.round((Date.now() - asked) / 1000);
+          if (secs >= 6) job(tp("listenPartSlow", { i: i + 1, n: n, w: waitedPhrase(secs) }), pct);
+        }, 1000);
+        try { res = await api("/api/transcribe", { audio: wavBase64(slice), mime: "audio/wav", hint: "ar" }); clearInterval(slow); break; }
         catch (err) {
+          clearInterval(slow);
           if (err instanceof Quota || err instanceof NeedAuth) throw err;
-          if (err.gap) {                       // the server asks for a short pause between calls
+          if (err.gap) {                       // the server is busy and asks us to come back
+            if (!gapStart) gapStart = Date.now();
             const wait = Math.min(30, Math.max(2, err.gap));
-            job(tp("serverGap", { s: Math.ceil(wait) }), 6 + (i / n) * 86);
+            const stopWaiting = waitingJob(pct);
             await new Promise((r) => setTimeout(r, wait * 1000 + 600));
+            stopWaiting();
+            job(tp("listenPart", { i: i + 1, n: n }), pct);
             continue;
           }
           tries++;
@@ -1276,6 +1308,7 @@ async function transcribe() {
           await new Promise((r) => setTimeout(r, 1800 * tries));
         }
       }
+      if (!res) throw new Error(t("busyTooLong"));
       await new Promise((r) => setTimeout(r, 700));
       const got = parseSegments(res && res.text, s);
       for (const g of got) segs.push(g);
@@ -1406,6 +1439,9 @@ const STR = {
     splitDone: "اتقسمت على {n} كلمات.",
     videoReady: "الفيديو جاهز ({dur}). دوس «اكتب الكابشن تلقائي».",
     listenPart: "بسمع الصوت… جزء {i} من {n}",
+    listenPartSlow: "{w} — بسمع الصوت، جزء {i} من {n}",
+    busyWait: "{w} — الخدمة مشغولة، مستنيين دورنا",
+    busyTooLong: "الخدمة مشغولة من بدري. جرّب تاني بعد شوية، أو اكتب الكابشن بإيدك من تحت.",
     serverGap: "السيرفر طلب استراحة {s} ثانية…",
     capsWritten: "كتبت {n} كابشن على الفيديو. عدّل أي واحد من تحت.",
     capsWritten1: "كتبت كابشن واحد على الفيديو. عدّله من تحت.",
@@ -1451,6 +1487,9 @@ const STR = {
     splitDone: "Split into {n}-word captions.",
     videoReady: "Video ready ({dur}). Press «Auto captions».",
     listenPart: "Listening… part {i} of {n}",
+    listenPartSlow: "{w} so far - listening, part {i} of {n}",
+    busyWait: "{w} so far - the service is busy, waiting our turn",
+    busyTooLong: "The service has been busy for a while. Try again in a few minutes, or type the captions yourself below.",
     serverGap: "Server asked for a {s} second pause…",
     capsWritten: "Wrote {n} captions onto the video. Edit any of them below.",
     capsWritten1: "Wrote 1 caption onto the video. Edit it below.",
