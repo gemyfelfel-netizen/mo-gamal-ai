@@ -3536,7 +3536,7 @@ async function runExport(opts){
   }
   EXPORT.rec=rec; EXPORT.stream=stream;
   rec.ondataavailable=(ev)=>{ if(ev.data && ev.data.size) EXPORT.chunks.push(ev.data); };
-  rec.onstop=()=>{ finishExport(opts.mime); };
+  rec.onstop=()=>{ EXPORT.recMs=Math.max(0, performance.now()-EXPORT.t0); finishExport(opts.mime); };
 
   openModal({title:'جارٍ تجهيز الملف…', wide:false, body:
     '<div style="display:flex;flex-direction:column;gap:10px">'+
@@ -3669,15 +3669,82 @@ function unrouteAudio(){
     try{ if(AUDIO.ac) g.connect(AUDIO.ac.destination); }catch(e){}
   }
 }
-function finishExport(mime){
+
+/* ---------- real Duration header in the WebM ----------
+   MediaRecorder writes Segment > Info without a Duration, so a player shows an unknown length and
+   seeking is guesswork. Write the real one into the blob before it goes to the download: read the
+   EBML, find Info, and set Duration (0x4489) in place, or insert it when it is missing. */
+function _vintLen(b,p){ const f=b[p]; if(f===undefined) return 0; for(let i=0;i<8;i++){ if(f&(0x80>>i)) return i+1; } return 0; }
+function _vintVal(b,p,len,strip){ let v=0; for(let i=0;i<len;i++){ let by=b[p+i]; if(i===0&&strip) by&=(0xFF>>len); v=v*256+by; } return v; }
+function _ebmlId(b,p){ const l=_vintLen(b,p); if(!l) return null; let v=0; for(let i=0;i<l;i++) v=v*256+b[p+i]; return {id:v,len:l}; }
+function _vintEnc(value,minLen){ let len=1; while(value>=Math.pow(2,7*len)-1) len++; if(minLen&&len<minLen) len=minLen; const out=new Uint8Array(len); let v=value; for(let i=len-1;i>=0;i--){ out[i]=v&0xFF; v=Math.floor(v/256); } out[0]|=(0x80>>(len-1)); return out; }
+function webmSetDuration(b, ms){
+  try{
+    let p=0, seg=null;
+    while(p<b.length){
+      const idr=_ebmlId(b,p); if(!idr) break;
+      const sl=_vintLen(b,p+idr.len); const size=_vintVal(b,p+idr.len,sl,true);
+      const unknown=(size===Math.pow(2,7*sl)-1); const ps=p+idr.len+sl;
+      if(idr.id===0x18538067){ seg={idStart:p,payloadStart:ps,sizeLen:sl,size,unknown}; break; }
+      if(unknown) break; p=ps+size;
+    }
+    if(!seg) return null;
+    let q=seg.payloadStart, info=null; const segEnd=seg.unknown?b.length:seg.payloadStart+seg.size;
+    while(q<segEnd){
+      const idr=_ebmlId(b,q); if(!idr) break;
+      const sl=_vintLen(b,q+idr.len); const size=_vintVal(b,q+idr.len,sl,true);
+      const unknown=(size===Math.pow(2,7*sl)-1); const ps=q+idr.len+sl;
+      if(idr.id===0x1549A966){ info={idLen:idr.len,sizeLen:sl,size,payloadStart:ps}; break; }
+      if(unknown) break; q=ps+size;
+    }
+    if(!info) return null;
+    let r=info.payloadStart, dur=null; const infoEnd=info.payloadStart+info.size;
+    while(r<infoEnd){
+      const idr=_ebmlId(b,r); if(!idr) break;
+      const sl=_vintLen(b,r+idr.len); const size=_vintVal(b,r+idr.len,sl,true); const ps=r+idr.len+sl;
+      if(idr.id===0x4489){ dur={payloadStart:ps,size}; break; }
+      r=ps+size;
+    }
+    if(dur && (dur.size===4||dur.size===8)){
+      const out=new Uint8Array(b); const dv=new DataView(out.buffer,out.byteOffset,out.byteLength);
+      if(dur.size===8) dv.setFloat64(dur.payloadStart,ms,false); else dv.setFloat32(dur.payloadStart,ms,false);
+      return out;
+    }
+    const el=new Uint8Array(11); el[0]=0x44; el[1]=0x89; el[2]=0x88;
+    new DataView(el.buffer).setFloat64(3,ms,false);
+    const newSize=info.size+el.length; const nsv=_vintEnc(newSize);
+    const grew=(nsv.length-info.sizeLen)+el.length;
+    const out=new Uint8Array(b.length+grew);
+    out.set(b.subarray(0,info.payloadStart-info.sizeLen),0);
+    let w=info.payloadStart-info.sizeLen;
+    out.set(nsv,w); w+=nsv.length;
+    out.set(b.subarray(info.payloadStart,info.payloadStart+info.size),w); w+=info.size;
+    out.set(el,w); w+=el.length;
+    out.set(b.subarray(info.payloadStart+info.size),w);
+    if(!seg.unknown){
+      const sv=_vintEnc(seg.size+grew);
+      if(sv.length!==seg.sizeLen) return null;
+      out.set(sv,seg.idStart+seg.idLen);
+    }
+    return out;
+  }catch(e){ return null; }
+}
+async function finishExport(mime){
   const cancelled=EXPORT.cancel || EXPORT.blackFail;
-  const blob=new Blob(EXPORT.chunks, {type:mime});
+  let blob=new Blob(EXPORT.chunks, {type:mime});
   EXPORT.running=false;
   unrouteAudio();
   if(cancelled || !blob.size){
     EXPORT.blob=null;
     toast(cancelled?'تم إلغاء الداونلود':'لم يُسجَّل أي إطار','err');
     return;
+  }
+  // Write the real length into the file so a player shows it and seeking works.
+  if(/webm/i.test(mime||'') && EXPORT.recMs>0){
+    try{
+      const fixed=webmSetDuration(new Uint8Array(await blob.arrayBuffer()), Math.round(EXPORT.recMs));
+      if(fixed) blob=new Blob([fixed], {type:mime});
+    }catch(e){}
   }
   EXPORT.blob=blob;
   if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
@@ -3688,7 +3755,8 @@ function finishExport(mime){
       (EXPORT.opts&&EXPORT.opts.mode==='audio'
         ? '<audio src="'+EXPORT.url+'" controls style="width:100%;border-radius:8px"></audio>'
         : '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>')+
-      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(EXPORT.opts&&EXPORT.opts.to!=null?(EXPORT.opts.to-(EXPORT.opts.from||0)):duration())+' — '+(EXPORT.opts.mode==='audio'?'صوت فقط':(EXPORT.opts.h+'p '+EXPORT.opts.fps+'fps'))+'</div>'+
+      '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(AISEN()?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(EXPORT.recMs>0?EXPORT.recMs/1000:(EXPORT.opts&&EXPORT.opts.to!=null?(EXPORT.opts.to-(EXPORT.opts.from||0)):duration()))+' — '+(EXPORT.opts.mode==='audio'?'صوت فقط':(EXPORT.opts.h+'p '+EXPORT.opts.fps+'fps'))+'</div>'+
       fpsLineHTML()+
     '</div>',
     footer:[
