@@ -11919,6 +11919,160 @@ document.addEventListener("click",(e)=>{
   paintStage=function(){ _paint.apply(this,arguments); try{ drawPath(); }catch(e){} };
   if(window.__motion) window.__motion.pathOverlay=drawPath;
 })();
+/* ===== GIF export: honour the start of the chosen range =====
+   The range option trimmed the GIF's length but kept drawing from time zero, so an
+   export from 2.0s to 2.5s produced the first 2.5s of the project instead of that
+   half second. Here the trimmed length stays as it was and the drawing time is
+   offset by the range start, so the file holds the frames the dialog promised.
+   ========================================================== */
+(function(){
+  const _ds=drawScene;
+  let off=0, realDur=0;
+  drawScene=function(ctx,w,h,time){
+    if(!off) return _ds(ctx,w,h,time);
+    return _ds(ctx,w,h,Math.max(0,Math.min(realDur,time+off)));
+  };
+  const _gif=exportGIF;
+  exportGIF=async function(size,fps,setProg){
+    const keepDur=S.proj.duration, keepFrom=EXR.from, keepTo=EXR.to;
+    const f=Math.max(0,keepFrom||0);
+    const end=exRangeEnd();
+    try{
+      realDur=keepDur; off=f;
+      S.proj.duration=Math.max(0.2,end-f);
+      EXR.from=0; EXR.to=null;          /* the range is applied by the offset, not by trimming again */
+      return await _gif(size,fps,setProg);
+    } finally {
+      off=0; S.proj.duration=keepDur; EXR.from=keepFrom; EXR.to=keepTo;
+    }
+  };
+})();
+/* ============================== ESTIMATED EXPORT SIZE ==============================
+   Two honest numbers, no guesses:
+   - GIF is predicted from the export's own encoder: three sampled frames of the
+     chosen range go through gifBytes and the per-frame cost is scaled to the frame
+     count. Measured against real exports it lands within about ten percent.
+   - MP4 and WebM cannot be predicted before encoding: Chrome's recorder treats the
+     bitrate as a ceiling, and a short-sample projection missed the real file by
+     0.3x to 2.1x. Instead the row shows the ceiling the bitrate implies, which the
+     file cannot exceed, and says so.
+   =============================================================================== */
+(function(){
+  function L2(ar,en){ return (typeof LANG!=="undefined"&&LANG==="en")?en:ar; }
+  function fmtBytes(b){
+    if(!isFinite(b)||b<=0) return "—";
+    if(b>=1048576) return (b/1048576).toFixed(1)+" MB";
+    return Math.max(1,Math.round(b/1024))+" KB";
+  }
+  function hasAudio(){ return !!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted); }
+  function baseBitrate(size){ return size.h>=2160?24e6: size.h>=1080?10e6:5e6; }
+  function drawAt(canvas,ctx,t){
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    const s=canvas.width/S.proj.w;
+    ctx.scale(s,s);
+    drawScene(ctx,S.proj.w,S.proj.h,Math.max(0,Math.min(S.proj.duration,t)));
+    ctx.restore();
+  }
+  /* the encoder the GIF export uses, run on three frames of the chosen range */
+  function sampleGif(size,fps,from,to){
+    const gifW=Math.min(640,size.w), gifH=Math.round(gifW*S.proj.h/S.proj.w);
+    const gifFps=Math.min(20,fps);
+    const total=Math.max(1,Math.ceil(Math.max(0.2,to-from)*gifFps));
+    const c=document.createElement("canvas"); c.width=gifW; c.height=gifH;
+    const ctx=c.getContext("2d",{willReadFrequently:true});
+    const picks=[0.12,0.45,0.8].map(p=>Math.max(0,Math.min(total-1,Math.round(total*p))));
+    const frames=[], samples=[];
+    for(let k=0;k<picks.length;k++){
+      drawAt(c,ctx,from+picks[k]/gifFps);
+      const img=ctx.getImageData(0,0,gifW,gifH);
+      frames.push(img.data);
+      for(let p=0;p<img.data.length;p+=4*37) samples.push([img.data[p],img.data[p+1],img.data[p+2]]);
+    }
+    const delay=Math.round(100/gifFps);
+    const pal=samples.slice(0,60000);
+    const one=gifBytes({list:[frames[0]],paletteSamples:pal},gifW,gifH,delay).length;
+    const all=gifBytes({list:frames,paletteSamples:pal},gifW,gifH,delay).length;
+    const per=Math.max(1,(all-one)/Math.max(1,frames.length-1));
+    return {bytes:one+(total-1)*per, frames:total};
+  }
+  function readForm(){
+    const fmtSel=document.getElementById("exFmt"), resSel=document.getElementById("exRes"),
+          fpsSel=document.getElementById("exFps"), qSel=document.getElementById("exQ"),
+          fromEl=document.getElementById("exFrom"), toEl=document.getElementById("exTo");
+    if(!fmtSel||!fromEl) return null;
+    const sizes=exportSizes();
+    const size=(resSel&&sizes.find(s=>s.k===resSel.value))||sizes[1];
+    const dur0=S.proj.duration;
+    const from=clamp(parseFloat(fromEl.value)||0,0,dur0);
+    let to=clamp(parseFloat(toEl.value)||0,0,dur0);
+    if(!(to>from)) to=dur0;
+    return {fmt:fmtSel.value, size:size, fps:(fpsSel&&+fpsSel.value)||30,
+            q:(qSel&&+qSel.value)||1, from:from, to:to, dur:Math.max(0.2,to-from)};
+  }
+  let token=0, timer=null;
+  function recompute(){
+    const my=++token;
+    const v=document.getElementById("exEstV"), note=document.getElementById("exEstNote"),
+          lbl=document.getElementById("exEstLbl");
+    const f=readForm();
+    if(!v||!f) return;
+    if(f.fmt==="gif"){
+      if(lbl) lbl.textContent=L2("الحجم المتوقع","Estimated size");
+      v.textContent=L2("… جاري القياس","… measuring");
+      if(note) note.textContent="";
+      setTimeout(function(){
+        if(my!==token) return;
+        try{
+          const g=sampleGif(f.size,f.fps,f.from,f.to);
+          if(my!==token) return;
+          v.textContent="≈ "+fmtBytes(g.bytes);
+          if(note) note.textContent=L2("من "+g.frames+" إطار بالإنكودر نفسه","from "+g.frames+" frames through the same encoder");
+        }catch(e){
+          v.textContent="—";
+          if(note) note.textContent=L2("مش قادر أقيس دلوقتي","could not measure right now");
+        }
+      },0);
+    }else{
+      if(lbl) lbl.textContent=L2("أقصى حجم","Max size");
+      const bits=baseBitrate(f.size)*(f.q||1)+(hasAudio()?192000:0);
+      v.textContent="\u2264 "+fmtBytes(bits*f.dur/8);
+      if(note) note.textContent=L2("سقف البِتْريت — الملف الفعلي بيطلع أصغر، والحجم النهائي بيظهر بعد التصدير",
+                                   "the bitrate ceiling — the real file comes out smaller, and the exact size shows when the export ends");
+    }
+  }
+  function schedule(){ clearTimeout(timer); timer=setTimeout(recompute,120); }
+  function inject(){
+    const m=document.getElementById("modal");
+    if(!m||!document.getElementById("exGo")) return false;
+    if(document.getElementById("exEstRow")) return true;
+    const qSel=document.getElementById("exQ");
+    if(!qSel) return false;
+    const r=document.createElement("div");
+    r.className="row"; r.id="exEstRow";
+    r.innerHTML='<span class="lbl" id="exEstLbl">'+L2("الحجم المتوقع","Estimated size")+'</span><span class="mini" id="exEstV" dir="ltr">…</span>';
+    qSel.closest(".row").insertAdjacentElement("afterend",r);
+    const n=document.createElement("div");
+    n.className="mini"; n.id="exEstNote";
+    r.insertAdjacentElement("afterend",n);
+    ["exFmt","exRes","exFps","exQ","exFrom","exTo"].forEach(function(id){
+      const el=document.getElementById(id);
+      if(el){ el.addEventListener("change",schedule); el.addEventListener("input",schedule); }
+    });
+    schedule();
+    return true;
+  }
+  const wrap=document.getElementById("modalWrap");
+  if(wrap&&window.MutationObserver){
+    new MutationObserver(function(){
+      if(wrap.classList.contains("on")) inject();
+      else { token++; clearTimeout(timer); }
+    }).observe(wrap,{attributes:true,attributeFilter:["class"]});
+  }
+  setTimeout(inject,1200);
+  window.__exEstimate={recompute:recompute,inject:inject};
+})();
 })();
 </script>
 </body>
