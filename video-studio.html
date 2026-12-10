@@ -518,6 +518,10 @@ body{
     <button id="vsgbtn" type="button">دخول</button>
     <div id="vsgerr" class="vsgerr"></div>
     <div id="vsgwait" class="vsgwait">بنتأكد من الجلسة…</div>
+    <a class="vsghome" id="vsghome" href="index.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.8 12 3.5l9 7.3"/><path d="M5.6 9.6V20a1 1 0 0 0 1 1h3.6v-5.4h3.6V21h3.6a1 1 0 0 0 1-1V9.6"/></svg>
+      <span>رجوع للصفحة الرئيسية</span>
+    </a>
   </div>
 </div>
 <style>
@@ -541,6 +545,12 @@ body{
   #vsGate .vsgerr{color:#fca5a5;font-size:12px;min-height:18px;margin-top:8px;line-height:1.6}
   #vsGate .vsgwait{color:#7d8ea3;font-size:11.5px;margin-top:4px}
   #vsGate .vsgwait.off{display:none}
+  #vsGate .vsghome{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;
+    min-height:44px;padding:10px 12px;box-sizing:border-box;border-radius:10px;border:1px solid #22303f;
+    background:#0b1119;color:#93a4b8;font-size:13px;font-weight:700;text-decoration:none;font-family:inherit}
+  #vsGate .vsghome:hover,#vsGate .vsghome:focus{outline:none;border-color:#38bdf8;color:#e8eef5}
+  #vsGate .vsghome svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round}
 </style>
 <script>
 (function(){
