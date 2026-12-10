@@ -1349,11 +1349,15 @@ function downloadBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 function baseName() { return (state.videoName || "video").replace(/\.[^.]+$/, ""); }
+function fileSafe(n) {
+  n = String(n || "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/[^\x20-\x7E]+/g, " ").replace(/\s+/g, "-").replace(/^[-.]+|[-.]+$/g, "");
+  return n || "video";
+}
 function downloadSrt() {
   if (!state.caps.length) { toast("مفيش كابشن تتنزّل."); return; }
   const body = state.caps.slice().sort((a, b) => a.start - b.start)
     .map((c, i) => (i + 1) + "\r\n" + fmtSrt(c.start) + " --> " + fmtSrt(c.end) + "\r\n" + c.text + "\r\n").join("\r\n");
-  downloadBlob(new Blob(["\uFEFF" + body], { type: "text/plain;charset=utf-8" }), baseName() + ".srt");
+  downloadBlob(new Blob(["\uFEFF" + body], { type: "text/plain;charset=utf-8" }), fileSafe(baseName()) + ".srt");
   toast("نزل ملف SRT.");
 }
 
@@ -1394,7 +1398,9 @@ async function exportVideo() {
     await vid.play();
     const t0 = performance.now();
     let cancelled = false;
+    let painting = true;
     const paint = () => {
+      if (!painting) return;
       if (state.cancel && !cancelled) { cancelled = true; try { vid.pause(); } catch {} }
       cx.drawImage(vid, 0, 0, W, H);
       const t = vid.currentTime;
@@ -1410,11 +1416,12 @@ async function exportVideo() {
     });
     rec.stop();
     await done;
+    painting = false;
     if (cancelled) { job(null); toast("اتلغى التسجيل، والفيديو ما اتنزّلش."); return; }
     job(null);
     const blob = new Blob(parts, { type: mime.split(";")[0] || "video/webm" });
     const ext = (mime || "").includes("mp4") ? "mp4" : "webm";
-    downloadBlob(blob, baseName() + "-كابشن." + ext);
+    downloadBlob(blob, fileSafe(baseName()) + "-captions." + ext);
     toast(tp("exported", { ext: ext }), 5000);
   } catch (err) {
     job(null);
