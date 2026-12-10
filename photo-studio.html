@@ -43,7 +43,7 @@
   .stage{min-height:0;position:relative}
   footer{flex-shrink:0;min-height:0}
   body.is-fs{overflow:hidden}
-  body.is-fs header,body.is-fs footer{display:none}
+  body.is-fs header,body.is-fs footer,body.is-fs .intro{display:none}
   body.is-fs .stage{height:100vh;flex:1 1 auto}
   body.is-fs iframe{height:100vh}
   /* في الشاشة الكاملة الهيدر والملاحظات والفوتر بيتخفوا، فبنسيب زر صغير عايم فوق المحرّر يرجّع للموقع */
@@ -53,11 +53,14 @@
     backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
   .fs-float:hover{border-color:var(--cyan)}
   body.is-fs .fs-float{display:inline-flex}
-    padding-block-start:168px;gap:7px;text-align:center;pointer-events:none;z-index:5}
-  .pc-hint[hidden]{display:none}
-  .pc-hint .ar{font-size:18px;color:#c9d4e6;font-weight:600}
-  .pc-hint .en{font-size:13px;color:#8f9bb0;direction:ltr;unicode-bidi:isolate}
   @media (max-width:640px){.fs-float{inset-block-end:8px;inset-inline-start:8px;height:28px;padding:0 10px;font-size:12px}}
+  .fs-exit{position:fixed;inset-block-end:46px;inset-inline-start:10px;z-index:2147483001;display:none;
+    align-items:center;gap:7px;height:30px;padding:0 13px;border-radius:999px;cursor:pointer;
+    background:rgba(8,11,20,.92);border:1px solid var(--line);color:var(--text);
+    font-family:inherit;font-size:12.5px;backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  body.is-fs .fs-exit{display:inline-flex}
+  .fs-exit:hover{border-color:var(--cyan)}
+  @media (max-width:640px){.fs-exit{inset-block-end:40px;inset-inline-start:8px;height:28px;padding:0 10px;font-size:12px}}
   @media (max-height:700px){header{padding:8px 14px}footer{padding:6px 14px}}
   @media (max-width:1200px){.notes{gap:6px;padding:8px 12px}.note{font-size:11.5px;padding:5px 10px}}
   @media (max-width:640px){.brand span{display:none}.notes{padding:8px 12px}}
@@ -78,6 +81,7 @@
   <iframe src="photo-studio/index.html" title="فوتو مو جمال — محرّر الصور" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
 </div>
 
+<button type="button" class="fs-exit" id="fsExit" title="اخرج من الشاشة الكاملة">✕ رجوع للصفحة</button>
 <a class="fs-float" id="fsBack" href="index.html" title="رجوع لموقع Mo Gamal AI">رجوع للموقع</a>
 
 <footer>
@@ -116,8 +120,8 @@
     btn.setAttribute('aria-pressed', on?'true':'false');
     btn.textContent = on ? 'رجوع للصفحة' : 'شاشة كاملة';
   }
-  var on=true;
-  try{ on = localStorage.getItem(KEY)!=='0'; }catch(e){}
+  var on=false;
+  try{ on = localStorage.getItem(KEY)==='1'; }catch(e){}
   paint(on);
   btn.addEventListener('click', function(){
     on = !on;
@@ -127,6 +131,10 @@
   });
   document.addEventListener('keydown', function(e){
     if(e.key==='Escape' && body.classList.contains('is-fs')){ btn.click(); }
+  });
+  var exitBtn=document.getElementById('fsExit');
+  if(exitBtn) exitBtn.addEventListener('click', function(){
+    if(body.classList.contains('is-fs')) btn.click();
   });
 })();
 </script>
