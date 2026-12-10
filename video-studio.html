@@ -3471,6 +3471,68 @@ async function warmSources(ms){
   const res=await Promise.all(jobs);
   return res.every(Boolean);
 }
+/* ---- honest failure paths ----
+   Three things could leave the progress dialog on screen forever with an empty console: a recorder
+   that errors, a cancel or an empty recording, and a stop() whose stop event never lands. Each one
+   now ends in a named message instead of a stuck bar. None of them reports a success. */
+/* ---- encoder warm-up ----
+   See the comment at its call site: the point is that the real export recorder is never the first
+   MediaRecorder instance on the page. Whatever the first instance does (including writing nothing),
+   it happens to a 32x32 throwaway that nobody ever sees. */
+async function warmEncoder(mime){
+  if(EXPORT.warmed) return;
+  EXPORT.warmed=true;
+  try{
+    const cv=document.createElement('canvas'); cv.width=32; cv.height=32;
+    const cx=cv.getContext('2d',{alpha:false}); cx.fillStyle='#101010'; cx.fillRect(0,0,32,32);
+    const st=cv.captureStream(0);
+    const tr=st.getVideoTracks()[0];
+    if(!tr || typeof tr.requestFrame!=='function'){ try{ st.getTracks().forEach(t=>st.removeTrack(t)); }catch(e){} return; }
+    let r=null;
+    try{ r=new MediaRecorder(st,{mimeType:mime, videoBitsPerSecond:200000}); }catch(e){ return; }
+    const stopped=new Promise(res=>{ r.onstop=()=>res(true); setTimeout(()=>res(false),700); });
+    try{ r.start(60); }catch(e){ return; }
+    const iv=setInterval(()=>{ try{ cx.fillRect(0,0,32,32); tr.requestFrame(); }catch(e){} }, 20);
+    await new Promise(res=>setTimeout(res,140));
+    clearInterval(iv);
+    try{ if(r.state!=='inactive') r.stop(); }catch(e){}
+    await stopped;
+  }catch(e){}
+}
+function clearStopWatch(){ if(EXPORT.stopWatch){ clearTimeout(EXPORT.stopWatch); EXPORT.stopWatch=null; } }
+function armStopWatch(mime){
+  clearStopWatch();
+  EXPORT.stopWatch=setTimeout(function(){
+    EXPORT.stopWatch=null;
+    if(EXPORT.done) return;
+    EXPORT.stopTimedOut=true;
+    finishExport(mime, true);
+  }, 2000);
+}
+function stopRecorder(rec, mime){
+  try{
+    if(rec && rec.state!=='inactive'){ rec.stop(); armStopWatch(mime); return; }
+  }catch(e){
+    EXPORT.recErr=e.name+': '+e.message; EXPORT.done=true; clearStopWatch();
+    exportFail('مسجل الفيديو ما قدرش يقفل التسجيل: '+EXPORT.recErr,'مفيش ملف اتعمل.');
+    return;
+  }
+  /* already inactive and no stop event ever arrived: finish from what is in hand */
+  if(!EXPORT.done){ EXPORT.stopTimedOut=true; finishExport(mime, true); }
+}
+function exportFail(title, detail){
+  EXPORT.running=false;
+  try{ unrouteAudio(); }catch(e){}
+  clearStopWatch();
+  EXPORT.closeProg=null;
+  openModal({title:'الداونلود ما كمّلش', wide:false, body:
+    '<div style="display:flex;flex-direction:column;gap:8px">'+
+      '<div style="font-size:13px;line-height:1.9;color:#fca5a5">'+esc(title)+'</div>'+
+      (detail?'<div style="font-size:11.5px;line-height:1.8;color:var(--muted2)">'+esc(detail)+'</div>':'')+
+    '</div>',
+    footer:[{label:'إغلاق', primary:true, onClick:function(c){ c(); }}]});
+  toast(title,'err');
+}
 async function runExport(opts){
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
   if(!P.clips.length){ toast('لا يوجد شيء للداونلود','err'); return; }
@@ -3481,6 +3543,7 @@ async function runExport(opts){
   const ar=P.width/P.height;
   const EXD=dimsForShort(opts.h, ar), W=EXD.w, H=EXD.h;
   EXPORT.running=true; EXPORT.cancel=false; EXPORT.done=false; EXPORT.chunks=[]; EXPORT.blob=null; EXPORT.black=0; EXPORT.n=0; EXPORT.blackFail=false;
+  EXPORT.recErr=null; EXPORT.stopTimedOut=false; EXPORT.userCancel=false; EXPORT.closeProg=null;
   EXPORT.opts=opts;
   EXPORT.canvas=document.createElement('canvas');
   EXPORT.canvas.width=W; EXPORT.canvas.height=H;
@@ -3528,6 +3591,12 @@ async function runExport(opts){
       AUDIO.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
     }
   }
+  /* First-instance warm-up. On some machines (server Chrome with a hardware encoder, seen on
+     Chrome 158 / ANGLE) the FIRST MediaRecorder created after a page load initialises its encoder
+     and writes zero bytes, while every later instance writes a normal file. So the export recorder
+     is never the first one on the page: a throwaway 32x32 recording on the same mime runs first and
+     is discarded. It costs about 140 ms, touches no project state, and its failure is ignored. */
+  if(opts.mode!=='audio'){ await warmEncoder(opts.mime); }
   let rec=null;
   try{ rec=new MediaRecorder(stream, {mimeType:opts.mime, videoBitsPerSecond:opts.bitrate, audioBitsPerSecond:(opts.audioBitrate||128000)}); }
   catch(e){
@@ -3536,16 +3605,24 @@ async function runExport(opts){
   }
   EXPORT.rec=rec; EXPORT.stream=stream;
   rec.ondataavailable=(ev)=>{ if(ev.data && ev.data.size) EXPORT.chunks.push(ev.data); };
-  rec.onstop=()=>{ EXPORT.recMs=Math.max(0, performance.now()-EXPORT.t0); finishExport(opts.mime); };
+  rec.onstop=()=>{ EXPORT.done=true; clearStopWatch();
+    EXPORT.recMs=Math.max(0, performance.now()-EXPORT.t0); finishExport(opts.mime); };
+  /* A dead recorder fires 'error' and never fires 'stop'. Without this the dialog sat at 100%
+     forever and the console stayed empty. Name the error and get out. */
+  rec.onerror=(ev)=>{ const er=ev&&ev.error;
+    EXPORT.recErr=(er&&(er.name||er.message))||'MediaRecorder error';
+    EXPORT.done=true; clearStopWatch();
+    exportFail('مسجل الفيديو وقف فجأة: '+EXPORT.recErr,
+      'السجل ما كتبش الملف، فمفيش ملف اتعمل. جرّب الداونلود تاني، ولو اتكرر ابعتلي اسم الخطأ اللي فوق.'); };
 
-  openModal({title:'جارٍ تجهيز الملف…', wide:false, body:
+  EXPORT.closeProg=openModal({title:'جارٍ تجهيز الملف…', wide:false, body:
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       '<div style="font-size:12px;color:var(--muted)" id="exStage">تسجيل الإطارات…</div>'+
       '<div style="height:8px;background:var(--panel3);border-radius:6px;overflow:hidden"><div id="exBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--sky),var(--violet));transition:width .12s linear"></div></div>'+
       '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted2)"><span id="exPct">0%</span><span id="exRem">—</span><span id="exTime">0:00 / '+fmtShort(duration())+'</span></div>'+
       '<div style="font-size:11px;color:var(--muted2)">'+W+'×'+H+' · '+opts.fps+' fps · '+esc(opts.format.toUpperCase())+'</div>'+
     '</div>',
-    footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.cancel=true; c(); }}]});
+    footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.cancel=true; EXPORT.userCancel=true; c(); }}]});
 
   // Prime the capture track before the recorder starts. A track from captureStream(0) has no
   // frame until one is requested; a project made only of stills can then start recording on a
@@ -3590,7 +3667,7 @@ async function runExport(opts){
     let lastEmit=-1e9;
     for(let i=0;i<N;i++){
       if(!EXPORT.running) return;
-      if(EXPORT.cancel){ if(rec.state!=='inactive'){ try{ rec.stop(); }catch(e){} } return; }
+      if(EXPORT.cancel){ stopRecorder(rec, opts.mime); return; }
       const due=EXPORT.t0+i*stepMs; let now=performance.now();
       if(due>now) await new Promise(r=>setTimeout(r,Math.max(0,due-now)));
       else if(now-lastEmit<stepMs*0.5){ const w=(lastEmit+stepMs*0.5)-now; if(w>0) await new Promise(r=>setTimeout(r,w)); }
@@ -3611,8 +3688,7 @@ async function runExport(opts){
       EXPORT.n=(EXPORT.n||0)+1; EXPORT.frames.emitted=EXPORT.n;
       if(EXPORT.n%8===0 && wd()){
         EXPORT.blackFail=true; EXPORT.cancel=true;
-        try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
-        toast('أوقفت الداونلود: الإطارات خرجت سوداء بينما المعاينة تعمل','err');
+        stopRecorder(rec, opts.mime);
         return;
       }
       prog(Math.min(1,(i+1)/N), (i+1)/fpsOut);
@@ -3622,13 +3698,13 @@ async function runExport(opts){
     // frame. One frame of guard lets the last captured frame reach the encoder; stop() then
     // flushes what is queued, so the final real frame is never clipped.
     await new Promise(r=>setTimeout(r, 0));
-    if(rec.state!=='inactive'){ try{ rec.stop(); }catch(e){} }
+    stopRecorder(rec, opts.mime);
     return;
   }
   const tick=()=>{
     if(!EXPORT.running) return;
     if(EXPORT.cancel){
-      if(rec.state!=='inactive'){ try{ rec.stop(); }catch(e){} }
+      stopRecorder(rec, opts.mime);
       return;
     }
     try{ EXPORT.ctx.drawImage(canvas, 0, 0, W, H); }catch(e){}
@@ -3648,8 +3724,7 @@ async function runExport(opts){
       if(expBlack && !prevBlack) EXPORT.black=(EXPORT.black||0)+1; else EXPORT.black=0;
       if(EXPORT.black>=8){
         EXPORT.blackFail=true; EXPORT.cancel=true;
-        try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
-        toast('أوقفت الداونلود: الإطارات خرجت سوداء بينما المعاينة تعمل','err');
+        stopRecorder(rec, opts.mime);
         return;
       }
     }
@@ -3661,7 +3736,7 @@ async function runExport(opts){
     const rm=$('#exRem'); if(rm){ const el2=(performance.now()-EXPORT.t0)/1000; const est=pct>0.02?(el2/Math.max(0.01,pct)-el2):0; rm.textContent=est>0?('الباقي ~'+fmtShort(est)):'—'; }
     if(cur>=T1-0.03 || !playing){
       // same as the paced path: one frame of guard, then stop, so the tail stays inside a frame
-      setTimeout(()=>{ try{ if(rec.state!=='inactive') rec.stop(); }catch(e){} }, 0);
+      setTimeout(()=>{ stopRecorder(rec, opts.mime); }, 0);
       return;
     }
     requestAnimationFrame(tick);
@@ -3736,14 +3811,24 @@ function webmSetDuration(b, ms){
     return out;
   }catch(e){ return null; }
 }
-async function finishExport(mime){
+async function finishExport(mime, partial){
+  clearStopWatch();
   const cancelled=EXPORT.cancel || EXPORT.blackFail;
   let blob=new Blob(EXPORT.chunks, {type:mime});
   EXPORT.running=false;
   unrouteAudio();
+  /* too little to be a real file: say it out loud instead of opening an empty one */
+  if(!cancelled && (EXPORT.stopTimedOut || partial) && blob.size<2048){
+    EXPORT.blob=null;
+    exportFail('المسجل وقف قبل ما يكتب ملف صالح: مفيش إشارة وقوف، واللي اتجمع '+fmtSize(blob.size)+' بس.','مفيش ملف اتعمل. جرّب الداونلود تاني.');
+    return;
+  }
   if(cancelled || !blob.size){
     EXPORT.blob=null;
-    toast(cancelled?'تم إلغاء الداونلود':'لم يُسجَّل أي إطار','err');
+    if(EXPORT.userCancel){ toast('تم إلغاء الداونلود','err'); return; }
+    if(EXPORT.blackFail) exportFail('وقفت الداونلود: الإطارات طلعت سوداء بينما المعاينة شغالة.','الملف ما اتعملش. اتأكد إن المقاطع ظاهرة في المعاينة، وبعدين جرّب تاني.');
+    else if(cancelled) exportFail('تم إلغاء الداونلود — مفيش ملف اتعمل.','');
+    else exportFail('المسجل ما سجلش أي إطار، فمفيش ملف.','جرّب تاني، ولو اتكرر قوللي.');
     return;
   }
   // Write the real length into the file so a player shows it and seeking works.
@@ -3759,8 +3844,12 @@ async function finishExport(mime){
   if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
   EXPORT.url=URL.createObjectURL(blob);
   EXPORT.name=(EXPORT.opts&&EXPORT.opts.name)?sanitizeFileName(EXPORT.opts.name, mime):exportFileName(mime);
+  EXPORT.closeProg=null;
   const closeReady=openModal({title:'الملف جاهز', wide:true, body:
     '<div style="display:flex;flex-direction:column;gap:10px">'+
+      (EXPORT.stopTimedOut
+        ? '<div style="border:1px solid #b45309;background:rgba(180,83,9,.16);color:#fed7aa;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.9">مسجل الفيديو ما بعتش إشارة الوقوف في وقتها، فالملف ده اتعمل من اللي اتسجل لحد آخر لحظة ('+fmtTC((EXPORT.recMs>0?EXPORT.recMs:(EXPORT.lastFrameAt||0))/1000)+'). شغّله واتأكد إن آخره سليم قبل ما تستخدمه.</div>'
+        : '')+
       (EXPORT.opts&&EXPORT.opts.mode==='audio'
         ? '<audio src="'+EXPORT.url+'" controls style="width:100%;border-radius:8px"></audio>'
         : '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>')+
