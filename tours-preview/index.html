@@ -91,6 +91,20 @@
         { "@type": "ListItem", "position": 1, "item": { "@type": "TouristTrip", "name": "Cairo day, programme A", "description": "One day: the Citadel of Saladin, the Hanging Church and Khan el-Khalili. 50 US dollars for one person and 70 for two; more than two costs more, confirmed on WhatsApp. No tour guide, entrance tickets not included, lunch free.", "offers": { "@type": "Offer", "price": "50", "priceCurrency": "USD", "description": "50 US dollars for one person, 70 for two" } } },
         { "@type": "ListItem", "position": 2, "item": { "@type": "TouristTrip", "name": "Cairo day, programme B", "description": "One day: the Citadel of Saladin, the churches of Old Cairo and the National Museum of Egyptian Civilization. 50 US dollars for one person and 70 for two; more than two costs more, confirmed on WhatsApp. No tour guide, entrance tickets not included, lunch free.", "offers": { "@type": "Offer", "price": "50", "priceCurrency": "USD", "description": "50 US dollars for one person, 70 for two" } } }
       ]
+    },
+    {
+      "@type": "ItemList",
+      "name": "Alexandria day",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "item": { "@type": "TouristTrip", "name": "Alexandria day", "description": "One day in Alexandria: the Citadel of Qaitbay, Pompey's Pillar and the Catacombs of Kom El Shoqafa. 120 US dollars for the whole car, up to four passengers, not per person. No tour guide, entrance tickets not included, lunch free.", "offers": { "@type": "Offer", "price": "120", "priceCurrency": "USD", "description": "120 US dollars for the car, up to four people" }, "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/alexandria-qaitbay.jpg" } }
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "name": "Fayoum day",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "item": { "@type": "TouristTrip", "name": "Fayoum day", "description": "One day in Fayoum: Tunis Village, Wadi El Hitan (the Valley of the Whales) and the Wadi El Rayan waterfalls, with a 4x4 drive in the sand included. 100 US dollars for each person. The tickets for Wadi El Hitan and for the waterfalls are not included. No tour guide, lunch free.", "offers": { "@type": "Offer", "price": "100", "priceCurrency": "USD", "description": "100 US dollars for each person, 4x4 drive included" }, "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/fayoum-hitan.jpg" } }
+      ]
     }
   ]
 }
@@ -269,6 +283,7 @@
   .price .tiers .amt{font-family:var(--serif);font-size:19px;color:var(--gold);white-space:nowrap}
   .price.price--day .note{flex:1 1 100%;max-width:66ch}
   .programmes + .price{margin-top:clamp(26px,3vw,40px)}
+  .programmes--single{grid-template-columns:minmax(0,1fr)}
   @media (max-width:860px){ .programmes{grid-template-columns:1fr} }
 
   /* optional extras */
@@ -490,7 +505,7 @@
     <div class="hero-inner wrap">
       <p class="eyebrow">Giza · Cairo · Egypt</p>
       <h1>Egypt, in the days you have.</h1>
-      <p class="lead">Private days around Giza and Cairo, built around what you have already booked. Tell me the day you land, and the programme grows from there — one day, two, or three.</p>
+      <p class="lead">Private days around Giza and Cairo, and days out to Alexandria and Fayoum, built around what you have already booked. Tell me the day you land, and the programme grows from there — one day, two, or three.</p>
       <div class="hero-actions">
         <a class="btn" href="https://wa.me/201152797061" data-wa>Plan your days on WhatsApp</a>
         <a class="btn btn-ghost" href="#places">See the places</a>
@@ -573,7 +588,7 @@
           <li><span class="who">One person</span><span class="amt">50 USD</span></li>
           <li><span class="who">Two people</span><span class="amt">70 USD</span></li>
         </ul>
-        <p class="note">The day is 50 US dollars for one person and 70 for two, on either programme. For more than two people the price goes up, and that price is confirmed on WhatsApp before you book. No tour guide, entrance tickets are not included, and lunch is free.</p>
+        <p class="note">The day is 50 US dollars for one person and 70 for two, on either programme. For more than two people the price goes up, and that price is confirmed on WhatsApp before you book. No tour guide, entrance tickets are not included, and lunch is free. This price is per person; the Alexandria day below is priced per car instead.</p>
       </div>
 
       <div class="extras reveal">
@@ -582,6 +597,74 @@
           <li><span class="name">Airport pickup</span><span class="amt amt--two"><span>10 USD <small>one person</small></span><span>20 USD <small>two people</small></span></span></li>
         </ul>
         <p class="note">Optional, and arranged on WhatsApp. Airport pickup is 10 US dollars for one person and 20 for two, and it is separate from the price of the day.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band-pad" id="alexandria" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">The Alexandria day</p>
+        <h2>One day, three places, one price for the car.</h2>
+        <p class="lead">The city on the coast north of Cairo. Three places on the day: the Citadel of Qaitbay on the harbour, Pompey's Pillar, and the Catacombs of Kom El Shoqafa under the streets.</p>
+      </div>
+      <div class="programmes programmes--single">
+        <article class="programme reveal">
+          <span class="num">The day</span>
+          <h3>Citadel of Qaitbay, Pompey's Pillar, the Catacombs</h3>
+          <ol>
+            <li>Citadel of Qaitbay</li>
+            <li>Pompey's Pillar</li>
+            <li>Catacombs of Kom El Shoqafa</li>
+          </ol>
+          <div class="strip">
+            <figure><img src="assets/alexandria-qaitbay.jpg" alt="The Citadel of Qaitbay standing on the harbour at Alexandria" loading="lazy" width="1000" height="750"><figcaption>The Citadel of Qaitbay</figcaption></figure>
+            <figure><img src="assets/alexandria-pompey.jpg" alt="Pompey's Pillar above the ruins of the Serapeum in Alexandria" loading="lazy" width="1000" height="750"><figcaption>Pompey's Pillar</figcaption></figure>
+            <figure><img src="assets/alexandria-catacombs.jpg" alt="The relief of Anubis in the Catacombs of Kom El Shoqafa" loading="lazy" width="1000" height="750"><figcaption>The Catacombs</figcaption></figure>
+          </div>
+        </article>
+      </div>
+      <div class="price price--day reveal">
+        <span class="label">Price</span>
+        <ul class="tiers">
+          <li><span class="who">The whole car</span><span class="amt">120 USD</span></li>
+        </ul>
+        <p class="note">120 US dollars for the car, not for each person: up to four of you travel for the same 120. The Cairo day above is priced per person, which is why the two numbers look so different. No tour guide, entrance tickets are not included, and lunch is free.</p>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="band-pad" id="fayoum" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">The Fayoum day</p>
+        <h2>One day, three places, and the sand in between.</h2>
+        <p class="lead">South-west of Cairo, where the desert drops into lakes and palm gardens. Three places on the day: Tunis Village, Wadi El Hitan, and the Wadi El Rayan waterfalls, with a 4x4 drive in the sand as part of it.</p>
+      </div>
+      <div class="programmes programmes--single">
+        <article class="programme reveal">
+          <span class="num">The day</span>
+          <h3>Tunis Village, Wadi El Hitan, the waterfalls</h3>
+          <ol>
+            <li>Tunis Village</li>
+            <li>Wadi El Hitan — the Valley of the Whales</li>
+            <li>The Wadi El Rayan waterfalls</li>
+            <li>A 4x4 drive in the sand</li>
+          </ol>
+          <div class="strip">
+            <figure><img src="assets/fayoum-tunis.jpg" alt="A painted wall of the pottery village at Tunis, Fayoum" loading="lazy" width="1000" height="750"><figcaption>Tunis Village</figcaption></figure>
+            <figure><img src="assets/fayoum-hitan.jpg" alt="The fossil skeleton of a whale in the sand at Wadi El Hitan" loading="lazy" width="1000" height="750"><figcaption>Wadi El Hitan</figcaption></figure>
+            <figure><img src="assets/fayoum-rayan.jpg" alt="The waterfalls of Wadi El Rayan falling between the desert rocks" loading="lazy" width="1000" height="750"><figcaption>The waterfalls</figcaption></figure>
+          </div>
+        </article>
+      </div>
+      <div class="price price--day reveal">
+        <span class="label">Price</span>
+        <ul class="tiers">
+          <li><span class="who">Each person</span><span class="amt">100 USD</span></li>
+        </ul>
+        <p class="note">The day is 100 US dollars for each person, and the 4x4 drive in the sand is included in that price. The tickets for Wadi El Hitan and the tickets for the waterfalls are not included: those are paid separately. No tour guide, and lunch is free.</p>
       </div>
     </div>
   </section>
@@ -894,7 +977,7 @@
     </ol>
     </details>
 
-    <p class="preview-note">Preview draft · the operator's own photographs are still to be added, and the prices for Alexandria, Fayoum, Siwa and Marsa Matrouh come from him</p>
+    <p class="preview-note">Preview draft · the operator's own photographs are still to be added, and the prices for Siwa and Marsa Matrouh come from him</p>
   </div>
 </footer>
 
