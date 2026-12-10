@@ -35,8 +35,12 @@ Names for the added regions were checked against published sources before they w
 
 ## Prices
 
-The Cairo day price, 50 US dollars, is the operator's own figure, given on 10 Dec 2026. His own words on what it covers: فرد أو فردين، أكثر من فردين هيضطر يدفع زيادة. So the page says 50 US dollars for one or two people, and that more than two costs more, confirmed on WhatsApp. No amount for the extra people is given, because he has not given one. The other regions carry no price and keep the "Confirmed on WhatsApp" placeholder.
+The Cairo day price is the operator's own figure. He first gave 50 US dollars for one or two people, then corrected it on 10 Dec 2026 at 2:35 AM, in his words: تخلي الـ50 دولار دي الفرد الواحد بـ 50 دولار، والفردين بـ 70 دولار. والفرد المطار اللي هو الاستقبال هتخليه بـ 10 دولار، والفردين بـ 20 دولار.
+
+So the page says 50 US dollars for one person and 70 for two, on either programme, and that more than two costs more, confirmed on WhatsApp. No amount for the extra people is given, because he has not given one. The other regions carry no price and keep the "Confirmed on WhatsApp" placeholder.
 
 ## Extras
 
-His words at 2:01 AM: استقبال مطار أو تصوير ب 20 دولار. The page lists airport pickup at 20 US dollars and photography at 20 US dollars as two optional extras, separate from the 50 dollar day, arranged on WhatsApp, and says nothing about whether either 20 covers one person or a group, because he has not said. Airport pickup was taken out of the hero band and the "Good to know" list as a free item, because it is a paid extra now. Mohamed is checking whether it is two separate 20 dollar extras or one charge for either; if his answer changes it, only the extras block changes.
+His words at 2:01 AM: استقبال مطار أو تصوير ب 20 دولار. Then at 2:35 AM he priced airport pickup by party size: والفرد المطار اللي هو الاستقبال هتخليه بـ 10 دولار، والفردين بـ 20 دولار.
+
+So the page lists airport pickup at 10 US dollars for one person and 20 for two, and photography at 20 US dollars, both optional and both arranged on WhatsApp, separate from the price of the day. He gave no per-person split for photography in that correction, so the page states only 20 US dollars for it, and nothing about one person or a group. Mohamed is asking him.
