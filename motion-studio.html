@@ -11949,9 +11949,11 @@ document.addEventListener("click",(e)=>{
 })();
 /* ============================== ESTIMATED EXPORT SIZE ==============================
    Two honest numbers, no guesses:
-   - GIF is predicted from the export's own encoder: three sampled frames of the
-     chosen range go through gifBytes and the per-frame cost is scaled to the frame
-     count. Measured against real exports it lands within about ten percent.
+   - GIF is predicted from the export's own encoder, run on adjacent frame pairs
+     spread across the chosen range. Adjacent pairs are the point: the encoder writes
+     every frame whole, so a still stretch costs almost nothing per frame while a
+     moving one costs a lot. Spread positions are the other point: a scene that only
+     moves in its last two seconds must not be sampled from its quiet middle.
    - MP4 and WebM cannot be predicted before encoding: Chrome's recorder treats the
      bitrate as a ceiling, and a short-sample projection missed the real file by
      0.3x to 2.1x. Instead the row shows the ceiling the bitrate implies, which the
@@ -11975,27 +11977,35 @@ document.addEventListener("click",(e)=>{
     drawScene(ctx,S.proj.w,S.proj.h,Math.max(0,Math.min(S.proj.duration,t)));
     ctx.restore();
   }
-  /* the encoder the GIF export uses, run on three frames of the chosen range */
+  /* the encoder the GIF export uses, run on adjacent frame pairs spread over the range */
   function sampleGif(size,fps,from,to){
     const gifW=Math.min(640,size.w), gifH=Math.round(gifW*S.proj.h/S.proj.w);
     const gifFps=Math.min(20,fps);
     const total=Math.max(1,Math.ceil(Math.max(0.2,to-from)*gifFps));
     const c=document.createElement("canvas"); c.width=gifW; c.height=gifH;
     const ctx=c.getContext("2d",{willReadFrequently:true});
-    const picks=[0.12,0.45,0.8].map(p=>Math.max(0,Math.min(total-1,Math.round(total*p))));
-    const frames=[], samples=[];
-    for(let k=0;k<picks.length;k++){
-      drawAt(c,ctx,from+picks[k]/gifFps);
-      const img=ctx.getImageData(0,0,gifW,gifH);
-      frames.push(img.data);
-      for(let p=0;p<img.data.length;p+=4*37) samples.push([img.data[p],img.data[p+1],img.data[p+2]]);
-    }
     const delay=Math.round(100/gifFps);
-    const pal=samples.slice(0,60000);
-    const one=gifBytes({list:[frames[0]],paletteSamples:pal},gifW,gifH,delay).length;
-    const all=gifBytes({list:frames,paletteSamples:pal},gifW,gifH,delay).length;
-    const per=Math.max(1,(all-one)/Math.max(1,frames.length-1));
-    return {bytes:one+(total-1)*per, frames:total};
+    const POS=[0.08,0.25,0.42,0.58,0.75,0.92];
+    let header=0, perSum=0, perN=0;
+    for(let w=0;w<POS.length;w++){
+      const i=Math.max(0,Math.min(total-2,Math.round(total*POS[w])));
+      const j=Math.min(total-1,i+1);
+      const frames=[], samples=[];
+      const pair=[i,j];
+      for(let q=0;q<pair.length;q++){
+        drawAt(c,ctx,from+pair[q]/gifFps);
+        const img=ctx.getImageData(0,0,gifW,gifH);
+        frames.push(img.data);
+        for(let p=0;p<img.data.length;p+=4*37) samples.push([img.data[p],img.data[p+1],img.data[p+2]]);
+      }
+      const pal=samples.slice(0,60000);
+      const one=gifBytes({list:[frames[0]],paletteSamples:pal},gifW,gifH,delay).length;
+      const two=gifBytes({list:frames,paletteSamples:pal},gifW,gifH,delay).length;
+      header=one;
+      perSum+=(two-one); perN++;
+    }
+    const per=perN?perSum/perN:0;
+    return {bytes:header+Math.max(0,total-1)*per, frames:total};
   }
   function readForm(){
     const fmtSel=document.getElementById("exFmt"), resSel=document.getElementById("exRes"),
