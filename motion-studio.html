@@ -922,6 +922,11 @@ svg{display:block}
   #wsChar .chk{height:26px;padding:2px 4px;font-size:11px}
 }
 
+
+.dpRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dpRow bdi{overflow-wrap:anywhere;min-width:0}
+#dpStatus:empty{display:none}
+@media(max-width:620px){#btnProjectCopies{order:-1;flex:none;min-width:36px;padding:0 5px;height:34px;font-size:11px}#btnProjectCopies .ico{display:none}}
 </style>
 </head>
 <body>
@@ -1046,6 +1051,9 @@ svg{display:block}
     </button>
     <button class="tbtn icon ghost" id="btnOpen" data-i18n-title="openT" title="فتح مشروع">
       <svg class="ico" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </button>
+    <button type="button" class="tbtn ghost" id="btnProjectCopies" title="المشاريع والنسخ">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>المشاريع</span>
     </button>
     <div class="spacer"></div>
     <div class="iconpair">
@@ -9094,7 +9102,12 @@ async function init(){
   let restored=false;
   try{
     const saved=await idbGet("autosave");
-    if(saved&&saved.proj&&saved.proj.objects&&saved.proj.objects.length){
+    if(saved&&saved.duplicateId){
+      const rows=(await idbGet("msDuplicateProjects"))||[];
+      const e=rows.find(row=>row.id===saved.duplicateId);
+      if(e){ dpOpen(e,await dpDecode(e.proj).catch(()=>null)); restored=true; }
+    }
+    if(!restored&&saved&&saved.proj&&saved.proj.objects&&saved.proj.objects.length){
       loadProjectData(saved.proj,true);
       restored=true;
     }
@@ -12092,6 +12105,167 @@ document.addEventListener("click",(e)=>{
   }
   setTimeout(inject,1200);
   window.__exEstimate={recompute:recompute,inject:inject};
+})();
+
+/* ======================= DUPLICATE PROJECT ======================= */
+const DP={id:null,busy:false,saveRun:0,urls:new Map(),hydrated:new WeakMap()};
+const dpText=(ar,en)=>LANG==="ar"?ar:en;
+const dpName=p=>p.name||dpText("مشروع بدون اسم","Untitled project");
+function dpWrite(rows,active){
+  return new Promise(resolve=>{
+    try{
+      const tx=DB.db.transaction("kv","readwrite"), kv=tx.objectStore("kv");
+      tx.oncomplete=()=>resolve(true); tx.onabort=()=>resolve(false);
+      const rq=kv.get("msDuplicateProjects");
+      rq.onsuccess=()=>{
+        const ids=new Set(rows.map(e=>e.id));
+        kv.put((rq.result||[]).filter(e=>!ids.has(e.id)).concat(rows),"msDuplicateProjects");
+        kv.put({duplicateId:active,at:Date.now()},"autosave");
+      };
+    }catch(e){ resolve(false); }
+  });
+}
+async function dpSnapshot(proj,id){
+  const p=structuredClone(proj), ids=new Set();
+  function walk(x){ if(!x||typeof x!=="object") return;
+    if(x.assetId!=null) ids.add(x.assetId);
+    Object.keys(x).forEach(k=>{ if(typeof x[k]==="object") walk(x[k]); });
+  }
+  walk(p.objects); walk(p.scenes);
+  const assets=await Promise.all([...ids].map(async id=>{
+    const a=ASSETS.get(id); if(!a) return null;
+    const {kind,src,frames,fps,svgText}=a;
+    const data={id,kind,src,frames,fps,svgText,videoImage:!!a.el};
+    if(src&&src.startsWith("blob:")){
+      let blob=DP.urls.get(src);
+      if(!blob){ const r=await fetch(src); if(!r.ok) throw new Error("media"); blob=await r.blob(); DP.urls.set(src,blob); }
+      data.blob=blob; delete data.src;
+    }
+    return data;
+  }));
+  return {id,proj:p,assets:assets.filter(Boolean)};
+}
+function dpPutAsset(a){
+  const {id,kind,frames,fps,svgText,blob,videoImage}=a;
+  let src=a.src;
+  if(blob){
+    src=DP.hydrated.get(blob);
+    if(!src){ src=URL.createObjectURL(blob); DP.urls.set(src,blob); DP.hydrated.set(blob,src); }
+  }
+  const val={kind,src,frames,fps,svgText};
+  if(videoImage&&src){
+    const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.loop=true; v.src=src; val.el=v;
+    v.addEventListener("loadeddata",()=>renderStage(),{once:true});
+    v.play().catch(()=>{});
+  }
+  const prev=ASSETS.get(id);
+  if(prev&&prev.el) prev.el.pause();
+  const cache=VIDCACHE.get(id); if(cache){ cache.pause(); VIDCACHE.delete(id); }
+  ASSETS.set(id,val);
+}
+async function dpDecode(p){
+  const b64=p.audio&&p.audio.b64;
+  return b64?actx().decodeAudioData(b64ToBuf(b64).slice(0)):null;
+}
+function dpOpen(e,buf){
+  e.assets.forEach(dpPutAsset);
+  AUD.buf=buf; AUD.ready=!!buf; AUD.frames=null; AUD.dur=buf?buf.duration:0;
+  AUD.peaks=buf?computePeaks(buf,1200):null;
+  dpSwitch(structuredClone(e.proj),e.id);
+  if(buf) analyzeAudio(buf);
+  buildAudioPane();
+}
+function dpSwitch(p,id){
+  stopPlayback();
+  S.proj=p; DP.id=id; S.sel=null; S.selKf=null; S.expanded.clear(); TXT_CACHE.clear();
+  S.time=0;
+  if(p.scenes&&p.scenes[p.scene]) window.SEQ.jump(window.SEQ.start(p.scene));
+  else window.SEQ.jump(0);
+  $("#projName").value=p.name||""; $("#durIn").value=p.duration;
+  S.hist=[snap()]; S.histIx=0; S.dirty=false;
+  syncRatioSelect(); applyLayout(); updateTopBtns(); renderAll(true); fitZoom(); setSaveState("saved");
+}
+function dpButton(){
+  const b=$("#btnProjectCopies"); if(!b) return;
+  b.title=dpText("المشاريع والنسخ","Projects and copies"); b.setAttribute("aria-label",b.title);
+  b.querySelector("span").textContent=dpText("المشاريع","Projects");
+}
+async function dpShow(){
+  if(DP.busy) return;
+  const orig=S.proj, id=DP.id;
+  const rows=(await idbGet("msDuplicateProjects"))||[];
+  if(orig!==S.proj) return;
+  const modal=$("#modal"); modal.classList.remove("wdlg","scenewide"); modal.classList.add("modal");
+  const label=esc(dpText("المشروع الحالي","Current project"));
+  const other=rows.filter(e=>e.id!==id);
+  modal.innerHTML='<h3>'+esc(dpText("مشاريعي","My projects"))+'</h3><div class="mb"><div><small>'+label+'</small><div><bdi>'+esc(dpName(orig))+'</bdi></div></div>'+
+    other.map((e,i)=>'<div class="dpRow"><bdi>'+esc(dpName(e.proj))+'</bdi><button type="button" class="tbtn" data-dp="'+i+'">'+esc(dpText("فتح","Open"))+'</button></div>').join("")+
+    '<div id="dpStatus" role="status"></div></div><div class="mf"><button type="button" class="tbtn primary" id="dpGo">'+esc(dpText("نسخ المشروع وفتح النسخة","Duplicate project and open copy"))+'</button><button type="button" class="tbtn" id="dpClose">'+esc(dpText("إغلاق","Close"))+'</button></div>';
+  $("#modalWrap").classList.add("on");
+  $("#dpGo").focus({preventScroll:true});
+  function done(){ closeModal(); $("#btnProjectCopies").focus({preventScroll:true}); }
+  const go=async target=>{
+    if(DP.busy||S.proj!==orig) return;
+    DP.busy=true;
+    stopPlayback();
+    const btns=$$("#modal button"); btns.forEach(b=>{b.disabled=true;});
+    $("#dpStatus").textContent=dpText("جاري الحفظ…","Saving…");
+    try{
+      const current=await dpSnapshot(orig,id||crypto.randomUUID());
+      let dest=target, buf=null;
+      if(dest){ buf=await dpDecode(dest.proj); }
+      else{
+        const p=structuredClone(current.proj), base=dpName(p).replace(/^نسخة(?: \d+)? من /, "");
+        const names=new Set(rows.map(e=>e.proj.name).concat(p.name));
+        for(let i=1;;i++){
+          p.name=(i===1?"نسخة من ":"نسخة "+i+" من ")+base;
+          if(!names.has(p.name)) break;
+        }
+        dest={id:crypto.randomUUID(),proj:p,assets:current.assets};
+      }
+      if(S.proj!==orig||!$("#modalWrap.on #dpGo")) throw new Error("project changed");
+      if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+      if(!await dpWrite([current,dest],dest.id)) throw new Error("not saved");
+      if(target) dpOpen(dest,buf);
+      else dpSwitch(structuredClone(dest.proj),dest.id);
+      done(); toast(target?dpText("تم فتح المشروع","Project opened"):dpText("تم إنشاء النسخة","Copy created"));
+    }catch(e){
+      const m=$("#dpStatus"); if(m) m.textContent=dpText("تعذر الحفظ أو فتح المشروع. جرّب مرة أخرى.","Couldn't save or open the project. Try again.");
+      if(S.proj===orig) scheduleSave();
+      btns.forEach(b=>{b.disabled=false;});
+    }finally{ DP.busy=false; }
+  };
+  $("#dpGo").onclick=()=>go(null); $("#dpClose").onclick=done;
+  $$("#modal [data-dp]").forEach(b=>b.onclick=()=>go(other[+b.dataset.dp]));
+}
+(function(){
+  const save=doAutosave;
+  doAutosave=async function(){
+    if(DP.busy) return;
+    if(!DP.id) return save();
+    const id=DP.id, proj=S.proj, run=++DP.saveRun;
+    try{
+      const e=await dpSnapshot(proj,id);
+      if(id!==DP.id||proj!==S.proj||DP.busy||run!==DP.saveRun) return;
+      const ok=await dpWrite([e],id);
+      if(DP.id===id&&!DP.busy&&run===DP.saveRun) setSaveState(ok?"saved":"error");
+    }catch(e){ if(DP.id===id&&!DP.busy&&run===DP.saveRun) setSaveState("error"); }
+  };
+  const load=loadProjectData;
+  loadProjectData=function(){ DP.id=null; return load.apply(null,arguments); };
+  const np=newProjectFlow;
+  newProjectFlow=function(){ const p=S.proj; np(); if(p!==S.proj) DP.id=null; };
+  const template=applyTemplate;
+  applyTemplate=function(){ const p=S.proj; const result=template.apply(null,arguments); if(p!==S.proj) DP.id=null; return result; };
+  const l=applyLang;
+  applyLang=function(){ const result=l.apply(null,arguments); dpButton(); return result; };
+  document.addEventListener("keydown",e=>{
+    if(!$("#modalWrap.on #dpGo")) return;
+    if(DP.busy){ e.preventDefault(); e.stopImmediatePropagation(); }
+    else if(e.key!=="Escape"){ e.stopImmediatePropagation(); }
+  },true);
+  $("#btnProjectCopies").onclick=dpShow;
+  dpButton();
 })();
 })();
 </script>
