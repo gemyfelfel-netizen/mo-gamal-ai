@@ -12036,7 +12036,10 @@ document.addEventListener("click",(e)=>{
       },0);
     }else{
       if(lbl) lbl.textContent=L2("أقصى حجم","Max size");
-      const bits=baseBitrate(f.size)*(f.q||1)+(hasAudio()?192000:0);
+      /* audio allowance measured, not assumed: with a real track the MP4 grew by
+         141 kbps over a 10s export and 232 kbps over a 3s one (short runs carry the
+         container header), so 320 kbps keeps the ceiling a true ceiling */
+      const bits=baseBitrate(f.size)*(f.q||1)+(hasAudio()?320000:0);
       v.textContent="\u2264 "+fmtBytes(bits*f.dur/8);
       if(note) note.textContent=L2("سقف البِتْريت — الملف الفعلي بيطلع أصغر، والحجم النهائي بيظهر بعد التصدير",
                                    "the bitrate ceiling — the real file comes out smaller, and the exact size shows when the export ends");
