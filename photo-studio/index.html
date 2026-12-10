@@ -1,6 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+/* The editor's own interface follows the site's language: Arabic by default, so the menus,
+   the panels and the dialogs are Arabic too. Only fills in a language that was never chosen
+   (missing, or the editor's own "auto"): a language the visitor picked is left alone. */
+(function () {
+  try {
+    var site = 'ar';
+    try { var own = localStorage.getItem('mogamal.lang.v1'); if (own === 'ar' || own === 'en') site = own; } catch (e) {}
+    try {
+      if (window.parent && window.parent !== window) {
+        var a = window.parent.document.documentElement.lang;
+        if (a === 'ar' || a === 'en') site = a;
+      }
+    } catch (e) {}
+    var raw = localStorage.getItem('photocraft.preferences');
+    var prefs = raw ? JSON.parse(raw) : {};
+    prefs.interface = prefs.interface || {};
+    // the site is Arabic first: the editor opens in Arabic every time it is opened from an
+    // Arabic page. A language picked inside the editor lasts until the page is opened again.
+    if (site === 'ar' && prefs.interface.language !== 'ar') {
+      prefs.interface.language = 'ar';
+      localStorage.setItem('photocraft.preferences', JSON.stringify(prefs));
+    }
+  } catch (e) { /* the editor keeps its own default */ }
+})();
+</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Mo Gamal AI — فوتو مو جمال</title>
@@ -26,7 +52,16 @@
   /* ---------- language: English by default, Arabic one click away --------- */
   var LANG_KEY = 'mogamal.lang.v1';
   var lang = 'en';
-  try { var savedLang = localStorage.getItem(LANG_KEY); if (savedLang === 'ar' || savedLang === 'en') lang = savedLang; } catch (e) {}
+  var savedLang = null;
+  try { savedLang = localStorage.getItem(LANG_KEY); if (savedLang === 'ar' || savedLang === 'en') lang = savedLang; } catch (e) {}
+  // never chosen: follow the site, which is Arabic first
+  if (savedLang !== 'ar' && savedLang !== 'en') {
+    try {
+      var siteLang = '';
+      if (window.parent && window.parent !== window) siteLang = window.parent.document.documentElement.lang || '';
+      lang = siteLang === 'en' ? 'en' : 'ar';
+    } catch (e) { lang = 'ar'; }
+  }
 
   var STRINGS = {
     en: {
