@@ -8792,11 +8792,29 @@ async function stabilizeClip(c){
   toast('تم التثبيت: '+frames.length+' نقطة، حركة '+shakePx+'px اتصلّحت، وتكبير '+(Math.round((c.transform.scale-1)*1000)/10)+'%','ok');
 }
 /* ============================================================
-   PLUGINS — load a file from the device, run it against a small
-   documented API, and its effects / transitions / text styles /
-   panels / export presets appear in the studio.
-   A desktop plugin binary (.aex/.prm/.8bf) cannot run in a page;
-   the dialog says so instead of pretending.
+   PACKS — a pack is a JSON file from the device that adds text
+   styles and download settings to the studio. That is the whole
+   door now. Desktop plugin binaries (.aex/.prm/.8bf) cannot run
+   in a page, and the dialog says so instead of pretending.
+
+   WHY THERE IS NO .js PLUGIN PATH ANY MORE — do not reopen this
+   by accident. The studio is a public page with no CSP, and a
+   .js file runs with the page's own permissions: it can read
+   every project stored in the browser, the session token the
+   audio features use, and everything in localStorage and
+   IndexedDB, and it can send any of it anywhere. It also stays
+   installed and re-runs on every page load. The only thing
+   standing between a stranger's file and all of that would be
+   the judgement of a beginner who was sent the file in a group,
+   and a warning inside a dialog is not a defence for the person
+   it is written for. He asked for plugins, not for running
+   someone's code. A real plugin system needs a sandbox (run the
+   code apart from the page: no storage, no network, hand back
+   only drawing instructions) and a signing story. That is its
+   own project, not a toggle, and until it exists this door
+   stays shut. Stored code plugins are never executed; they are
+   listed once, in Arabic, with a delete button.
+   The .cube LUT import is a separate path and is unchanged.
    ============================================================ */
 const PLUGIN_STORE='plugins';
 const PLUGIN_FX={}, PLUGIN_TR={}, PLUGIN_PANELS=[], PLUGIN_EXPORT=[];
@@ -8805,74 +8823,12 @@ const PLUGIN_LS='mogamal.studio.plugins.v1';
 function pluginLSRead(){ try{ const r=JSON.parse(localStorage.getItem(PLUGIN_LS)||'[]'); return Array.isArray(r)?r:[]; }catch(e){ return []; } }
 function pluginLSWrite(){ try{ localStorage.setItem(PLUGIN_LS, JSON.stringify(PLUGINS)); }catch(e){} }
 async function pluginSave(p){ pluginLSWrite(); try{ await idbPut(PLUGIN_STORE,p); }catch(e){} }
-function pluginAPI(meta){
-  const seen=[];
-  const api={
-    version:'1.0',
-    addEffect(def){
-      if(!def || !def.id || !def.name) throw new Error('addEffect محتاج id و name');
-      if(typeof def.draw!=='function') throw new Error('addEffect محتاج دالة draw');
-      PLUGIN_FX[def.id]={id:def.id,name:def.name,draw:def.draw,plugin:meta.id,params:def.params||null};
-      if(!LIB.some(x=>x.id===def.id)) LIB.push({id:def.id,cat:'effects',name:def.name,tags:(def.tags||def.name)+' plugin إضافة',type:def.id,plugin:true});
-      seen.push('تأثير');
-      return def.id;
-    },
-    addTransition(def){
-      if(!def || !def.id || !def.name) throw new Error('addTransition محتاج id و name');
-      if(typeof def.draw!=='function') throw new Error('addTransition محتاج دالة draw');
-      PLUGIN_TR[def.id]={id:def.id,name:def.name,draw:def.draw,plugin:meta.id};
-      TRANSITIONS[def.id]=def.name;
-      if(!LIB.some(x=>x.id===def.id)) LIB.push({id:def.id,cat:'transitions',name:def.name,tags:(def.tags||def.name)+' plugin إضافة',type:def.id,dur:def.dur||0.6,plugin:true});
-      seen.push('انتقال');
-      return def.id;
-    },
-    addTextStyle(def){
-      if(!def || !def.id || !def.name) throw new Error('addTextStyle محتاج id و name');
-      TEXT_STYLES[def.id]=Object.assign({label:def.name,name:def.name},def.style||{});
-      seen.push('ستايل نص');
-      return def.id;
-    },
-    addPanel(def){
-      if(!def || !def.id || !def.name || typeof def.html!=='function') throw new Error('addPanel محتاج id و name و html');
-      PLUGIN_PANELS.push({id:def.id,name:def.name,html:def.html,mount:def.mount||null,plugin:meta.id});
-      seen.push('لوحة');
-      return def.id;
-    },
-    addExportPreset(def){
-      if(!def || !def.id || !def.name || !def.opts) throw new Error('addExportPreset محتاج id و name و opts');
-      PLUGIN_EXPORT.push({id:def.id,name:def.name,opts:def.opts,plugin:meta.id});
-      seen.push('إعداد داونلود');
-      return def.id;
-    },
-    toast:(m,k)=>{ try{ toast(m,k); }catch(e){} },
-    fmtShort:(s)=>{ try{ return fmtShort(s); }catch(e){ return String(s); } }
-  };
-  api._seen=seen;
-  return api;
-}
 function pluginClearAll(){
   // drop library rows that plugins added, so a disabled plugin leaves nothing behind
   try{ for(let i=LIB.length-1;i>=0;i--){ if(LIB[i] && LIB[i].plugin) LIB.splice(i,1); } }catch(e){}
   for(const k of Object.keys(PLUGIN_FX)){ delete PLUGIN_FX[k]; }
   for(const k of Object.keys(PLUGIN_TR)){ delete PLUGIN_TR[k]; delete TRANSITIONS[k]; }
   PLUGIN_PANELS.length=0; PLUGIN_EXPORT.length=0;
-}
-function pluginExec(meta){
-  if(!meta || !meta.src) return {ok:false, err:'ملف فاضي'};
-  let obj=null;
-  try{ window.STUDIO_PLUGIN=null; new Function('"use strict";\n'+meta.src)(); obj=window.STUDIO_PLUGIN; }
-  catch(e){ return {ok:false, err:'الملف فيه خطأ في الكود: '+(e.message||e)}; }
-  if(!obj || typeof obj!=='object') return {ok:false, err:'الملف مش إضافة للمونتاج — لازم يعرّف window.STUDIO_PLUGIN'};
-  if(!obj.register || typeof obj.register!=='function') return {ok:false, err:'الإضافة ناقصة register() — من غيرها مفيش حاجة تتسجّل'};
-  const api=pluginAPI(meta);
-  try{ obj.register(api); }
-  catch(e){ return {ok:false, err:'الإضافة وقعت أثناء التسجيل: '+(e.message||e)}; }
-  if(!api._seen.length) return {ok:false, err:'الإضافة اشتغلت لكن مسجّلتش أي حاجة (تأثير/انتقال/ستايل/لوحة)'};
-  meta.name=String(obj.name||meta.name||'إضافة');
-  meta.version=String(obj.version||meta.version||'1.0');
-  meta.author=String(obj.author||meta.author||'—');
-  meta.types=api._seen;
-  return {ok:true, obj:obj};
 }
 function pluginPresetExec(meta){
   let obj;
@@ -8893,6 +8849,90 @@ function pluginPresetExec(meta){
   meta.types=seen;
   return {ok:true, obj:obj};
 }
+/* A code plugin can still be sitting in storage from before the door was shut. It is never run
+   again; this says so once, in Arabic, with a delete button. It waits for the launcher/any modal to
+   close first so it does not replace a dialog he is reading. */
+let PL_BLOCKED_SHOWN=false;
+function pluginBlockedNotice(tries){
+  if(PL_BLOCKED_SHOWN) return;
+  const bad=PLUGINS.filter(p=>p.blocked);
+  if(!bad.length) return;
+  const root=$('#modalRoot');
+  if(root && root.classList.contains('on')){
+    if((tries||0)<20) setTimeout(()=>pluginBlockedNotice((tries||0)+1), 1500);
+    return;
+  }
+  PL_BLOCKED_SHOWN=true;
+  openModal({title:'إضافة كود اتقفلت', wide:false, body:
+    '<div style="font-size:12.5px;line-height:1.95;color:var(--text)">'+
+      'الاستوديو بقى بياخد حزم إعداد <bdi dir="ltr">.json</bdi> بس. '+
+      'الإضافات اللي كانت ملفات كود <bdi dir="ltr">.js</bdi> مش هتشتغل تاني: الكود اللي جوه ملف بيتشغّل بصلاحيات الصفحة، وده مش أمان.'+
+      '<div style="color:var(--muted2);font-size:11.5px;margin-top:6px">مفيش حاجة ضاعت من شغلك. امسحها من هنا وخلاص.</div>'+
+    '</div>',
+    footer:[
+      {label:'امسحها', primary:true, onClick:async (c)=>{ for(const q of bad){ try{ await pluginRemove(q.id); }catch(e){} } c(); toast('اتمسحت','ok'); }},
+      {label:'إغلاق', onClick:c=>c()}
+    ]});
+}
+/* ---------- a pack out of what is in the project ----------
+   Text styles: every distinct caption style actually used on the timeline, so the pack carries what
+   he made. Download settings: his last download if he has one, otherwise the project's defaults.
+   The file it writes is exactly what pluginPresetExec reads back, so a pack made here imports on any
+   machine with no extra code. */
+function packFileName(){
+  const raw=String((typeof P!=='undefined'&&P.name)||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').trim();
+  const latin=raw.replace(/[^A-Za-z0-9 ._-]+/g,'').replace(/[\s._-]+/g,'-').replace(/^-+|-+$/g,'');
+  const d=new Date(), ymd=''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  return (latin.length>=2?latin.slice(0,40)+'-':'')+'pack-'+ymd+'.json';
+}
+function packFromProject(){
+  const items=[], used={}, names={};
+  const stamp=Date.now().toString(36);
+  const clips=((typeof P!=='undefined'&&P.clips)?P.clips:[]).filter(c=>c&&c.kind==='text'&&c.text);
+  for(const c of clips){
+    const t=c.text, style={};
+    for(const k of TX_STYLE_KEYS){ if(t[k]!==undefined) style[k]=t[k]; }
+    if(style.bg===undefined) style.bg=null;
+    const sig=JSON.stringify(style);
+    if(used[sig]) continue;
+    used[sig]=1;
+    const srcStyle=t._style&&TEXT_STYLES[t._style];
+    let label=(srcStyle&&srcStyle.label)||('ستايل '+(items.length+1));
+    let base=label, n=2;
+    while(names[label]){ label=base+' '+n; n++; }
+    names[label]=1;
+    items.push({type:'textStyle', id:'ps-'+stamp+'-'+items.length, name:label, style:style});
+  }
+  const ar=((typeof P!=='undefined'&&P.width)||1920)/((typeof P!=='undefined'&&P.height)||1080);
+  const last=(typeof EXPORT!=='undefined'&&EXPORT.opts)?EXPORT.opts:null;
+  const h=(last&&last.h)?last.h:((typeof defaultResShort==='function')?defaultResShort(ar):1080);
+  const fps=(last&&last.fps)?last.fps:((typeof P!=='undefined'&&P.fps)||30);
+  const bitrate=(last&&last.bitrate)?last.bitrate:6000000;
+  let fmt=(last&&last.format)?last.format:'';
+  if(!fmt){
+    try{ const l=exportFormats()||[]; fmt=((l.find(f=>f.id===(AIS_ENC&&AIS_ENC.pick))||l[0]||{}).id)||'webm'; }catch(e){ fmt='webm'; }
+  }
+  items.push({type:'exportPreset', id:'pe-'+stamp, name:'إعداد الداونلود — '+h+'p · '+fps+'fps', opts:{h:h, fps:fps, bitrate:bitrate, format:fmt}});
+  const projName=String((typeof P!=='undefined'&&P.name)||'').trim();
+  return {mogamalPlugin:'preset', pack:'1', name:projName?('حزمة '+projName):'حزمة استوديو',
+          version:'1.0', author:'Mo Gamal', created:new Date().toISOString(), items:items};
+}
+function pluginExportPack(){
+  let pack=null;
+  try{ pack=packFromProject(); }catch(e){ toast('مش قادر أعمل الحزمة: '+(e.message||''),'err'); return null; }
+  const blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=packFileName();
+  a.setAttribute('download',a.download);
+  a.rel='noopener';
+  a.style.display='none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} },4000);
+  toast('الحزمة نزلت — ابعتها لأي حد، وهو يدوس «إضافة من الجهاز»','ok');
+  return pack;
+}
 async function pluginLoadAll(){
   let all=[]; try{ all=await idbAll(PLUGIN_STORE); }catch(e){ all=[]; }
   PLUGINS.length=0; const seenIds=new Set();
@@ -8901,10 +8941,18 @@ async function pluginLoadAll(){
   pluginLSWrite();
   pluginClearAll();
   for(const p of PLUGINS){
+    if(p.kind!=='preset'){
+      /* a stored code plugin: marked, never executed, even if it is still flagged enabled */
+      p.blocked=true; p.broken=true; p.types=[];
+      p.error='إضافة كود (.js) — الاستوديو بقى بياخد حزم إعداد (.json) بس، فدي مش هتشتغل.';
+      continue;
+    }
+    p.blocked=false;
     if(!p.enabled) continue;
-    const r=p.kind==='preset'?pluginPresetExec(p):pluginExec(p);
+    const r=pluginPresetExec(p);
     if(!r.ok){ p.error=r.err; p.broken=true; } else { p.error=null; p.broken=false; }
   }
+  pluginBlockedNotice(0);
 }
 async function pluginInstall(file){
   const name=file.name||'plugin';
@@ -8913,12 +8961,18 @@ async function pluginInstall(file){
   const isJSON=/\.json$/i.test(name) || /^\s*\{/.test(src);
   const ext=(name.match(/\.([a-z0-9]+)$/i)||[])[1]||'';
   if(/^(aex|prm|aexx|8bf|dll|so|dylib|zip|rar|7z|exe|dmg)$/i.test(ext)){
-    return {ok:false, err:'ملف .'+ext+' بلجن برنامج مكتبي — مش بيتنفّذ جوه صفحة ويب. استخدم ملف إضافة .js أو إعداد .json'};
+    return {ok:false, err:'ملف .'+ext+' بلجن برنامج مكتبي — مش بيتنفّذ جوه صفحة ويب. اللي بيشتغل هنا حزم إعداد .json بس.'};
   }
+  /* the code door is shut (see the comment at the top of this section): a .js is refused here,
+     whatever the file says it is, and it never reaches a parser */
+  if(/^(js|mjs|cjs)$/i.test(ext) || /javascript/i.test(file.type||'')){
+    return {ok:false, err:'ملفات الكود (.js) مش بتشتغل هنا. الاستوديو بياخد حزم إعداد .json بس.'};
+  }
+  if(!isJSON){ return {ok:false, err:'الملف لازم يكون حزمة إعداد .json.'}; }
   const meta={ id:'pl-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),
                name:name.replace(/\.[a-z0-9]+$/i,''), version:'1.0', author:'—',
-               kind:isJSON?'preset':'js', src:src, enabled:true, addedAt:Date.now(), fileName:name, types:[], error:null };
-  const r=isJSON?pluginPresetExec(meta):pluginExec(meta);
+               kind:'preset', src:src, enabled:true, addedAt:Date.now(), fileName:name, types:[], error:null };
+  const r=pluginPresetExec(meta);
   if(!r.ok){ return {ok:false, err:r.err}; }
   PLUGINS.push(meta);
   await pluginSave(meta);
@@ -8953,7 +9007,7 @@ function pluginRefreshUI(){
 function pluginRenderList(){
   const box=$('#plList'); if(!box) return;
   if(!PLUGINS.length){
-    box.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.9">مفيش إضافات مثبتة.<br>اضغط «إضافة من الجهاز» واختار ملف .js أو .json.</div>';
+    box.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.9">مفيش حزم مثبتة.<br>اضغط «إضافة من الجهاز» واختار ملف حزمة .json.</div>';
     return;
   }
   box.innerHTML=PLUGINS.map(p=>{
@@ -8966,7 +9020,7 @@ function pluginRenderList(){
         (p.error?'<div class="plErr">'+esc(p.error)+'</div>':'')+
       '</div>'+
       '<div style="display:flex;gap:5px;flex:0 0 auto">'+
-        '<button class="mini'+(p.enabled?' on':'')+'" data-plen="'+p.id+'">'+(p.enabled?'مفعّلة':'مطفأة')+'</button>'+
+        (p.blocked?'':'<button class="mini'+(p.enabled?' on':'')+'" data-plen="'+p.id+'">'+(p.enabled?'مفعّلة':'مطفأة')+'</button>')+
         '<button class="mini" data-pldel="'+p.id+'">حذف</button>'+
       '</div></div>';
   }).join('');
@@ -8999,73 +9053,33 @@ function pluginDialog(){
   pluginCSS();
   openModal({title:'الخصائص — الإضافات', wide:true, body:
     '<div style="display:flex;flex-direction:column;gap:10px">'+
-      '<div style="font-size:11.5px;color:var(--muted);line-height:1.9">'+
-        'الإضافة هنا ملف من جهازك (‎.js‎ أو ‎.json‎) بيسجّل حاجات جديدة في الاستوديو: تأثير، انتقال، ستايل نص، لوحة، أو إعداد داونلود. '+
-        'الكود بيشتغل جوه الصفحة بصلاحياتها، فنزّل الإضافات من مصدر تثق فيه بس. '+
-        'ملفات بلجنات البرامج المكتبية (‎.aex‎ / ‎.prm‎ / ‎.8bf‎) مش بتشتغل جوه صفحة ويب — لو اخترتها هيقولك السبب بدل ما يعدّيها.'+
-      '</div>'+
       '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
         '<button class="tbtn primary" id="plAdd">إضافة من الجهاز…</button>'+
-        '<button class="tbtn" id="plDemo">ثبّت إضافة تجريبية</button>'+
+        '<button class="tbtn" id="plPack">داونلود حزمة</button>'+
         '<span id="plStatus" style="font-size:11px;color:var(--muted2)"></span>'+
-        '<input type="file" id="plFile" accept=".js,.json,application/javascript,application/json" style="display:none">'+
+        '<input type="file" id="plFile" accept=".json,application/json" style="display:none">'+
+      '</div>'+
+      '<div style="font-size:11.5px;color:var(--muted);line-height:1.9">'+
+        'الحزمة ملف صغير فيه ستايلات الكتابة وإعداد الداونلود اللي في المشروع ده: دوس «داونلود حزمة» وخد الملف وابعته لأي حد، وأي حزمة توصلك دوس «إضافة من الجهاز» تبقى عندك.'+
       '</div>'+
       '<div id="plList"></div>'+
-      '<div style="font-size:10.5px;color:var(--muted2);line-height:1.9;border-top:1px solid var(--line);padding-top:8px">'+
-        'واجهة الإضافة: <code>window.STUDIO_PLUGIN = {id, name, version, author, register(api){ api.addEffect({id,name,draw(ctx,env)}) · api.addTransition({id,name,draw(ctx,A,B,p,env)}) · api.addTextStyle({id,name,style}) · api.addPanel({id,name,html,mount}) · api.addExportPreset({id,name,opts}) }}</code>'+
-      '</div>'+
     '</div>',
     footer:[{label:'إغلاق',onClick:c=>c()}],
     onOpen:()=>{
       pluginRenderList();
-      const add=$('#plAdd'), file=$('#plFile'), st=$('#plStatus');
+      const add=$('#plAdd'), file=$('#plFile'), st=$('#plStatus'), pk=$('#plPack');
       if(add && file) add.onclick=()=>file.click();
+      if(pk) pk.onclick=()=>{ const pack=pluginExportPack(); if(st && pack) st.textContent='نزلت: '+packFileName(); };
       if(file) file.onchange=async ()=>{
         const f=file.files && file.files[0]; if(!f) return;
         if(st) st.textContent='بقرأ الملف…';
         const r=await pluginInstall(f);
-        if(st) st.textContent = r.ok ? ('تم تثبيت '+r.meta.name) : r.err;
-        if(!r.ok) toast(r.err,'err'); else toast('تم تثبيت الإضافة: '+r.meta.name,'ok');
+        if(st){ st.textContent = r.ok ? ('تم تثبيت '+r.meta.name) : r.err; st.style.color = r.ok ? 'var(--muted2)' : '#fca5a5'; }
+        if(!r.ok) toast(r.err,'err'); else toast('تم تثبيت الحزمة: '+r.meta.name,'ok');
         file.value='';
         pluginRenderList();
       };
-      const dm=$('#plDemo');
-      if(dm) dm.onclick=async ()=>{
-        const src=pluginDemoSource();
-        const fileObj=new File([src],'demo-plugin.js',{type:'application/javascript'});
-        const r=await pluginInstall(fileObj);
-        if(st) st.textContent = r.ok ? 'تم تثبيت الإضافة التجريبية' : r.err;
-        pluginRenderList();
-      };
     }});
-}
-function pluginDemoSource(){
-  return [
-    "window.STUDIO_PLUGIN = {",
-    "  id: 'demo-pack', name: 'حزمة تجريبية', version: '1.0', author: 'Mo Gamal AI',",
-    "  register(api){",
-    "    api.addEffect({ id:'fx-pl-scan', name:'خطوط سكان', tags:'scanlines تجريبي', params:[{id:'gap',label:'المسافة بين الخطوط',min:2,max:12,step:1,value:3}],",
-    "      draw(ctx, env){",
-    "        const k=env.intensity==null?0.6:env.intensity;",
-    "        ctx.save(); ctx.globalAlpha=0.18*k; ctx.fillStyle='#000';",
-    "        for(let y=0;y<env.H;y+=Math.max(2,env.params.gap||3)) ctx.fillRect(0,y,env.W,1);",
-    "        ctx.globalAlpha=0.10*k; ctx.fillStyle='#38bdf8';",
-    "        const off=(env.t*90)%env.H; ctx.fillRect(0,off,env.W,2);",
-    "        ctx.restore();",
-    "      } });",
-    "    api.addTransition({ id:'tr-pl-iris', name:'دائرة', dur:0.7,",
-    "      draw(ctx, A, B, p, env){",
-    "        const W=env.W,H=env.H, e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;",
-    "        ctx.drawImage(A,0,0,W,H);",
-    "        ctx.save(); ctx.beginPath(); ctx.arc(W/2,H/2, Math.max(1,(Math.min(W,H)/2)*e), 0, Math.PI*2); ctx.clip();",
-    "        ctx.drawImage(B,0,0,W,H); ctx.restore();",
-    "      } });",
-    "    api.addTextStyle({ id:'ts-pl-neon', name:'نيون', style:{ color:'#7dd3fc', glow:1, glowColor:'#38bdf8', weight:800, stroke:0 } });",
-    "    api.addPanel({ id:'pn-pl-about', name:'عن الحزمة التجريبية',",
-    "      html(){ return '<div style=\"font-size:12px;line-height:2\">الحزمة دي جاية من ملف إضافة على جهازك، ومش جزء من الاستوديو. بتضيف: تأثير «خطوط سكان»، انتقال «دائرة»، وستايل نص «نيون».</div>'; } });",
-    "  }",
-    "};"
-  ].join('\n');
 }
 /* ---------- the ويندوز menu in the top bar ---------- */
 /* debug/automation handles (also used by the studio's own tests) */
