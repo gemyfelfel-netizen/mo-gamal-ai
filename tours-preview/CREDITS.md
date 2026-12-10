@@ -41,6 +41,6 @@ So the page says 50 US dollars for one person and 70 for two, on either programm
 
 ## Extras
 
-His words at 2:01 AM: استقبال مطار أو تصوير ب 20 دولار. Then at 2:35 AM he priced airport pickup by party size: والفرد المطار اللي هو الاستقبال هتخليه بـ 10 دولار، والفردين بـ 20 دولار.
+His words at 2:01 AM: استقبال مطار أو تصوير ب 20 دولار. At 2:35 AM he priced airport pickup by party size: والفرد المطار اللي هو الاستقبال هتخليه بـ 10 دولار، والفردين بـ 20 دولار. At 2:48 AM he cancelled the photography extra outright: ما فيش تصوير ب 20، ما الغي حتة التصوير ب 20 دي.
 
-So the page lists airport pickup at 10 US dollars for one person and 20 for two, and photography at 20 US dollars, both optional and both arranged on WhatsApp, separate from the price of the day. He gave no per-person split for photography in that correction, so the page states only 20 US dollars for it, and nothing about one person or a group. Mohamed is asking him.
+So the page lists one optional extra: airport pickup, 10 US dollars for one person and 20 for two, arranged on WhatsApp, separate from the price of the day. Photography is not offered anywhere on the page, and the page description, the Open Graph and Twitter descriptions, the structured data and the footer list no longer mention it.
