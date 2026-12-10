@@ -11186,7 +11186,14 @@ document.addEventListener("click",(e)=>{
     const wantPop=popTitle;
     const oldPop=document.getElementById("msPop"); if(oldPop) oldPop.remove();
     const groups=Array.from(body.querySelectorAll(".grp")).filter(g=>g.querySelector("summary"));
+    /* a layer that already carries keys shows its key list in the flow, open, with its
+       curve editor. Everything else keeps the popover, but the ease is useless to a
+       beginner if it sits three moves deep behind a floating panel. */
+    const sel=(typeof selObj==="function")?selObj():null;
+    const hasKeys=!!(sel&&sel.kf&&Object.keys(sel.kf).some(function(p){ return sel.kf[p]&&sel.kf[p].length; }));
+    const kfGroup=hasKeys?groups.find(function(g){ return /Keyframes|المفاتيح/.test(titleOf(g)); }):null;
     groups.forEach(g=>{
+      if(g===kfGroup){ g.open=true; return; }
       g.open=false;
       const s=g.querySelector("summary");
       if(s&&!s.dataset.msPop){
