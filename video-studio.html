@@ -3499,6 +3499,80 @@ async function warmEncoder(mime){
     await stopped;
   }catch(e){}
 }
+/* ---- one silent automatic retry ----
+   The empty-file bug is a first-export-after-a-page-load thing, and the immediate second attempt on
+   the same page works every time. So the page does that second attempt itself instead of asking him
+   to press the button again. Nobody is told: a successful retry is just a normal download. The log
+   keeps the fact for the deploy lane. */
+function expLog(o){ try{ (window.__moExportLog=window.__moExportLog||[]).push(Object.assign({t:Date.now()},o)); if(window.__moExportLog.length>40) window.__moExportLog.shift(); }catch(e){} }
+function retryExport(){
+  const opts=EXPORT.opts;
+  EXPORT.running=false;
+  try{ unrouteAudio(); }catch(e){}
+  clearStopWatch();
+  const cp=EXPORT.closeProg; EXPORT.closeProg=null;
+  if(cp){ try{ cp(); }catch(e){} }
+  expLog({ev:'retry', try:EXPORT.tries, prime:EXPORT.prime||null});
+  if(!opts) return;
+  /* a whole fresh take: new canvas, new capture stream, new recorder, sources re-primed */
+  setTimeout(function(){ try{ runExport(opts, true); }catch(e){} }, 150);
+}
+/* ---- prove a frame lands before the recorder starts ----
+   An empty file means the encoder was handed no frames. Instead of starting the recorder and hoping,
+   draw the current frame, ask the track for it, and wait until a frame has actually arrived: a canvas
+   capture track is muted until its first frame is delivered and fires 'unmute' when it lands, and as a
+   second check a throwaway <video> on the same track fires requestVideoFrameCallback only when a real
+   frame has been presented. Both are observations, not guesses. Normal machines answer in one frame
+   (~20-40 ms), inside the 80 ms this priming step already spent, so the export keeps its pace. If no
+   frame arrives after two draws we report 'none' and the caller retries from scratch rather than
+   recording an empty file. */
+async function primeCapture(vstream){
+  const info={probe:'none', muted:null, frames:0, waitedMs:0, tries:0};
+  EXPORT.prime=info;
+  const t0=performance.now();
+  const vt=vstream?vstream.getVideoTracks()[0]:null;
+  if(!vt){ info.probe='unsupported'; return info; }
+  info.muted=(vt.muted===true);
+  const draw=()=>{
+    try{ EXPORT.ctx.drawImage(canvas,0,0,EXPORT.canvas.width,EXPORT.canvas.height); }catch(e){}
+    try{ if(typeof vt.requestFrame==='function') vt.requestFrame(); }catch(e){}
+  };
+  let probe=null;
+  try{
+    probe=document.createElement('video');
+    if(typeof probe.requestVideoFrameCallback!=='function'){
+      /* no way to observe a frame here: keep the old fixed wait and let the recorder speak */
+      info.probe='unsupported'; draw();
+      await new Promise(r=>setTimeout(r,80));
+      info.waitedMs=Math.round(performance.now()-t0);
+      expLog({ev:'prime', probe:info.probe, muted:info.muted, frames:0, ms:info.waitedMs, try:EXPORT.tries});
+      return info;
+    }
+    probe.muted=true; probe.playsInline=true; probe.setAttribute('playsinline','');
+    probe.style.cssText='position:fixed;left:0;top:0;width:8px;height:8px;opacity:.01;pointer-events:none;z-index:2147483000';
+    document.body.appendChild(probe);
+    probe.srcObject=vstream;
+    const pl=probe.play(); if(pl&&typeof pl.catch==='function') pl.catch(function(){});
+    const waitFrame=()=>new Promise(res=>{
+      let done=false; const fin=v=>{ if(done) return; done=true; res(v); };
+      try{ probe.requestVideoFrameCallback(()=>{ info.frames++; fin(true); }); }catch(e){ fin(false); }
+      setTimeout(()=>fin(false), 700);
+    });
+    draw(); info.tries=1;
+    let ok=await waitFrame();
+    if(!ok){ await new Promise(r=>setTimeout(r,40)); draw(); info.tries=2; ok=await waitFrame(); }
+    info.probe=ok?'frame':'none';
+  }catch(e){ if(info.probe!=='frame') info.probe='unsupported'; }
+  finally{
+    try{ if(probe){ probe.pause(); probe.srcObject=null; probe.remove(); } }catch(e){}
+  }
+  /* keep the pre-start wait no shorter than the 80 ms it always was */
+  const left=80-(performance.now()-t0);
+  if(left>0){ try{ await new Promise(r=>setTimeout(r,left)); }catch(e){} }
+  info.waitedMs=Math.round(performance.now()-t0);
+  expLog({ev:'prime', probe:info.probe, muted:info.muted, frames:info.frames, ms:info.waitedMs, try:EXPORT.tries});
+  return info;
+}
 function clearStopWatch(){ if(EXPORT.stopWatch){ clearTimeout(EXPORT.stopWatch); EXPORT.stopWatch=null; } }
 function armStopWatch(mime){
   clearStopWatch();
@@ -3533,18 +3607,23 @@ function exportFail(title, detail){
     footer:[{label:'إغلاق', primary:true, onClick:function(c){ c(); }}]});
   toast(title,'err');
 }
-async function runExport(opts){
+async function runExport(opts, retry){
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
   if(!P.clips.length){ toast('لا يوجد شيء للداونلود','err'); return; }
   if(!opts.mime){ toast('الصيغة غير مدعومة في هذا المتصفح','err'); return; }
+  /* The silent retry re-enters here with retry=true, so the attempt counter survives it and is only
+     reset when he starts a download himself. */
+  if(!retry) EXPORT.tries=0;
+  EXPORT.tries=(EXPORT.tries||0)+1;
   pause();
   const T0=Math.max(0, opts.from||0);
   const T1=Math.max(T0+0.2, Math.min(duration(), (opts.to==null?duration():opts.to)));
   const ar=P.width/P.height;
   const EXD=dimsForShort(opts.h, ar), W=EXD.w, H=EXD.h;
-  EXPORT.running=true; EXPORT.cancel=false; EXPORT.done=false; EXPORT.chunks=[]; EXPORT.blob=null; EXPORT.black=0; EXPORT.n=0; EXPORT.blackFail=false;
+  EXPORT.running=true; EXPORT.cancel=false; EXPORT.done=false; EXPORT.chunks=[]; EXPORT.blob=null; EXPORT.black=0; EXPORT.blackSince=0; EXPORT.n=0; EXPORT.blackFail=false;
   EXPORT.recErr=null; EXPORT.stopTimedOut=false; EXPORT.userCancel=false; EXPORT.closeProg=null;
   EXPORT.opts=opts;
+  EXPORT.prime=null; EXPORT.dropped=0; EXPORT.frames=null; EXPORT.lastFrameAt=0; EXPORT.recMs=0;
   EXPORT.canvas=document.createElement('canvas');
   EXPORT.canvas.width=W; EXPORT.canvas.height=H;
   EXPORT.ctx=EXPORT.canvas.getContext('2d',{alpha:false});
@@ -3624,12 +3703,22 @@ async function runExport(opts){
     '</div>',
     footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.cancel=true; EXPORT.userCancel=true; c(); }}]});
 
-  // Prime the capture track before the recorder starts. A track from captureStream(0) has no
-  // frame until one is requested; a project made only of stills can then start recording on a
-  // track that never delivers anything, and the recorder writes an empty file.
-  try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
-  try{ const vtp=(opts.mode!=='audio'&&vstream)?vstream.getVideoTracks()[0]:null; if(vtp&&typeof vtp.requestFrame==='function') vtp.requestFrame(); }catch(e){}
-  await new Promise(r=>setTimeout(r,80));
+  // Do not start the recorder until a frame has actually landed on the capture track: a track from
+  // captureStream(0) has no frame until one is requested, and a recorder started on a track that is
+  // still empty writes an empty file. primeCapture draws, asks, and waits for the frame to arrive.
+  if(opts.mode!=='audio' && vstream){
+    const pr=await primeCapture(vstream);
+    if(pr && pr.probe==='none'){
+      /* no frame reached the track at all: recording now would only write an empty file */
+      if((EXPORT.tries||1)<2){ retryExport(); return; }
+      exportFail('الكانفس ما بعتتش ولا إطار للسجل، فمفيش ملف.',
+        'جربت مرتين ورا بعض والإطارات ما وصلتش للسجل خالص، فمفيش ملف اتعمل. اقفل الصفحة وافتحها من جديد وجرّب تاني، ولو اتكرر ابعتلي.');
+      return;
+    }
+  }else{
+    try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
+    await new Promise(r=>setTimeout(r,80));
+  }
   rec.start(200);
   EXPORT.t0=performance.now();
   seek(T0);
@@ -3654,8 +3743,15 @@ async function runExport(opts){
           if(p[0]>8||p[1]>8||p[2]>8){ prevBlack=false; }
         }catch(e){ expBlack=false; prevBlack=false; }
       }
-      if(expBlack && !prevBlack) EXPORT.black=(EXPORT.black||0)+1; else EXPORT.black=0;
-      return EXPORT.black>=8;
+      /* Time based, not frame based: the export is black while the preview is not, and it has stayed
+         that way for 0.6 s. Counting frames never worked for a short file - the old rule needed 64
+         frames, so a one-second export could not trip it and a black file went out as a success. */
+      if(expBlack && !prevBlack){
+        if(!EXPORT.blackSince) EXPORT.blackSince=performance.now();
+        return (performance.now()-EXPORT.blackSince)>=600;
+      }
+      EXPORT.blackSince=0;
+      return false;
     };
     const prog=(pct,shown)=>{
       const bar=$('#exBar'), p1=$('#exPct'), t1=$('#exTime');
@@ -3686,7 +3782,7 @@ async function runExport(opts){
       lastEmit=performance.now();
       EXPORT.lastFrameAt=lastEmit-EXPORT.t0;
       EXPORT.n=(EXPORT.n||0)+1; EXPORT.frames.emitted=EXPORT.n;
-      if(EXPORT.n%8===0 && wd()){
+      if(EXPORT.n%4===0 && wd()){
         EXPORT.blackFail=true; EXPORT.cancel=true;
         stopRecorder(rec, opts.mime);
         return;
@@ -3711,7 +3807,7 @@ async function runExport(opts){
     EXPORT.lastFrameAt=performance.now()-EXPORT.t0;
     // watchdog: export frames black while the preview is not
     EXPORT.n=(EXPORT.n||0)+1;
-    if(EXPORT.n%8===0 && EXPORT.n<=200){
+    if(EXPORT.n%4===0 && EXPORT.n<=200){
       let expBlack=true, prevBlack=true;
       for(const pt of [[0.2,0.2],[0.5,0.5],[0.8,0.8]]){
         try{
@@ -3721,8 +3817,8 @@ async function runExport(opts){
           if(p[0]>8||p[1]>8||p[2]>8){ prevBlack=false; }
         }catch(e){ expBlack=false; prevBlack=false; }
       }
-      if(expBlack && !prevBlack) EXPORT.black=(EXPORT.black||0)+1; else EXPORT.black=0;
-      if(EXPORT.black>=8){
+      if(expBlack && !prevBlack){ if(!EXPORT.blackSince) EXPORT.blackSince=performance.now(); } else EXPORT.blackSince=0;
+      if(EXPORT.blackSince && (performance.now()-EXPORT.blackSince)>=600){
         EXPORT.blackFail=true; EXPORT.cancel=true;
         stopRecorder(rec, opts.mime);
         return;
@@ -3828,7 +3924,11 @@ async function finishExport(mime, partial){
     if(EXPORT.userCancel){ toast('تم إلغاء الداونلود','err'); return; }
     if(EXPORT.blackFail) exportFail('وقفت الداونلود: الإطارات طلعت سوداء بينما المعاينة شغالة.','الملف ما اتعملش. اتأكد إن المقاطع ظاهرة في المعاينة، وبعدين جرّب تاني.');
     else if(cancelled) exportFail('تم إلغاء الداونلود — مفيش ملف اتعمل.','');
-    else exportFail('المسجل ما سجلش أي إطار، فمفيش ملف.','جرّب تاني، ولو اتكرر قوللي.');
+    /* Nothing was written and nobody cancelled: the first-export-after-a-load case. Do not tell him
+       to try again - take the second take for him, once, silently. */
+    else if((EXPORT.tries||1)<2){ expLog({ev:'empty', try:EXPORT.tries, prime:EXPORT.prime||null}); retryExport(); }
+    else exportFail('المسجل ما سجلش أي إطار في محاولتين ورا بعض، فمفيش ملف.',
+      'المحاولة التانية عملت نفس الحاجة، فمفيش ملف اتعمل. اقفل الصفحة وافتحها من جديد وجرّب تاني، ولو اتكرر ابعتلي.');
     return;
   }
   // Write the real length into the file so a player shows it and seeking works.
@@ -3840,6 +3940,7 @@ async function finishExport(mime, partial){
       if(fixed) blob=new Blob([fixed], {type:mime});
     }catch(e){}
   }
+  expLog({ev:'ready', size:blob.size, try:EXPORT.tries, prime:EXPORT.prime||null});
   EXPORT.blob=blob;
   if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
   EXPORT.url=URL.createObjectURL(blob);
