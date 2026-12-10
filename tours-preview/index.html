@@ -251,6 +251,15 @@
     counter-increment:stop;content:counter(stop,decimal-leading-zero);
     font-family:var(--serif);font-size:12px;letter-spacing:.18em;color:var(--gold);flex:0 0 auto;
   }
+  .programme .strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 0}
+  .programme .strip figure{margin:0}
+  .programme .strip img{
+    display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;
+    border:1px solid var(--line-soft);background:var(--panel);border-radius:2px;
+  }
+  .programme .strip figcaption{
+    margin-top:7px;font-size:11.5px;line-height:1.35;color:rgba(239,233,223,.5);
+  }
   .price.price--day{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
   .price.price--day .label{flex:0 0 auto}
   .price.price--day .slot{justify-self:auto}
@@ -530,6 +539,11 @@
             <li>The Hanging Church</li>
             <li>Khan el-Khalili</li>
           </ol>
+          <div class="strip">
+            <figure><img src="assets/citadel-mosque.jpg" alt="The mosque of Muhammad Ali inside the Citadel of Saladin" loading="lazy" width="400" height="300"><figcaption>The Citadel</figcaption></figure>
+            <figure><img src="assets/hanging-church.jpg" alt="The Hanging Church in Old Cairo" loading="lazy" width="400" height="300"><figcaption>The Hanging Church</figcaption></figure>
+            <figure><img src="assets/khan-el-khalili.jpg" alt="A street of the bazaar at Khan el-Khalili" loading="lazy" width="400" height="300"><figcaption>Khan el-Khalili</figcaption></figure>
+          </div>
         </article>
         <article class="programme reveal">
           <span class="num">Programme B</span>
@@ -539,6 +553,11 @@
             <li>The churches of Old Cairo</li>
             <li>National Museum of Egyptian Civilization</li>
           </ol>
+          <div class="strip">
+            <figure><img src="assets/citadel-mosque.jpg" alt="The mosque of Muhammad Ali inside the Citadel of Saladin" loading="lazy" width="400" height="300"><figcaption>The Citadel</figcaption></figure>
+            <figure><img src="assets/old-cairo-churches.jpg" alt="A church dome and a carved stone gate in Coptic Cairo" loading="lazy" width="400" height="300"><figcaption>The churches of Old Cairo</figcaption></figure>
+            <figure><img src="assets/nmec-statue.jpg" alt="A bronze bust in a gallery of the National Museum of Egyptian Civilization" loading="lazy" width="400" height="300"><figcaption>The Museum of Civilization</figcaption></figure>
+          </div>
         </article>
       </div>
       <div class="price price--day reveal">
@@ -658,7 +677,7 @@
 
         <article class="place wide reveal">
           <figure>
-            <img src="assets/nmec-statue.jpg" alt="A granite statue in a gallery of the National Museum of Egyptian Civilization" loading="lazy" width="1100" height="1467">
+            <img src="assets/nmec-statue.jpg" alt="A bronze bust in a gallery of the National Museum of Egyptian Civilization" loading="lazy" width="1100" height="1467">
             <figcaption class="cap">
               <span class="en">National Museum of Egyptian Civilization</span>
               <span class="ar">متحف الحضارة</span>
@@ -849,8 +868,9 @@
       <li>The Great Sphinx and the Great Pyramid — <a href="https://commons.wikimedia.org/wiki/User:Slyronit" rel="noopener nofollow">Slyronit</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:The_Great_Sphinx_of_Giza_with_the_Great_Pyramid_in_the_background.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>A hall of the Egyptian Museum, Cairo — <a href="https://commons.wikimedia.org/wiki/User:%D0%A8%D1%83%D1%85%D1%80%D0%B0%D1%82_%D0%A1%D0%B0%D1%8A%D0%B4%D0%B8%D0%B5%D0%B2" rel="noopener nofollow">Шухрат Саъдиев</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Egyptian_Museum_Halls_(Cairo)_36.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>The mosque of Muhammad Ali in the Citadel, from outside — <a href="https://www.flickr.com/people/101561334@N08" rel="noopener nofollow">Gary Todd from Xinzheng, China</a> · <a href="http://creativecommons.org/publicdomain/zero/1.0/deed.en" rel="noopener nofollow">CC0</a> · <a href="https://commons.wikimedia.org/wiki/File:Mosque_of_Muhammad_Ali,_Selah-Al-Din_(Saladin)_Citadel,_Cairo_(9797492034).jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
-      <li>A granite statue at the National Museum of Egyptian Civilization — <a href="https://commons.wikimedia.org/wiki/User:Rowyda_elshaer" rel="noopener nofollow">Rowyda elshaer</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:The_National_Museum_of_Egyptian_Civilization_(NMEC)_22.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+      <li>A bronze bust at the National Museum of Egyptian Civilization — <a href="https://commons.wikimedia.org/wiki/User:Rowyda_elshaer" rel="noopener nofollow">Rowyda elshaer</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:The_National_Museum_of_Egyptian_Civilization_(NMEC)_22.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>The Hanging Church, Old Cairo — <a href="https://commons.wikimedia.org/wiki/User:Ovedc" rel="noopener nofollow">Ovedc</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:By_ovedc_-_Hanging_Church_(Cairo)_-_01.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
+      <li>Coptic Cairo, the churches of Old Cairo — <a href="https://www.flickr.com/photos/8721659@N02" rel="noopener nofollow">Francisco Anzola</a> · <a href="https://creativecommons.org/licenses/by/2.0" rel="noopener nofollow">CC BY 2.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Coptic_Cairo_(2347012139).jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>The Bent Pyramid, Dahshur — <a href="https://commons.wikimedia.org/wiki/User:Bilal_Detailz" rel="noopener nofollow">Bilal Detailz</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:The_Bent_Pyramid.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>The colossus of Ramses II, Memphis — <a href="https://commons.wikimedia.org/wiki/User:Maveric149" rel="noopener nofollow">Daniel Mayer</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0" rel="noopener nofollow">CC BY-SA 4.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Memphis_-_Museum_-_Large_statue_in_back_courtyard.JPG" rel="noopener nofollow">Wikimedia Commons</a></li>
       <li>The Step Pyramid of Djoser — <a href="https://commons.wikimedia.org/wiki/User:Wknight94" rel="noopener nofollow">Wknight94 talk</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0" rel="noopener nofollow">CC BY-SA 3.0</a> · <a href="https://commons.wikimedia.org/wiki/File:Pyramid_of_Djoser_2010.jpg" rel="noopener nofollow">Wikimedia Commons</a></li>
