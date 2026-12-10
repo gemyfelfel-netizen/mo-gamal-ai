@@ -3217,7 +3217,7 @@ async function importCaptionsFile(file){
     P.clips.push({
       id:uid('c'), kind:'text', cap:true, mediaId:null, trackId:tr.id,
       start:q.start, duration:Math.max(0.3,q.end-q.start), inPoint:0, speed:1, volume:1, muted:false, fadeIn:0, fadeOut:0,
-      transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
+      transform:{x:0,y:((st&&st.y!=null)?st.y:capBottomY())-P.height/2,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
       name:q.text.slice(0,24), text:tx, filter:{id:'none',intensity:1}, adjust:{}, effects:[]
     });
   }
@@ -4304,8 +4304,12 @@ async function addAudioBlobToTimeline(blob, baseName, at){
    CAPTION PANEL — in-editor captioning with the shared font set.
    Caption clips are text clips flagged cap:true on the text track.
    ============================================================ */
+/* Bottom-safe caption line, as a fraction of the frame so it holds at any project size. Vertical frames
+   keep clear of the platform UI strip (buttons, description) at the bottom, so they sit higher (78%);
+   horizontal and square frames sit at 86%. This used to be a fixed 340 px, which is 31% down a 1080 frame. */
+function capBottomY(){ const H=(typeof P!=='undefined'&&P.height)||1080, W=(typeof P!=='undefined'&&P.width)||1920; return Math.round(H*(H>W?0.78:0.86)); }
 const CAP_DEF={ font:'Cairo', weight:900, size:44, color:'#ffffff', stroke:2, strokeColor:'#000000',
-  bg:'rgba(0,0,0,0.55)', bgPad:16, align:'center', y:340, lineHeight:1.3, anim:'fade', animIn:0.15, animOut:0.15, dir:'auto' };
+  bg:'rgba(0,0,0,0.55)', bgPad:16, align:'center', get y(){ return capBottomY(); }, lineHeight:1.3, anim:'fade', animIn:0.15, animOut:0.15, dir:'auto' };
 function capClips(){ return P.clips.filter(c=>c.kind==='text' && c.cap).sort((a,b)=>a.start-b.start); }
 function capStyleFrom(c){
   const tx=(c&&c.text)||{};
@@ -4354,7 +4358,7 @@ function capPanelHTML(){
       rangeRow('سماكة الحدود','capStroke', st.stroke||0, 0, 8, 0.5, '')+
       '<div class="row"><label>خلفية</label><div class="ctl"><input type="checkbox" id="capBg"'+(st.bg?' checked':'')+'> <input type="color" id="capBgColor" value="#000000" style="width:40px;height:24px;padding:1px"></div></div>'+
       '<div class="row"><label>الموضع</label><div class="ctl"><select id="capPos">'+
-        [['top',120],['mid',540],['bottom',340]].map(p=>'<option value="'+p[1]+'"'+(Math.abs((st.y||340)-p[1])<30?' selected':'')+'>'+({top:'أعلى',mid:'وسط',bottom:'أسفل'})[p[0]]+'</option>').join('')+'</select></div></div>'+
+        [['top',Math.round(P.height*0.11)],['mid',Math.round(P.height/2)],['bottom',capBottomY()]].map(p=>'<option value="'+p[1]+'"'+(Math.abs((st.y||capBottomY())-p[1])<P.height*0.03?' selected':'')+'>'+({top:'أعلى',mid:'وسط',bottom:'أسفل'})[p[0]]+'</option>').join('')+'</select></div></div>'+
       '<div class="row"><label>الحركة</label><div class="ctl"><select id="capAnim">'+
         [['fade','ظهور'],['slideUp','انزلاق'],['typewriter','كتابة حرفية'],['none','بدون']].map(a=>'<option value="'+a[0]+'"'+(st.anim===a[0]?' selected':'')+'>'+a[1]+'</option>').join('')+'</select></div></div>'+
     '</div>';
@@ -4578,7 +4582,7 @@ function addCuesAsCaptions(cues){
     tx.content=q.text;
     P.clips.push({ id:uid('c'), kind:'text', cap:true, mediaId:null, trackId:tr.id,
       start:Math.max(0,q.start), duration:Math.max(0.3, q.end-q.start), inPoint:0, speed:1, volume:1, muted:false, fadeIn:0, fadeOut:0,
-      transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
+      transform:{x:0,y:(st.y==null?capBottomY():st.y)-P.height/2,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
       name:q.text.slice(0,24), text:tx, filter:{id:'none',intensity:1}, adjust:{}, effects:[] });
   }
   renderTimeline(); renderInspector(); renderLibAlt('caps'); dirty=true; scheduleAutosave();
