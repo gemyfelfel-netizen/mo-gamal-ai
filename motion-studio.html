@@ -11785,6 +11785,140 @@ document.addEventListener("click",(e)=>{
     sel.innerHTML=WS_LIST.map(k=>'<option value="'+k+'">'+esc(t("ws_"+k))+'</option>').join(""); sel.value=v||"motion"; }
   window.CHAR={render:chRender,preset:applyPreset,clear:clearMotion,kind:setKind,bones:bones};
 })();
+/* ===== fit the stage into the strip above an open sheet =====
+   Rules (measured, not guessed):
+   - the sheet is only a factor when its top edge overlaps the stage rect;
+   - the fit applies only when the strip left behind is a shape the project can actually
+     be seen in: at least a third of the stage's pre-sheet height AND the project still
+     renders at least MIN_RENDER_H px tall inside it;
+   - geometry comes from the sheet's target position (css bottom + own height), never from
+     its animated transform, so the fit is right on the first frame and on every frame after;
+   - when the strip cannot be used, the layout is left exactly as it was before this work,
+     and the library closes itself once he picks a part so he can see what he added.
+   ===== */
+(function(){
+  var MIN_RENDER_H = 120; /* px: fitted project must render at least this tall to be usable */
+  if(!document.getElementById("mgSheetFitCss")){
+    var st=document.createElement("style"); st.id="mgSheetFitCss";
+    st.textContent='#app[data-mobtab="lib"] #stageArea,#app[data-mobtab="insp"] #stageArea{margin-bottom:var(--sheetH,0px)}';
+    document.head.appendChild(st);
+  }
+  var LAST={h:0,reason:"init"};
+
+  function projDims(){
+    var p=(window.__motion&&window.__motion.S&&window.__motion.S.proj)||{};
+    return {w:+p.width||1920,h:+p.height||1080};
+  }
+  function sheetInfo(){
+    var app=document.getElementById("app"); if(!app) return null;
+    var tab=app.dataset.mobtab;
+    if(!tab||tab==="tl") return null;
+    var el=tab==="insp"?document.getElementById("inspector"):document.getElementById("library");
+    if(!el) return null;
+    var h=el.offsetHeight;
+    if(!h||h<60) return null;
+    /* only a floating sheet can cover the stage: the docked desktop panels must never trigger a fit */
+    var cs=getComputedStyle(el);
+    if(cs.position!=="fixed") return null;
+    /* where the sheet sits once the slide finishes: fixed bottom offset + its own height */
+    var bottom=parseFloat(cs.bottom)||0;
+    var top=Math.round(innerHeight-bottom-h);
+    if(top<=0||top>=innerHeight-8) return null;
+    return {el:el,top:top,h:h,tab:tab};
+  }
+  function compute(){
+    var area=document.getElementById("stageArea");
+    if(!area) return {h:0,reason:"no-area"};
+    var root=document.documentElement;
+    root.style.setProperty("--sheetH","0px");          /* measure the unsheeted layout */
+    var ar=area.getBoundingClientRect();
+    var base=ar.height;
+    var out={h:0,base:Math.round(base),areaW:Math.round(ar.width),reason:"no-sheet"};
+    var si=sheetInfo();
+    if(!si) return out;
+    var cover=Math.round(ar.bottom-si.top);
+    out.sheetTop=si.top; out.cover=cover;
+    if(!(cover>0)){ out.reason="no-overlap"; return out; }
+    var left=Math.round(base-cover);
+    out.left=left;
+    if(left<base/3){ out.reason="strip-too-short"; return out; }
+    var d=projDims();
+    var scale=Math.min(ar.width/d.w, left/d.h);
+    out.renderH=Math.round(d.h*scale);
+    out.renderW=Math.round(d.w*scale);
+    if(out.renderH<MIN_RENDER_H){ out.reason="project-too-small"; return out; }
+    out.h=cover; out.reason="fits";
+    return out;
+  }
+  function apply(){
+    var r=compute();
+    LAST=r;
+    document.documentElement.style.setProperty("--sheetH",(r.h||0)+"px");
+    try{ renderStage(); }catch(e){}
+  }
+  function closeSheet(){
+    var app=document.getElementById("app"); if(!app||!app.dataset.mobtab) return false;
+    var btn=document.querySelector('#mobtabs button.on');
+    if(btn&&btn.dataset.mobtab===app.dataset.mobtab){ btn.click(); return true; }   /* keeps the tab bar honest */
+    app.dataset.mobtab=""; return true;
+  }
+  /* when the strip cannot hold the project, picking a part closes the sheet so the part is visible */
+  function wirePickClose(){
+    var lib=document.getElementById("library");
+    if(!lib||lib.__mgPickClose) return;
+    lib.__mgPickClose=true;
+    lib.addEventListener("click",function(){
+      var M=window.__motion;
+      if(!M||!M.S||!M.S.proj) return;
+      var before=M.S.proj.objects.length;
+      setTimeout(function(){
+        var after=M.S.proj.objects.length;
+        if(after>before&&/^strip-too-short|^project-too-small/.test(LAST.reason)) closeSheet();
+      },140);
+    },true);
+  }
+
+  var app=document.getElementById("app");
+  if(app&&window.MutationObserver){
+    new MutationObserver(function(){ apply(); setTimeout(apply,40); setTimeout(apply,340); })
+      .observe(app,{attributes:true,attributeFilter:["data-mobtab"]});
+  }
+  /* refit when the slide actually finishes, so a late layout change cannot leave the stage stale */
+  ["library","inspector"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el) el.addEventListener("transitionend",function(e){ if(!e.propertyName||e.propertyName==="transform") apply(); });
+  });
+  window.addEventListener("resize",function(){ setTimeout(apply,80); });
+  setTimeout(function(){ wirePickClose(); apply(); },700);
+  setTimeout(wirePickClose,1600);
+  if(window.__motion){
+    window.__motion.stageFit=apply;
+    window.__motion.stageFitInfo=function(){ return LAST; };
+  }
+})();
+/* ===== motion path overlay: draw it with the stage's own fit ===== */
+(function(){
+  function drawPath(){
+    const c=ensurePathLayer(); if(!c) return;
+    const g=c.getContext("2d");
+    g.setTransform(1,0,0,1,0,0);
+    g.clearRect(0,0,c.width,c.height);
+    const o=selObj(); if(!o||!pathHas(o)) return;
+    const fit=V.fit||1, ox=V.ox||0, oy=V.oy||0;
+    const pts=pathPoints(o,28);
+    if(!pts||!pts.length) return;
+    g.strokeStyle="rgba(34,211,238,.9)"; g.setLineDash([6,5]); g.lineWidth=2;
+    g.beginPath();
+    pts.forEach((p,i)=>{ const X=ox+p.x*fit, Y=oy+p.y*fit; i?g.lineTo(X,Y):g.moveTo(X,Y); });
+    g.stroke();
+    g.setLineDash([]); g.fillStyle="#22d3ee";
+    pts.forEach((p,i)=>{ if(i%7===0){ g.beginPath(); g.arc(ox+p.x*fit, oy+p.y*fit,3.2,0,Math.PI*2); g.fill(); } });
+  }
+  drawPathOverlay=drawPath;
+  const _paint=paintStage;
+  paintStage=function(){ _paint.apply(this,arguments); try{ drawPath(); }catch(e){} };
+  if(window.__motion) window.__motion.pathOverlay=drawPath;
+})();
 })();
 </script>
 </body>
