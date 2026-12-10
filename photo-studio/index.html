@@ -72,6 +72,7 @@
       openHint: 'PNG, JPG or WebP image, or a PSD file',
       stripLead: 'Image editor in your browser: open a photo from Projects below, work on it, and save with Ctrl+S.',
       stripSub: 'Your work is stored in this browser and stays after you close the page or refresh \u00b7 Export is in the editor File menu \u00b7 ',
+      startHint: 'The New file button opens a blank file, and Learn opens the editor guide. To open a photo, drop it on the box in the middle.',
       backToSite: 'Back to the site',
       hideStrip: 'Hide this bar',
       otherLang: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629',
@@ -116,6 +117,7 @@
       openHint: '\u0635\u0648\u0631\u0629 PNG \u0623\u0648 JPG \u0623\u0648 WebP \u0623\u0648 \u0645\u0644\u0641 PSD',
       stripLead: '\u0645\u062d\u0631\u0651\u0631 \u0635\u0648\u0631 \u062c\u0648\u0647 \u0627\u0644\u0645\u062a\u0635\u0641\u062d: \u0627\u0641\u062a\u062d \u0635\u0648\u0631\u0629 \u0645\u0646 \u0645\u0634\u0627\u0631\u064a\u0639\u064a \u062a\u062d\u062a\u060c \u0627\u0634\u062a\u063a\u0644 \u0639\u0644\u064a\u0647\u0627\u060c \u0648\u0627\u062d\u0641\u0638 \u0628\u0640 Ctrl+S.',
       stripSub: '\u0634\u063a\u0644\u0643 \u0645\u062d\u0641\u0648\u0638 \u0641\u064a \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u062f\u0647 \u0648\u0628\u064a\u0641\u0636\u0644 \u0645\u0648\u062c\u0648\u062f \u0628\u0639\u062f \u0645\u0627 \u062a\u0642\u0641\u0644 \u0627\u0644\u0635\u0641\u062d\u0629 \u0623\u0648 \u062a\u0639\u0645\u0644 \u062a\u062d\u062f\u064a\u062b \u00b7 \u0627\u0644\u062a\u0635\u062f\u064a\u0631 \u0645\u0646 \u0642\u0627\u064a\u0645\u0629 File \u062c\u0648\u0647 \u0627\u0644\u0645\u062d\u0631\u0651\u0631 \u00b7 ',
+      startHint: 'زر New file يفتح ملف جديد فاضي، وزر Learn فيه شرح للمحرر. لفتح صورة، اسحبها على المربع اللي في النص.',
       backToSite: '\u0631\u062c\u0648\u0639 \u0644\u0644\u0645\u0648\u0642\u0639',
       hideStrip: '\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u0634\u0631\u064a\u0637',
       otherLang: 'English',
@@ -368,6 +370,7 @@
     sub.appendChild(document.createTextNode(t('stripSub')));
     sub.appendChild(el('a', { href: '../photo-studio.html', target: '_top' }, t('backToSite')));
     ui.strip.appendChild(sub);
+    ui.strip.appendChild(el('p', { class: 'mg-sub' }, t('startHint')));
     ui.stripClose = el('button', { class: 'mg-x', type: 'button', title: t('hideStrip'), 'aria-label': t('hideStrip') }, '×');
     ui.strip.appendChild(ui.stripClose);
     ui.langBtn = el('button', { class: 'mg-lang', type: 'button', title: t('switchLang'), 'aria-label': t('switchLang') }, t('otherLang'));
