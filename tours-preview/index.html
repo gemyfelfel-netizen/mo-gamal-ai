@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sun Egypt — Egypt Tours: Giza, Cairo, Alexandria, Fayoum, Siwa</title>
-<meta name="description" content="Sun Egypt runs private tours across Egypt: the Pyramids, the Egyptian Museum, the Citadel, Khan el-Khalili, Dahshur, Saqqara and Memphis in Giza and Cairo, plus Alexandria, Fayoum, Siwa and Marsa Matrouh for longer trips. Airport pickup, lunch is free.">
+<meta name="description" content="Sun Egypt runs private tours across Egypt: the Pyramids, the Egyptian Museum, the Citadel, Khan el-Khalili, Dahshur, Saqqara and Memphis in Giza and Cairo, plus Alexandria, Fayoum, Siwa and Marsa Matrouh for longer trips. Lunch is free, and airport pickup and photography are optional extras.">
 <link rel="canonical" href="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Sun Egypt">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="Sun Egypt">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Sun Egypt — Egypt Tours: Giza, Cairo, Alexandria, Fayoum, Siwa">
-<meta property="og:description" content="Private days in Giza and Cairo, and longer trips to Alexandria, Fayoum, Siwa and Marsa Matrouh. Airport pickup, lunch is free.">
+<meta property="og:description" content="Private days in Giza and Cairo, and longer trips to Alexandria, Fayoum, Siwa and Marsa Matrouh. Lunch is free, and airport pickup and photography are optional extras.">
 <meta property="og:url" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/">
 <meta property="og:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg">
 <meta property="og:image:secure_url" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg">
@@ -25,7 +25,7 @@
 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sun Egypt — Egypt Tours from Giza, Cairo, Alexandria, Siwa">
-<meta name="twitter:description" content="Private tours in Giza and Cairo, and longer trips to Alexandria, Fayoum, Siwa and Marsa Matrouh. Airport pickup, lunch is free.">
+<meta name="twitter:description" content="Private tours in Giza and Cairo, and longer trips to Alexandria, Fayoum, Siwa and Marsa Matrouh. Lunch is free, and airport pickup and photography are optional extras.">
 <meta name="twitter:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg">
 <meta name="twitter:image:alt" content="The pyramids of Giza at dusk">
 
@@ -40,7 +40,7 @@
       "@type": "TravelAgency",
       "@id": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/#business",
       "name": "Sun Egypt",
-      "description": "Private one, two and three day tours of the Egypt-civilisation sites around Giza and Cairo, built around the days a visitor already has booked. Airport pickup, free lunch, entrance tickets not included, no tour guide.",
+      "description": "Private one, two and three day tours of the Egypt-civilisation sites around Giza and Cairo, built around the days a visitor already has booked. Free lunch, entrance tickets not included, no tour guide, and optional airport pickup and photography at 20 US dollars each.",
       "url": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/",
       "image": "https://gemyfelfel-netizen.github.io/mo-gamal-ai/tours-preview/assets/og-image.jpg",
       "telephone": "+201152797061",
@@ -258,6 +258,18 @@
   .programmes + .price{margin-top:clamp(26px,3vw,40px)}
   @media (max-width:860px){ .programmes{grid-template-columns:1fr} }
 
+  /* optional extras */
+  .extras{margin-top:clamp(26px,3vw,40px);padding-top:22px;border-top:1px solid var(--line);display:grid;gap:14px}
+  .extras .label{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--muted)}
+  .extras ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-width:560px}
+  .extras li{
+    display:flex;justify-content:space-between;align-items:baseline;gap:18px;
+    font-size:15.5px;color:rgba(239,233,223,.86);
+    border-bottom:1px solid var(--line-soft);padding-bottom:10px;
+  }
+  .extras .amt{font-family:var(--serif);font-size:17px;color:var(--gold);white-space:nowrap}
+  .extras .note{font-size:14px;color:rgba(239,233,223,.62);margin:0;max-width:66ch}
+
   /* places */
   .places{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(12px,1.4vw,18px)}
   .place{
@@ -462,14 +474,14 @@
     <div class="hero-inner wrap">
       <p class="eyebrow">Giza · Cairo · Egypt</p>
       <h1>Egypt, in the days you have.</h1>
-      <p class="lead">Private days around Giza and Cairo, built around what you have already booked. I meet you at the airport, and the programme grows from there — one day, two, or three.</p>
+      <p class="lead">Private days around Giza and Cairo, built around what you have already booked. Tell me the day you land, and the programme grows from there — one day, two, or three.</p>
       <div class="hero-actions">
         <a class="btn" href="https://wa.me/201152797061" data-wa>Plan your days on WhatsApp</a>
         <a class="btn btn-ghost" href="#places">See the places</a>
       </div>
       <div class="hero-meta">
-        <span>Airport pickup</span>
         <span>One, two or three days</span>
+        <span>No tour guide</span>
         <span>Lunch is free</span>
       </div>
     </div>
@@ -486,7 +498,7 @@
         <div class="step reveal">
           <span class="num">01</span>
           <h3>You land</h3>
-          <p>I meet you at the airport and take you to where you are staying.</p>
+          <p>You tell me when you land and where you are staying, and the plan starts from there. Airport pickup is there as an extra if you want it.</p>
         </div>
         <div class="step reveal">
           <span class="num">02</span>
@@ -533,6 +545,15 @@
         <span class="label">Price</span>
         <span class="slot">50 USD</span>
         <p class="note">Fifty US dollars for the day, on either programme, for one or two people. For more than two people the price goes up, and that price is confirmed on WhatsApp before you book. No tour guide, entrance tickets are not included, and lunch is free.</p>
+      </div>
+
+      <div class="extras reveal">
+        <span class="label">Optional extras</span>
+        <ul>
+          <li><span class="name">Airport pickup</span><span class="amt">20 USD</span></li>
+          <li><span class="name">Photography</span><span class="amt">20 USD</span></li>
+        </ul>
+        <p class="note">Both are optional, both are 20 US dollars, and both are arranged on WhatsApp. They are separate from the 50 dollars for the day.</p>
       </div>
     </div>
   </section>
@@ -816,7 +837,7 @@
           <li>Entrance tickets not included</li>
           <li>No tour guide</li>
           <li>Lunch is free</li>
-          <li>Airport pickup</li>
+          <li>Airport pickup and photography are paid extras</li>
         </ul>
       </div>
     </div>
