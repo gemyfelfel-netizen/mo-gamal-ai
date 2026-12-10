@@ -735,6 +735,7 @@
     }
     setPanel(false);
     if (note) toast(note);
+    try { window.mgGuard && window.mgGuard.opened(); } catch (e) {}
     return true;
   }
 
@@ -769,7 +770,7 @@
         type: rec.mime || 'image/vnd.adobe.photoshop', lastModified: rec.updatedAt || Date.now()
       });
     } catch (e) { toast(t('corrupt'), 'error'); return; }
-    if (dropFile(file, t('opening') + rec.name)) currentId = rec.id;
+    if (dropFile(file, t('opening') + rec.name)) { currentId = rec.id; try { window.mgGuard && window.mgGuard.reopened(); } catch (e) {} }
   }
 
   /* ---------- capturing the app's own saves ----------------------------- */
@@ -863,6 +864,7 @@
         renderList();
         toast(t('savedTo') + next.name);
         askPersistence();
+        try { window.mgGuard && window.mgGuard.saved(); } catch (e) {}
       });
     });
   }
@@ -1149,5 +1151,264 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 })();
 
   </script>
+<script>
+/* Unsaved-changes guard.
+   The editor is a wasm app and exposes no "modified" flag, so the wrapper's own open and save
+   paths are the signal: a document counts as unsaved from the moment it is opened, and again as
+   soon as the canvas is touched after a save. Leaving is held once, with a choice: save and leave,
+   leave without saving, or stay. Nothing here reads or writes storage. */
+(function () {
+  'use strict';
+
+  var STR = {
+    en: {
+      title: 'You have unsaved changes',
+      body: 'This photo has edits that are not saved yet. Save them before you leave the editor?',
+      save: 'Save and leave',
+      discard: 'Leave without saving',
+      stay: 'Stay here',
+      saving: 'Saving\u2026',
+      failed: 'Nothing was saved. Try again, or leave without saving.',
+      label: 'Unsaved changes'
+    },
+    ar: {
+      title: '\u0641\u064A \u062A\u0639\u062F\u064A\u0644\u0627\u062A \u0644\u0633\u0647 \u0645\u0627 \u0627\u062A\u062D\u0641\u0638\u062A\u0634',
+      body: '\u0627\u0644\u0635\u0648\u0631\u0629 \u0627\u0644\u0644\u064A \u0634\u063A\u0627\u0644 \u0639\u0644\u064A\u0647\u0627 \u0641\u064A\u0647\u0627 \u062A\u0639\u062F\u064A\u0644\u0627\u062A \u0645\u0634 \u0645\u062A\u062D\u0641\u0638\u0629. \u062A\u062D\u0628 \u062A\u062D\u0641\u0638\u0647\u0627 \u0642\u0628\u0644 \u0645\u0627 \u062A\u0633\u064A\u0628 \u0627\u0644\u0645\u062D\u0631\u0631\u061F',
+      save: '\u0627\u062D\u0641\u0638 \u0648\u0627\u062E\u0631\u062C',
+      discard: '\u0627\u062E\u0631\u062C \u0645\u0646 \u063A\u064A\u0631 \u062D\u0641\u0638',
+      stay: '\u0631\u062C\u0639\u0646\u064A',
+      saving: '\u0628\u064A\u062A\u062D\u0641\u0638\u2026',
+      failed: '\u0645\u0641\u064A\u0634 \u062D\u0627\u062C\u0629 \u0627\u062A\u062D\u0641\u0638\u062A. \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A\u060C \u0623\u0648 \u0627\u062E\u0631\u062C \u0645\u0646 \u063A\u064A\u0631 \u062D\u0641\u0638.',
+      label: '\u062A\u0639\u062F\u064A\u0644\u0627\u062A \u0645\u0634 \u0645\u062A\u062D\u0641\u0638\u0629'
+    }
+  };
+
+  var CSS =
+    '#mg-guard{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:0 16px;background:rgba(8,9,12,.55)}'
+    + '#mg-guard[hidden]{display:none}'
+    + '.mg-gcard{box-sizing:border-box;width:min(460px,100%);padding:22px 22px 18px;border-radius:16px;color:#f2f3f5;text-align:start;'
+    + 'background:linear-gradient(180deg,rgba(34,36,43,.97),rgba(18,19,23,.98));border:1px solid rgba(255,255,255,.18);'
+    + 'box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}'
+    + '.mg-gtitle{margin:0 0 8px;font-size:17px;font-weight:700;line-height:1.35}'
+    + '.mg-gbody{margin:0 0 16px;font-size:13.5px;line-height:1.65;color:#d5d9df}'
+    + '.mg-grow{display:flex;gap:10px;flex-wrap:wrap}'
+    + '.mg-gsave{background:#2f6bff;color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}'
+    + '.mg-gsave[disabled]{opacity:.65;cursor:default}'
+    + '.mg-gdisc{background:rgba(255,255,255,.1);color:#f2f3f5;border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer}'
+    + '.mg-gdisc[disabled]{opacity:.65;cursor:default}'
+    + '.mg-gstay{background:transparent;color:#c9ced6;border:1px solid transparent;border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer}'
+    + '.mg-gnote{margin:12px 0 0;font-size:12.5px;line-height:1.6;color:#ffb4a8}'
+    + '.mg-gnote[hidden]{display:none}';
+
+  var dirty = false, hasDoc = false, bypass = false, busy = false, pending = null, note = '';
+  var box = null, els = null;
+
+  var topWin = window, topDoc = document;
+  try {
+    if (window.parent && window.parent !== window) { topWin = window.parent; topDoc = window.parent.document; }
+  } catch (e) { topWin = window; topDoc = document; }
+
+  function lang() {
+    // inside the app, follow the app's language; standing alone, follow the studio's own choice
+    if (topDoc !== document) {
+      try { var a = topDoc.documentElement.lang || ''; if (a === 'ar' || a === 'en') return a; } catch (e) {}
+    }
+    try { var own = localStorage.getItem('mogamal.lang.v1'); if (own === 'ar' || own === 'en') return own; } catch (e) {}
+    return 'ar';   // the site is Arabic first: the prompt follows that until a language is chosen
+  }
+  function s(k) { var t = STR[lang()]; return (t && t[k]) || STR.en[k]; }
+
+  function paint() {
+    if (!els) return;
+    box.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+    box.setAttribute('aria-label', s('label'));
+    els.title.textContent = s('title');
+    els.body.textContent = s('body');
+    els.save.textContent = busy ? s('saving') : s('save');
+    els.disc.textContent = s('discard');
+    els.stay.textContent = s('stay');
+    els.save.disabled = busy;
+    els.disc.disabled = busy;
+    els.note.hidden = !note;
+    els.note.textContent = note;
+  }
+
+  function build() {
+    if (box) return;
+    var st = document.createElement('style');
+    st.id = 'mg-guard-style';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+
+    box = document.createElement('div');
+    box.id = 'mg-guard';
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+
+    var card = document.createElement('div');
+    card.className = 'mg-gcard';
+    var title = document.createElement('b');
+    title.className = 'mg-gtitle';
+    title.id = 'mg-gtitle';
+    var body = document.createElement('p');
+    body.className = 'mg-gbody';
+    var row = document.createElement('div');
+    row.className = 'mg-grow';
+    var save = document.createElement('button');
+    save.type = 'button'; save.className = 'mg-gsave';
+    var disc = document.createElement('button');
+    disc.type = 'button'; disc.className = 'mg-gdisc';
+    var stay = document.createElement('button');
+    stay.type = 'button'; stay.className = 'mg-gstay';
+    var noteEl = document.createElement('p');
+    noteEl.className = 'mg-gnote'; noteEl.hidden = true;
+
+    row.appendChild(save); row.appendChild(disc); row.appendChild(stay);
+    card.appendChild(title); card.appendChild(body); card.appendChild(row); card.appendChild(noteEl);
+    box.appendChild(card);
+    document.body.appendChild(box);
+    box.setAttribute('aria-labelledby', 'mg-gtitle');
+    els = { title: title, body: body, save: save, disc: disc, stay: stay, note: noteEl };
+
+    save.addEventListener('click', saveThenLeave);
+    disc.addEventListener('click', function () { leave(); });
+    stay.addEventListener('click', function () { close(); });
+    box.addEventListener('click', function (e) { if (e.target === box) close(); });
+    document.addEventListener('keydown', function (e) {
+      if (box.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    }, true);
+  }
+
+  function open() { build(); box.hidden = false; paint(); try { els.save.focus(); } catch (e) {} }
+  function close() { pending = null; note = ''; busy = false; if (box) box.hidden = true; }
+
+  // the parent-frame listeners must go when this frame does, or a dead frame keeps blocking the app
+  function detach() {
+    try { topWin.removeEventListener('beforeunload', onUnload); } catch (e) {}
+    try { if (topDoc !== document) topDoc.removeEventListener('click', onDocClick, true); } catch (e) {}
+  }
+
+  function leave() {
+    var p = pending;
+    close();
+    bypass = true;
+    dirty = false;
+    detach();
+    try {
+      if (p && p.el && p.el.tagName === 'A') { topWin.location.href = p.el.href; return; }
+      if (p && p.el && p.el.click) { p.el.click(); return; }
+    } catch (e) {}
+    setTimeout(function () { bypass = false; }, 0);
+  }
+
+  // the editor's own save is Ctrl+S; the wrapper picks the exported file up from there
+  function saveThenLeave() {
+    if (busy) return;
+    busy = true; note = '';
+    paint();
+    var tries = 0;
+    function fire() {
+      try {
+        var cv = document.getElementById('photocraft_canvas');
+        if (!cv) return false;
+        try { cv.focus(); } catch (e) {}   // the editor only takes the shortcut when it has focus
+        cv.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 's', code: 'KeyS', keyCode: 83, which: 83,
+          ctrlKey: true, bubbles: true, cancelable: true, composed: true
+        }));
+        return true;
+      } catch (e) { return false; }
+    }
+    var fired = fire();
+    var started = Date.now();
+    (function poll() {
+      if (!dirty) { busy = false; leave(); return; }
+      var waited = Date.now() - started;
+      if (waited > 2000 && tries < 2) { tries += 1; fire(); }   // one retry, then report
+      if (waited > 15000) {
+        busy = false;
+        note = s('failed');
+        paint();
+        return;
+      }
+      setTimeout(poll, 150);
+    })();
+    if (!fired) { busy = false; note = s('failed'); paint(); }
+  }
+
+  function onUnload(e) {
+    if (!dirty || bypass) return;
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  }
+
+  function navOf(e) {
+    var t = e.target;
+    if (!t || !t.closest) return null;
+    var btn = t.closest('.aist-navbtn,.aist-navtool');
+    if (btn) return { el: btn };
+    var a = t.closest('a[href]');
+    if (a && !a.hasAttribute('download') && !a.hasAttribute('data-mg-own')) {
+      var h = a.getAttribute('href') || '';
+      if (h && !/^(blob:|javascript:|#)/i.test(h)) return { el: a };
+    }
+    return null;
+  }
+
+  function onDocClick(e) {
+    if (bypass || !dirty) return;
+    var p = navOf(e);
+    if (!p) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    pending = p;
+    open();
+  }
+
+  // the canvas is where every edit happens: touching it after a save means work to protect
+  function onCanvasInput(e) {
+    if (!hasDoc) return;
+    var t = e.target;
+    if (!t || t.id !== 'photocraft_canvas') return;
+    dirty = true;
+  }
+
+  function onDrop(e) {
+    var t = e.target;
+    if (!t || t.id !== 'photocraft_canvas') return;
+    if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    hasDoc = true;
+    dirty = true;
+  }
+
+  function install() {
+    document.addEventListener('click', onDocClick, true);
+    if (topDoc !== document) topDoc.addEventListener('click', onDocClick, true);
+    document.addEventListener('pointerdown', onCanvasInput, true);
+    document.addEventListener('pointerup', onCanvasInput, true);
+    document.addEventListener('keydown', onCanvasInput, true);
+    document.addEventListener('wheel', onCanvasInput, true);
+    document.addEventListener('drop', onDrop, true);
+    topWin.addEventListener('beforeunload', onUnload);
+    window.addEventListener('pagehide', detach);
+    window.addEventListener('unload', detach);
+  }
+
+  window.mgGuard = {
+    opened: function () { hasDoc = true; dirty = true; },
+    reopened: function () { hasDoc = true; dirty = false; },
+    saved: function () { dirty = false; },
+    dirty: function () { return dirty; }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
+  else install();
+})();
+</script>
+
 </body>
 </html>
