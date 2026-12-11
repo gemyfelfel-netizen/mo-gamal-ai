@@ -7652,8 +7652,8 @@ function vsFailModal(msg){
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       '<div style="font-size:13px;font-weight:600;color:#ffd479">'+esc(m)+'</div>'+
       '<div style="font-size:12px;color:var(--muted)">'+(enR
-        ? 'Try again, or use WebM: same picture and same quality, and it does not depend on the H.264 encoder.'
-        : 'جرّب تاني، أو استخدم WebM — نفس الفيديو ونفس الجودة، ومش بيعتمد على مشفّر H.264.')+'</div>'+
+        ? 'Try again, or use WebM: the same project with the same resolution, frame rate, quality and range you chose, in a format that does not need the H.264 encoder.'
+        : 'جرّب تاني، أو استخدم WebM — نفس المشروع، وبنفس الدقة ومعدل الإطارات والجودة والنطاق اللي اخترتهم، بصيغة مش محتاجة مشفّر H.264.')+'</div>'+
     '</div>',
     footer:[
       {label: enR?'Try again':'جرّب تاني', primary:true, onClick:c=>{ c(); try{ exportDialog(); }catch(e){} }},
@@ -7661,9 +7661,53 @@ function vsFailModal(msg){
       {label: enR?'Close':'إغلاق', onClick:c=>c()}
     ]});
 }
-function openExportAsWebM(){
+/* Reopen the download dialog with the settings the failed or cancelled attempt used, so the next
+   screen cannot contradict the sentence that sent him there. */
+function vsReopenExport(carry, forceWebM){
+  const o=(carry && typeof EXPORT!=='undefined' && EXPORT && EXPORT.opts) ? EXPORT.opts : null;
   try{ const b=document.getElementById('btnExport'); if(b) b.click(); }catch(e){}
-  setTimeout(()=>{ try{ const s=document.getElementById('exFmt'); if(s){ s.value='2'; s.dispatchEvent(new Event('change')); } }catch(e){} },300);
+  setTimeout(()=>{
+    try{
+      const set=(id,val)=>{
+        const el=document.getElementById(id); if(!el||val==null) return;
+        if(el.tagName==='SELECT'){
+          if([...el.options].some(x=>x.value===String(val))){ el.value=String(val); el.dispatchEvent(new Event('change')); }
+        } else { el.value=String(val); el.dispatchEvent(new Event('input')); }
+      };
+      const f=document.getElementById('exFmt');
+      if(forceWebM && f){
+        const opt=[...f.options].find(x=>/WebM/i.test(x.textContent||''));
+        if(opt){ f.value=opt.value; f.dispatchEvent(new Event('change')); }
+      }
+      if(o){
+        set('exRes',o.h); set('exFps',o.fps); set('exABit',o.audioBitrate);
+        if(o.bitrate!=null){ const q=document.getElementById('exQ');
+          if(q){
+            if([...q.options].some(x=>x.value===String(o.bitrate))) set('exQ',o.bitrate);
+            else { set('exQ','custom'); set('exBit',o.bitrate); }
+          }
+        }
+        set('exFrom',o.from); set('exTo',o.to); set('exName',o.name);
+      }
+      try{ if(typeof refreshEncLine==='function') refreshEncLine(); }catch(e){}
+    }catch(e){}
+  },320);
+}
+function openExportAsWebM(){ vsReopenExport(true,true); }
+/* The visitor's own cancel is not a failure: no encoder text, no blame, no "try again" as if
+   something broke. */
+function vsCancelModal(){
+  vsKillModal();
+  const enR=(typeof AISEN==='function')?AISEN():false;
+  openModal({title: enR?'Download cancelled':'تم إلغاء الداونلود', wide:false, body:
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+      '<div style="font-size:13px;font-weight:600">'+(enR?'You stopped it. No file was saved.':'وقفت الداونلود بنفسك، ومفيش ملف اتحفظ.')+'</div>'+
+      '<div style="font-size:12px;color:var(--muted)">'+(enR?'You can start it again whenever you want.':'تقدر تبدأه تاني وقت ما تحب.')+'</div>'+
+    '</div>',
+    footer:[
+      {label: enR?'Open download settings':'افتح إعدادات الداونلود', primary:true, onClick:c=>{ c(); try{ vsReopenExport(true,false); }catch(e){} }},
+      {label: enR?'Close':'إغلاق', onClick:c=>c()}
+    ]});
 }
 async function exportOfflineMP4(opts){
   try{
@@ -7676,7 +7720,8 @@ async function exportOfflineMP4(opts){
     EXPORT.running=false; EXPORT.silent=false;
     try{ for(const [,el] of pool){ if(el && el.dataset && el.dataset.vsWasUnmuted){ el.muted=false; delete el.dataset.vsWasUnmuted; } } }catch(_){}
     try{ syncAll(cur,false); renderFrame(cur); }catch(_){}
-    vsFailModal('حصل خطأ أثناء التصدير: '+((e&&e.message)||e));
+    if(EXPORT.userCancel) vsCancelModal();
+    else vsFailModal('حصل خطأ أثناء التصدير: '+((e&&e.message)||e));
     return null;
   }
 }
@@ -7689,7 +7734,7 @@ async function exportOfflineMP4Inner(opts){
   const T1=Math.max(T0+0.2, Math.min(duration(), opts.to==null?duration():opts.to));
   const ar=P.width/P.height, EXD=dimsForShort(opts.h,ar), W=EXD.w, H=EXD.h;
   const fps=Math.max(1,Math.min(120,parseInt(opts.fps,10)||30));
-  EXPORT.running=true; EXPORT.cancel=false; EXPORT.opts=opts; EXPORT.n=0; EXPORT.dropped=0; EXPORT.err=null;
+  EXPORT.running=true; EXPORT.cancel=false; EXPORT.userCancel=false; EXPORT.opts=opts; EXPORT.n=0; EXPORT.dropped=0; EXPORT.err=null;
   EXPORT.canvas=document.createElement('canvas'); EXPORT.canvas.width=W; EXPORT.canvas.height=H;
   EXPORT.ctx=EXPORT.canvas.getContext('2d',{alpha:false});
   /* Deadlines.
@@ -7709,7 +7754,8 @@ async function exportOfflineMP4Inner(opts){
     EXPORT.cancel=true; EXPORT.running=false;
     try{ clearInterval(stallW); }catch(e){}
     try{ if(encRef && encRef.state!=='closed') encRef.close(); }catch(e){}
-    try{ vsFailModal('التصدير وقف عند خطوة: '+name+'. جرّب تاني، ولو حصل تاني اقفل التابات التانية.'); }catch(e){}
+    try{ if(EXPORT.userCancel) vsCancelModal();
+         else vsFailModal('التصدير وقف عند خطوة: '+name+'. جرّب تاني، ولو حصل تاني اقفل التابات التانية.'); }catch(e){}
     return '__STEP_FAIL__';
   };
   const stepAwait=async(p,name,ms)=>{
@@ -7798,7 +7844,7 @@ async function exportOfflineMP4Inner(opts){
       '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted2)"><span id="exPct">0%</span><span id="exRem">—</span><span id="exTime">0:00 / '+fmtShort(targetDur)+'</span></div>'+
       '<div style="font-size:11px;color:var(--muted2)">'+W+'×'+H+' · '+fps+' fps · H.264 · MP4</div>'+
     '</div>',
-    footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.cancel=true; c(); }}]});
+    footer:[{label:'إلغاء',onClick:(c)=>{ EXPORT.userCancel=true; EXPORT.cancel=true; c(); }}]});
   EXPORT.t0=performance.now();
   const vSamples=[]; let desc=null;
   const enc=new VideoEncoder({
@@ -7921,7 +7967,8 @@ async function exportOfflineMP4Inner(opts){
   try{ syncAll(cur,false); renderFrame(cur); }catch(e){}
   EXPORT.running=false;
   if(EXPORT.cancel || EXPORT.err || !vSamples.length || !desc){
-    if(EXPORT.err) vsFailModal(EXPORT.err);
+    if(EXPORT.userCancel) vsCancelModal();
+    else if(EXPORT.err) vsFailModal(EXPORT.err);
     else vsKillModal();
     return null;
   }
