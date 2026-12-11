@@ -930,6 +930,10 @@ svg{display:block}
 #dpVersionList{display:grid;gap:8px}
 #dpVersionList .dpRow>div{min-width:0}
 #dpVStatus:empty{display:none}
+#dpMediaList{display:grid;gap:8px}
+#dpMediaList .dpRow>div{min-width:0;flex:1}
+#dpMediaStatus:empty{display:none}
+.dpMediaHelp{font-size:12px;line-height:1.5}
 @media(max-width:620px){#btnProjectCopies{order:-1;flex:none;min-width:36px;padding:0 5px;height:34px;font-size:11px}#btnProjectCopies .ico{display:none}}
 </style>
 </head>
@@ -12379,6 +12383,112 @@ async function dpShow(){
     if(!$("#modalWrap.on #dpVSave")) return;
     if(DP.busy){ e.preventDefault(); e.stopImmediatePropagation(); }
     else if(e.key!=="Escape") e.stopImmediatePropagation();
+  },true);
+})();
+
+/* ======================= SHARED MEDIA LIBRARY ======================= */
+(function(){
+  const text=dpText, libraryKey="msSharedMedia";
+  const fileKind=f=>{
+    if(/^(image\/(png|jpeg|webp|gif|avif)|video\/(webm|mp4|quicktime)|audio\/[^ ]+)$/.test(f.type)) return f.type.split("/")[0];
+    if(f.type&&f.type!=="application/octet-stream") return "";
+    if(/\.(png|jpe?g|webp|gif|avif)$/i.test(f.name)) return "image";
+    if(/\.(webm|mp4|mov)$/i.test(f.name)) return "video";
+    if(/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(f.name)) return "audio";
+    return "";
+  };
+  function store(edit){
+    return new Promise(resolve=>{
+      let tx;
+      try{
+        tx=DB.db.transaction("kv","readwrite");
+        const kv=tx.objectStore("kv"), q=kv.get(libraryKey);
+        tx.oncomplete=()=>resolve(true); tx.onabort=()=>resolve(false);
+        q.onsuccess=()=>{try{ kv.put(edit(q.result||[]),libraryKey); }catch(e){tx.abort();}};
+      }catch(e){ if(tx) tx.abort(); resolve(false); }
+    });
+  }
+  const kindLabel=k=>k==="image"?text("صورة","Image"):k==="video"?text("فيديو","Video"):text("صوت","Audio");
+  async function insert(row,project){
+    const blob=row.blob;
+    if(row.kind==="audio"){
+      const raw=await blob.arrayBuffer(), buf=await actx().decodeAudioData(raw.slice(0));
+      if(project!==S.proj) throw Error("project changed");
+      setProjectAudio(buf,row.name,bufToB64(raw));
+      return;
+    }
+    const src=row.kind==="image"?await fileToDataURL(blob):URL.createObjectURL(blob);
+    try{
+      if(row.kind==="image"){
+        const image=new Image(); image.src=src; await image.decode();
+        if(project!==S.proj) throw Error("project changed");
+        const id=crypto.randomUUID(), scale=Math.min(project.w*.6/image.naturalWidth,project.h*.6/image.naturalHeight);
+        ASSETS.set(id,{kind:"image",src});
+        addObject(baseObj("image",{name:row.name,assetId:id,x:project.w/2,y:project.h/2,w:Math.max(1,Math.round(image.naturalWidth*scale)),h:Math.max(1,Math.round(image.naturalHeight*scale))}));
+      }else{
+        const meta=await hoProbeVideo(src);
+        if(project!==S.proj) throw Error("project changed");
+        const o=addVideoObj(src,row.name,meta.dur,meta.w,meta.h);
+        DP.urls.set(src,blob); S.sel=o.id; pushHistory(); renderAll(true);
+      }
+    }catch(e){ if(row.kind==="video") URL.revokeObjectURL(src); throw e; }
+  }
+  async function show(){
+    if(DP.busy) return;
+    const project=S.proj;
+    let rows=await idbGet(libraryKey)||[];
+    if(project!==S.proj||!$("#modalWrap.on #dpMedia")) return;
+    render("");
+    async function run(work,ok,fail){
+      if(DP.busy) return;
+      DP.busy=true;
+      const controls=$$("#modal button,#dpMediaFiles"); controls.forEach(b=>b.disabled=true);
+      $("#dpMediaStatus").textContent=text("لحظة…","Working…");
+      try{ await work(); render(ok); }
+      catch(e){ $("#dpMediaStatus").textContent=fail; controls.forEach(b=>b.disabled=false); }
+      finally{ DP.busy=false; }
+    }
+    function render(status){
+      const modal=$("#modal");
+      modal.innerHTML='<h3>'+esc(text("مكتبة الوسائط","Media library"))+'</h3><div class="mb"><div class="dpMediaHelp">'+esc(text("استخدم نفس الصور والفيديو والصوت في أي مشروع موشن في هذا المتصفح. إضافة ملف للمكتبة لا تضيفه للمشروع.","Reuse images, video and audio across Motion Studio projects in this browser. Adding a file to the library does not insert it into the project."))+'</div><input id="dpMediaFiles" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/*" multiple hidden><div id="dpMediaList">'+(rows.length?rows.map((r,i)=>'<div class="dpRow"><div><bdi>'+esc(r.name)+'</bdi><br><small>'+esc(kindLabel(r.kind))+'</small></div><button class="tbtn" type="button" data-media-use="'+i+'">'+esc(text("استخدم","Use"))+'</button><button class="tbtn" type="button" data-media-remove="'+i+'" aria-label="'+esc(text("حذف من المكتبة: ","Remove from library: ")+r.name)+'">'+esc(text("حذف","Remove"))+'</button></div>').join(""):'<div>'+esc(text("المكتبة فاضية. أضف ملفات من جهازك.","No files yet. Add files from your device."))+'</div>')+'</div><div id="dpMediaStatus" role="status"></div></div><div class="mf"><button class="tbtn primary" type="button" id="dpMediaAdd">'+esc(text("إضافة ملفات","Add files"))+'</button><button class="tbtn" type="button" id="dpMediaBack">'+esc(text("رجوع للمشاريع","Back to projects"))+'</button></div>';
+      $("#dpMediaStatus").textContent=status;
+      $("#dpMediaBack").onclick=()=>dpShow();
+      $("#dpMediaAdd").onclick=()=>$("#dpMediaFiles").click();
+      $("#dpMediaFiles").onchange=e=>{
+        const files=[...e.target.files];e.target.value="";
+        if(!files.length)return;
+        const add=files.map(f=>({id:crypto.randomUUID(),name:f.name,kind:fileKind(f),blob:f}));
+        if(add.some(r=>!r.kind||!r.blob.size)){
+          $("#dpMediaStatus").textContent=text("اختر ملفات صور أو فيديو أو صوت صالحة.","Choose non-empty supported image, video or audio files."); return;
+        }
+        run(async()=>{if(!await store(list=>add.concat(list)))throw Error("storage");rows=await idbGet(libraryKey)||[];},text("اتضافت الملفات للمكتبة.","Files added to the library."),text("تعذر الحفظ في هذا المتصفح.","Could not save to this browser's storage."));
+      };
+      $$("[data-media-remove]",modal).forEach(b=>b.onclick=()=>{
+        const row=rows[+b.dataset.mediaRemove];
+        if(!confirm(text("حذف الملف من المكتبة؟ الملفات المستخدمة في المشاريع مش هتتحذف.","Remove this file from the library? Copies already in projects are not removed."))) return;
+        run(async()=>{if(!await store(list=>list.filter(r=>r.id!==row.id))) throw Error("storage");rows=await idbGet(libraryKey)||[];},text("اتحذف من المكتبة.","Removed from the library."),text("تعذر حذف الملف.","Could not remove the file."));
+      });
+      $$("[data-media-use]",modal).forEach(b=>b.onclick=()=>{
+        const row=rows[+b.dataset.mediaUse];
+        if(row.kind==="audio"&&S.proj.audio&&!confirm(text("استبدال الصوت الحالي في المشروع؟","Replace this project's current audio?"))) return;
+        run(async()=>{await insert(row,project); if(!DP.id) DP.id=crypto.randomUUID(); scheduleSave();},text("اتضاف الملف للمشروع.","Media added to this project."),text("تعذر فتح الملف. جرّب ملف تاني.","Could not open this file. Try another file."));
+      });
+      $("#dpMediaAdd").focus({preventScroll:true});
+    }
+  }
+  const projects=dpShow;
+  dpShow=async function(){
+    await projects();
+    const footer=$("#modalWrap.on #dpGo")?.parentElement;
+    if(!footer||$("#dpMedia"))return;
+    const b=document.createElement("button");b.type="button";b.id="dpMedia";b.className="tbtn";b.textContent=text("مكتبة الوسائط","Media library");b.onclick=show;
+    footer.insertBefore(b,$("#dpClose"));
+  };
+  $("#btnProjectCopies").onclick=dpShow;
+  document.addEventListener("keydown",e=>{
+    if(!$("#modalWrap.on #dpMediaAdd"))return;
+    if(DP.busy){e.preventDefault();e.stopImmediatePropagation();}
+    else if(e.key!=="Escape")e.stopImmediatePropagation();
   },true);
 })();
 })();
