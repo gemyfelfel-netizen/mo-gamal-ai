@@ -7634,6 +7634,10 @@ async function exportSteppedWebM(opts){
 }
 
 /* opts: {from,to,h,fps,bitrate,name}  -> video-only MP4 (audio needs an AAC encoder) */
+function openExportAsWebM(){
+  try{ const b=document.getElementById('btnExport'); if(b) b.click(); }catch(e){}
+  setTimeout(()=>{ try{ const s=document.getElementById('exFmt'); if(s){ s.value='2'; s.dispatchEvent(new Event('change')); } }catch(e){} },300);
+}
 async function exportOfflineMP4(opts){
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return null; }
   if(!P.clips.length){ toast('لا يوجد شيء للداونلود','err'); return null; }
@@ -7646,14 +7650,101 @@ async function exportOfflineMP4(opts){
   EXPORT.running=true; EXPORT.cancel=false; EXPORT.opts=opts; EXPORT.n=0; EXPORT.dropped=0; EXPORT.err=null;
   EXPORT.canvas=document.createElement('canvas'); EXPORT.canvas.width=W; EXPORT.canvas.height=H;
   EXPORT.ctx=EXPORT.canvas.getContext('2d',{alpha:false});
-  try{ await ensureAllFonts(); }catch(e){}
+  /* Deadlines.
+     Every await on the MP4 path gets its own twelve second deadline and its own Arabic name, so a
+     hang says which stage hung instead of counting down forever. The watchdog is the backstop for
+     anything that slips past the named awaits: if no stage has moved for ten seconds it stops the
+     export and reports the stage that was last entered. */
+  let encRef=null;
+  const DL_MS=12000;
+  const stepTo=(name)=>{
+    EXPORT.lastStep=name; EXPORT.lastProgressAt=performance.now();
+    try{ const st=document.getElementById('exStage'); if(st) st.textContent=name+'…'; }catch(e){}
+  };
+  const stepTick=()=>{ EXPORT.lastProgressAt=performance.now(); };
+  const stepFail=(name)=>{
+    EXPORT.err='التصدير وقف عند خطوة: '+name+' — أوقفته بدل ما يفضل معلق';
+    EXPORT.cancel=true; EXPORT.running=false;
+    try{ clearInterval(stallW); }catch(e){}
+    try{ if(encRef && encRef.state!=='closed') encRef.close(); }catch(e){}
+    try{ toast('وقفت التصدير. الخطوة اللي وقفت هي «'+name+'». جرّب تاني، ولو حصل تاني اقفل التابات التانية.','err'); }catch(e){}
+    return '__STEP_FAIL__';
+  };
+  const stepAwait=async(p,name,ms)=>{
+    stepTo(name);
+    let to=null;
+    const lim=new Promise((_,rej)=>{ to=setTimeout(()=>rej(new Error('DEADLINE:'+name)), ms||DL_MS); });
+    try{
+      return await Promise.race([Promise.resolve(p), lim]);
+    }catch(e){
+      const m=String(e&&e.message||e);
+      if(m.indexOf('DEADLINE:')===0) return stepFail(name);
+      throw e;
+    }finally{ if(to) clearTimeout(to); }
+  };
+  EXPORT.lastStep='بداية التصدير'; EXPORT.lastProgressAt=performance.now();
+  const stallW=setInterval(()=>{
+    if(!EXPORT.running) return;
+    if(performance.now()-(EXPORT.lastProgressAt||0)<10000) return;
+    clearInterval(stallW);
+    stepFail(EXPORT.lastStep||'خطوة مش معروفة');
+  },500);
+  /* Pre-flight.
+     A software H.264 encoder can accept frames and then stop emitting, and no loop we write can
+     tell that apart from a slow machine until it has wasted his time. So before the export starts
+     we ask the browser two things: can it encode this configuration at all, and does it say the
+     encoder is power efficient (which is how Chrome reports hardware acceleration). Software only
+     means no MP4 here: the page says so, in Arabic, and points at WebM instead of hanging. */
+  const preflight=async()=>{
+    const cfgq={codec:AIS_ENC.h264codec||'avc1.640028', width:W, height:H,
+                bitrate:opts.bitrate||6000000, framerate:fps,
+                latencyMode:'realtime', avc:{format:'avc'}};
+    let supported=null;
+    try{ const s=await stepAwait(VideoEncoder.isConfigSupported(cfgq),'فحص دعم تشفير H.264'); if(s==='__STEP_FAIL__') return 'FAIL'; supported=!!s.supported; }
+    catch(e){ supported=false; }
+    let powerEfficient=null;
+    try{
+      const info=await stepAwait(navigator.mediaCapabilities.encodingInfo({type:'record', video:{
+        contentType:'video/mp4; codecs="avc1.640028"', width:W, height:H,
+        bitrate:opts.bitrate||6000000, framerate:fps}}),'فحص تسريع العتاد');
+      if(info!=='__STEP_FAIL__' && info && typeof info.powerEfficient==='boolean') powerEfficient=info.powerEfficient;
+    }catch(e){ powerEfficient=null; }
+    try{ console.info('[vs-mp4-preflight] supported',supported,'powerEfficient',powerEfficient,'W',W,'H',H,'fps',fps); }catch(e){}
+    if(!supported){
+      openModal({title:'المتصفح مش قادر يشفر MP4 بالحجم ده', wide:false, body:
+        '<div style="display:flex;flex-direction:column;gap:10px">'+
+          '<div style="font-size:13px;font-weight:600;color:#ffd479">المتصفح ده ما يقدرش يشفر H.264 بحجم '+W+'×'+H+'. فمش هبدأ تصدير MP4 أصلاً.</div>'+
+          '<div style="font-size:12px;color:var(--muted)">استخدم WebM — نفس الفيديو ونفس الجودة، وهيشتغل على الجهاز ده.</div>'+
+        '</div>',
+        footer:[{label:'افتح إعدادات WebM', onClick:(c)=>{ c(); openExportAsWebM(); }},
+                {label:'إغلاق', onClick:(c)=>c()}]});
+      EXPORT.running=false; clearInterval(stallW);
+      return 'STOP';
+    }
+    if(powerEfficient===false){
+      openModal({title:'تصدير MP4 مش موثوق على الجهاز ده', wide:false, body:
+        '<div style="display:flex;flex-direction:column;gap:10px">'+
+          '<div style="font-size:13px;font-weight:600;color:#ffd479">الجهاز ده بيشفّر H.264 برمجياً بس، من غير تسريع عتاد. التشفير البرمجي ده بيسيب الإطارات ومش بيرجّع مخرَج، والتصدير بيقف في النص. فمش هبدأ وأخليك تستنى.</div>'+
+          '<div style="font-size:12px;color:var(--muted)">استخدم WebM — بيطلع نفس الفيديو بنفس الجودة، ومش بيعتمد على تشفير H.264.</div>'+
+        '</div>',
+        footer:[{label:'افتح إعدادات WebM', onClick:(c)=>{ c(); openExportAsWebM(); }},
+                {label:'إغلاق', onClick:(c)=>c()}]});
+      EXPORT.running=false; clearInterval(stallW);
+      return 'STOP';
+    }
+    return 'OK';
+  };
+  { const pf=await preflight(); if(pf!=='OK') return null; }
+  { const r=await stepAwait(ensureAllFonts(),'تجهيز الخطوط'); if(r==='__STEP_FAIL__') return null; }
   seek(T0);
-  const warm=await warmSources(12000);
+  const warm=await stepAwait(warmSources(12000),'تجهيز المقاطع');
+  if(warm==='__STEP_FAIL__') return null;
   if(!warm){ EXPORT.running=false; toast('تعذر تجهيز بعض المقاطع — لن أُصدّر فيديو أسود','err'); return null; }
   const cfg={codec:AIS_ENC.h264codec||'avc1.640028', width:W, height:H,
              bitrate:opts.bitrate||6000000, framerate:fps,
              latencyMode:'realtime', avc:{format:'avc'}};
-  let ok=true; try{ const s=await VideoEncoder.isConfigSupported(cfg); ok=!!s.supported; }catch(e){ ok=false; }
+  let ok=true; try{ const s=await stepAwait(VideoEncoder.isConfigSupported(cfg),'فحص دعم تشفير H.264');
+    if(s==='__STEP_FAIL__') return null; ok=!!s.supported; }catch(e){ ok=false; }
   if(!ok){ EXPORT.running=false; toast('المتصفح ما يقدرش يشفر H.264 بالحجم ده','err'); return null; }
   const targetDur=T1-T0;
   openModal({title:'جارٍ تجهيز الملف…', wide:false, body:
@@ -7679,6 +7770,7 @@ async function exportOfflineMP4(opts){
     error:e=>{ EXPORT.err=String(e&&e.message||e); }
   });
   enc.configure(cfg);
+  encRef=enc;
   const N=Math.max(1, Math.round(targetDur*fps));
   const stepUs=Math.round(1e6/fps);
   /* Playback-driven capture.
@@ -7734,8 +7826,9 @@ async function exportOfflineMP4(opts){
   let seekRetried=0;
   for(let i=0;i<NSTEP && !EXPORT.cancel && !EXPORT.err;i++){
     const t=Math.min(T1-1e-4, T0+i/fps);
-    let bad=await settle(t);
-    if(bad){ seekRetried++; bad=await settle(t); }
+    let bad=await stepAwait(settle(t),'قراءة إطار من المصدر');
+    if(bad==='__STEP_FAIL__') return null;
+    if(bad){ seekRetried++; bad=await stepAwait(settle(t),'إعادة قراءة الإطار من المصدر'); if(bad==='__STEP_FAIL__') return null; }
     if(bad){
       EXPORT.err='الإطار عند الثانية '+t.toFixed(2)+' مش جاهز بعد المحاولة التانية — وقفت التصدير بدل ما أكرر صورة غلط';
       break;
@@ -7765,11 +7858,13 @@ async function exportOfflineMP4(opts){
       }
     }
     if(EXPORT.err) break;
+    stepTick();
     offlineProgUI(Math.min(1,(i+1)/NSTEP), i/fps, targetDur);
   }
   console.info('[vs-mp4-stepped] frames',capTimes.length,'of',NSTEP,'seekRetried',seekRetried,'ms',Math.round(performance.now()-wall0));
+  clearInterval(stallW);
   try{ pause(); }catch(e){}
-  try{ await enc.flush(); }catch(e){}
+  { const fl=await stepAwait(enc.flush(),'إنهاء تشفير الفيديو'); if(fl==='__STEP_FAIL__') return null; }
   try{ enc.close(); }catch(e){}
   /* put the source elements back the way the preview expects them */
   EXPORT.silent=false;
@@ -7813,10 +7908,12 @@ async function exportOfflineMP4(opts){
   if(opts.audio!==false && window.VS_MP4AUDIO){
     try{
       const st=$('#exStage'); if(st) st.textContent='تجهيز الصوت…';
-      const mix=await VS_MP4AUDIO.mix(T0, T1, 48000);
+      const mix=await stepAwait(VS_MP4AUDIO.mix(T0, T1, 48000),'خلط الصوت');
+      if(mix==='__STEP_FAIL__') return null;
       if(mix){
         if(st) st.textContent='تشفير الصوت (Opus)…';
-        audioTrack=await VS_MP4AUDIO.encode(mix, opts.audioBitrate||128000);
+        audioTrack=await stepAwait(VS_MP4AUDIO.encode(mix, opts.audioBitrate||128000),'تشفير الصوت AAC');
+        if(audioTrack==='__STEP_FAIL__') return null;
       }
       if(!audioTrack) audioNote='لم أضف الصوت: المتصفح ده ما بيعملش ترميز صوت (AAC ولا Opus).';
     }catch(e){ audioTrack=null; audioNote='تعذر تجهيز الصوت: '+((e&&e.message)||e); }
@@ -7831,6 +7928,7 @@ async function exportOfflineMP4(opts){
   const DECL=fps;
   const lastCapT=capTimes.length?capTimes[capTimes.length-1]:targetDur;
   const capFps=capTimes.length/Math.max(0.001, lastCapT);
+  stepTo('تجميع الملف');
   const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples, timescale:TSV, deltas:vDeltas}, audioTrack);
   const blob=new Blob([bytes],{type:'video/mp4'});
   EXPORT.blob=blob;
