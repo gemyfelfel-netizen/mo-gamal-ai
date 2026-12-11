@@ -10841,6 +10841,8 @@ function openProjectSettings(){
       P.fps=parseInt($('#psFps').value,10)||30;
       $('#ratioSel').value=P.aspect;
       dirty=true; fitStage(); renderAll(); scheduleAutosave(); c();
+      /* the same question the ratio dropdown asks: a new shape leaves every clip mismatched */
+      if(typeof askRefitOnAspect==='function'){ try{ askRefitOnAspect(ASPECTS[P.aspect]?P.aspect:(P.width+'×'+P.height)); }catch(e){} }
     }}],
     onOpen:()=>{ const a=$('#psAspect'); a.onchange=()=>{ if(a.value!=='custom'&&ASPECTS[a.value]){ $('#psW').value=ASPECTS[a.value][0]; $('#psH').value=ASPECTS[a.value][1]; } }; }
   });
