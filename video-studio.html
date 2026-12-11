@@ -3626,7 +3626,50 @@ function exportFail(title, detail){
     footer:[{label:'إغلاق', primary:true, onClick:function(c){ c(); }}]});
   toast(title,'err');
 }
+/* ---------------- وسايط ناقصة: الرفض بدل ملف ناقص ---------------- */
+function missingClipMedia(){
+  const out=[], seen=new Set();
+  for(const c of P.clips){
+    if(!c.mediaId || seen.has(c.mediaId)) continue;
+    seen.add(c.mediaId);
+    const m=mediaById(c.mediaId);
+    const have = blobs.has(c.mediaId) && !(m && m.missing);
+    if(!have) out.push(String((m && m.name) || c.name || 'مقطع'));
+  }
+  return out;
+}
+function exportRefused(names){
+  const ar=n=>String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+  const shown=names.slice(0,8).map(n=>'<li>'+esc(n)+'</li>').join('');
+  const more=names.length>8?'<div style="opacity:.7;margin-top:6px">وغيرهم '+ar(names.length-8)+'</div>':'';
+  openModal({
+    title:'الداونلود متوقف',
+    body:'<div style="line-height:2"><b>'+ar(names.length)+' '+(names.length===1?'مقطع وسيطه مش موجود':'مقاطع وسايطها مش موجودة')+
+      '</b>، فمش بنعمل ملف ناقص من غيرهم.<div style="margin-top:6px">رجّع الملفات دي من «مكتبة الوسايط» أو استوردها تاني، وبعدين نزّل الفيديو:</div>'+
+      '<ul style="margin:8px 0 0;padding-inline-start:20px">'+shown+'</ul>'+more+'</div>',
+    footer:[{label:'تمام',primary:true,onClick:c=>c()}]
+  });
+  try{ toast('الداونلود متوقف: فيه مقاطع وسايطها مش موجودة','err'); }catch(e){}
+}
+/* الاستعادة بتتقال بس لما المحرر نفسه يعرض المشروع، مش لما السجل يقول إنه موجود */
+function editorShowsProject(){
+  try{
+    if(!P || !P.name) return false;
+    const pn=$('#projName'); if(pn && pn.value!==P.name) return false;
+    const lanes=document.querySelector('#tlInner')||document.querySelector('#tlLanes');
+    if(!lanes) return false;
+    if(P.clips.length && !lanes.querySelectorAll('.clip').length) return false;
+    return true;
+  }catch(e){ return false; }
+}
+function claimRestore(okMsg, failMsg){
+  if(editorShowsProject()){ try{ toast(okMsg,'ok'); }catch(e){} return true; }
+  try{ toast(failMsg||'المشروع اتقرأ لكن المحرر ما عرضوش — افتحه من «مشاريعي»','err'); }catch(e){}
+  return false;
+}
 async function runExport(opts, retry){
+  const miss=missingClipMedia();
+  if(miss.length){ exportRefused(miss); return; }
   /* the offline MP4 writer is a different engine: hand it the same options */
   if(opts && opts.offline && typeof exportOfflineMP4==='function') return exportOfflineMP4(opts);
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
@@ -4827,7 +4870,7 @@ async function openSnapshots(){
         P=migrate(clone(rec.data));
         pool.clear();
         afterRestore(); persist(true); closeAllModals();
-        toast('تمت استعادة نسخة '+new Date(rec.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),'ok');
+        claimRestore('تمت استعادة نسخة '+new Date(rec.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),'النسخة اتقرأت بس المحرر ما عرضهاش — جرّب تاني');
       });
       $$('[data-snapdown]').forEach(b=>b.onclick=async ()=>{
         let rec=null;
@@ -11280,7 +11323,7 @@ async function boot(){
   $('#tlZoom').value=String(Math.round(pps));
   renderAll(); fitStage(); updateHistoryUI();
   try{ razorInit(); razorShow(true); }catch(e){}
-  setSaveState('saved', loaded?'تم استعادة المشروع':'جاهز');
+  setSaveState('saved','جاهز');
   try{ homeInit(); if(location.hash!=='#editor') homeShow(); }catch(e){ console.warn('home init failed',e); }
   if(!db) toast('التخزين الدائم غير متاح في هذا السياق — لن تُحفظ الملفات','err');
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
@@ -11292,7 +11335,7 @@ async function boot(){
   setTimeout(fitStage, 600);
   window.addEventListener('load', fitStage);
   requestAnimationFrame(loop);
-  if(loaded) toast('تم استعادة آخر مشروع','ok');
+  if(loaded) claimRestore('تم استعادة آخر مشروع','تم قراءة آخر مشروع، بس المحرر ما عرضوش — افتحه من «مشاريعي»');
 }
 
 /* ---------------- test / debug hooks (harmless, read-mostly) ---------------- */
