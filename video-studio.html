@@ -459,6 +459,91 @@ body.lay-port #timeline{max-height:34vh}
   }catch(e){}
 })();
 </script>
+<style id="vsPhone2">
+/* ============================================================
+   PHONE SHELL (<=900px) — the editor as an app, not a squeezed desktop.
+   Preview on top, timeline under it, and the media library and the inspector
+   become drawers that slide in from the sides with one tap. A thumb bar sits
+   on the bottom edge with the four things a phone user needs. Nothing here
+   applies above 900px: the desktop layout is untouched.
+   ============================================================ */
+@media (max-width:900px){
+  html,body{height:100%!important;overflow:hidden!important}
+  #app{height:100dvh!important;min-height:0!important;max-height:100dvh!important;overflow:hidden!important}
+  #main{display:flex!important;flex-direction:column!important;min-height:0!important;flex:1 1 auto!important;overflow:hidden!important}
+  #stageWrap{order:1!important;flex:1 1 auto!important;min-height:0!important;width:100%!important}
+  #timeline{order:2!important;flex:0 0 auto!important;height:34vh!important;max-height:34vh!important;min-height:120px!important;margin-bottom:58px!important}
+  #library,#inspector{position:fixed!important;top:0!important;bottom:0!important;width:min(92vw,400px)!important;
+    max-width:none!important;z-index:70!important;display:flex!important;flex-direction:column!important;
+    background:var(--panel)!important;transition:transform .22s ease!important;will-change:transform}
+  #library{inset-inline-start:0!important;transform:translateX(-104%)!important;border-inline-end:1px solid var(--line2)!important}
+  #inspector{inset-inline-end:0!important;transform:translateX(104%)!important;border-inline-start:1px solid var(--line2)!important}
+  body.ph-lib #library{transform:none!important}
+  body.ph-insp #inspector{transform:none!important}
+  #inspBody{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:auto!important}
+  #library .lib-body,#library .lib-list{min-height:0!important}
+  #phScrim{position:fixed!important;inset:0!important;background:rgba(3,8,14,.58)!important;z-index:65!important;
+    opacity:0;pointer-events:none;transition:opacity .2s}
+  body.ph-lib #phScrim,body.ph-insp #phScrim{opacity:1!important;pointer-events:auto!important}
+  #phBar{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:64!important;
+    display:flex!important;gap:6px!important;align-items:center!important;height:calc(58px + env(safe-area-inset-bottom))!important;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;
+    background:linear-gradient(180deg,rgba(10,18,28,.92),rgba(6,12,20,.98))!important;border-top:1px solid var(--line2)!important}
+  #phBar button{flex:1 1 0!important;height:42px!important;font-size:12px!important;border-radius:10px!important;
+    display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+    border:1px solid var(--line2)!important;background:var(--panel2)!important;color:var(--text)!important}
+  #phBar button:active{background:var(--panel3)!important}
+  #phBar button.on{background:var(--acc,#3b82f6)!important;color:#04121f!important;font-weight:700!important}
+  #phClose{position:absolute!important;top:6px!important;inset-inline-end:8px!important;z-index:5!important;
+    width:34px!important;height:34px!important;border-radius:9px!important;font-size:17px!important;line-height:1!important;
+    border:1px solid var(--line2)!important;background:var(--panel3)!important;color:#fff!important}
+  #library,#inspector{padding-top:0!important}
+}
+@media (min-width:901px){ #phBar,#phScrim,#phClose{display:none!important} }
+</style>
+<script>
+(function(){
+  var PH='(max-width:900px)';
+  function ph(){ try{ return window.matchMedia(PH).matches; }catch(e){ return false; } }
+  function build(){
+    if(document.getElementById('phBar')) return;
+    var app=document.getElementById('app'); if(!app) return;
+    var scrim=document.createElement('div'); scrim.id='phScrim'; app.appendChild(scrim);
+    var bar=document.createElement('div'); bar.id='phBar';
+    bar.innerHTML='<button id="phLib" type="button">المكتبة</button>'+
+                  '<button id="phInsp" type="button">الخصائص</button>'+
+                  '<button id="phPlay" type="button">تشغيل</button>'+
+                  '<button id="phDl" type="button">الداونلود</button>';
+    app.appendChild(bar);
+    ['library','inspector'].forEach(function(id){
+      var host=document.getElementById(id); if(!host||host.querySelector('#phClose')) return;
+      var b=document.createElement('button'); b.id='phClose'; b.type='button'; b.textContent='×';
+      b.setAttribute('aria-label','إغلاق'); host.appendChild(b);
+    });
+    function sync(){
+      document.body.classList.toggle('ph-lib', !!document.body.classList.contains('ph-lib'));
+      var l=document.getElementById('phLib'), i=document.getElementById('phInsp');
+      if(l) l.classList.toggle('on', document.body.classList.contains('ph-lib'));
+      if(i) i.classList.toggle('on', document.body.classList.contains('ph-insp'));
+    }
+    function closeAll(){ document.body.classList.remove('ph-lib','ph-insp'); sync(); }
+    bar.addEventListener('click',function(e){
+      var t=e.target.closest('button'); if(!t) return;
+      if(t.id==='phLib'){ var on=document.body.classList.contains('ph-lib'); closeAll(); if(!on){ document.body.classList.add('ph-lib'); sync(); } }
+      else if(t.id==='phInsp'){ var on2=document.body.classList.contains('ph-insp'); closeAll(); if(!on2){ document.body.classList.add('ph-insp'); sync(); } }
+      else if(t.id==='phPlay'){ var p=document.getElementById('btnPlay'); if(p) p.click(); }
+      else if(t.id==='phDl'){ closeAll(); var x=document.getElementById('btnExport'); if(x) x.click(); }
+    });
+    scrim.addEventListener('click',closeAll);
+    document.addEventListener('click',function(e){ var c=e.target.closest&&e.target.closest('#phClose'); if(c) closeAll(); },true);
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeAll(); });
+    document.body.classList.add('ph-ready');
+    sync();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',build); else build();
+  setTimeout(build,700);
+})();
+</script>
 <style id="vsGlass">
 /* ============================================================
    GLASS SURFACES — the top bar, the two side panels and the dialogs become frosted glass.
