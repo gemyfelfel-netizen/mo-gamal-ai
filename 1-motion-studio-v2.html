@@ -8100,6 +8100,11 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     stats.painted++;
     if(videoTrack&&videoTrack.__manual&&videoTrack.readyState==="live"){ try{ videoTrack.requestFrame(); }catch(e){} }
   };
+  /* The stepped path below is the primary exporter. When it throws, this function deliberately
+     falls through to the MediaRecorder path further down, which is a live fallback and not dead
+     code: it was observed taking over on its own when the gate was mis-wired, and it produced a
+     playable file instead of failing. Do not delete the recorder path without replacing that
+     fallback, and never let either path hand over a file whose frame count was not checked. */
   const canStep=fmt==="webm"&&typeof VideoEncoder!=="undefined"&&typeof window.createWebMWriter==="function"&&(!hasAudio||typeof AudioEncoder!=="undefined");
   const cleanup=()=>{
     clearTimeout(stopTimer); stopTimer=null;
