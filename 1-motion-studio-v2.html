@@ -7434,7 +7434,7 @@ function openExportModal(){
     $("#exResRow").style.display=gif?"none":"";
     $("#exFpsRow").style.display=gif?"":"";
   };
-  $("#exFmt").onchange=note; note();
+  $("#exFmt").onchange=note; note(); scheduleMotionScan();
   $("#exCancel").onclick=()=>{ $("#modalWrap").classList.remove("on"); };
   $("#exGo").onclick=()=>startExport();
 }
@@ -8011,11 +8011,10 @@ async function exportVideoRec2(fmt,size,fps,setProg){
       stats.delivered=probe.frames;
       setProg(tt/dur,t("exporting")+" "+Math.round(tt/dur*100)+"%");
       if(tt>=dur) break;
-      if(elapsed>800&&stats.delivered<Math.max(3,Math.floor(stats.painted*0.25))) throw noFrames();
+      if(elapsed>800&&stats.delivered===0) throw noFrames();
       next=Math.max(next+1,Math.floor(elapsed/interval)+1);
       await wait(Math.max(0,t0+next*interval-performance.now()));
     }
-    if(!EXPORT.abort&&!exportError&&stats.delivered<Math.max(4,Math.floor(stats.painted*0.35))) throw noFrames();
     if(!EXPORT.abort&&!exportError){
       for(let tail=0;tail<3;tail++){
         await wait(interval);
@@ -8030,6 +8029,9 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     if(exportError) throw exportError;
     const blob=new Blob(chunks,{type:rec.mimeType||mime});
     if(!blob.size) throw noFrames();
+    /* The delivery probe watches a video element, so a busy main thread can under-count it.
+       Only treat a thin frame count as a failure when the recording is almost empty too. */
+    if(stats.delivered<Math.max(3,Math.floor(stats.painted*0.12))&&blob.size<20000) throw noFrames();
     if(!await exportVideoPlayable(blob,dur)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
     return {blob,mime};
   };
@@ -8108,6 +8110,7 @@ function openExportModal(){
        '<span class="mini">→</span>'+
        '<input id="exTo" type="number" min="0" max="'+dur+'" step="0.1" value="'+r2(to0)+'">'+
        '<button class="sbtn" id="exAll">'+L2("الكل","All")+'</button></span></div>'+
+     '<div class="mini" id="exMotion"></div>'+
      '<div class="row"><span class="lbl">'+L2("الجودة","Quality")+'</span><select id="exQ" style="flex:1">'+
        '<option value="1.5">'+L2("عالية","High")+'</option><option value="1" selected>'+L2("عادية","Normal")+'</option>'+
        '<option value="0.6">'+L2("خفيفة","Light")+'</option></select></div>'+
@@ -8132,8 +8135,9 @@ function openExportModal(){
     if(to<=f) to=Math.min(S.proj.duration,f+0.2);
     $("#exDur").textContent=fmtT(f)+" → "+fmtT(to);
     const len=$("#exLen"); if(len) len.textContent=r2(Math.max(0,to-f))+L2(" ث","s");
+    scheduleMotionScan();
   };
-  $("#exFmt").onchange=note; note();
+  $("#exFmt").onchange=note; note(); scheduleMotionScan();
   $("#exFrom").oninput=syncDur; $("#exTo").oninput=syncDur; syncDur();
   $("#exAll").onclick=()=>{ $("#exFrom").value=0; $("#exTo").value=r2(S.proj.duration); syncDur(); };
   $("#exPng").onclick=()=>exportFramePNG();
@@ -8178,6 +8182,73 @@ async function startExport(){
 
 window.EXR=EXR;
 window.exportFramePNG=exportFramePNG;
+
+/* Finds the last moment in a range where the picture actually changes, so the export dialog can
+   say when the end of a range has no movement. It only warns; the range is never changed for you. */
+let motionScanToken=0;
+async function lastMotionTime(from,to){
+  const W=128,H=72;
+  const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const g=c.getContext("2d",{willReadFrequently:true});
+  const span=Math.max(0.1,to-from);
+  const step=Math.max(0.1,Math.min(0.25,span/150));
+  const times=[];
+  for(let t=from;t<to-1e-6;t+=step) times.push(t);
+  times.push(to);
+  let prev=null,last=from;
+  const keepFrom=EXR.from;
+  EXR.from=0;
+  try{
+  for(let i=0;i<times.length;i++){
+    drawFrameTo(c,times[i]);
+    const d=g.getImageData(0,0,W,H).data;
+    if(prev){
+      let diff=0;
+      for(let q=0;q<d.length;q+=4){
+        if(Math.abs(d[q]-prev[q])+Math.abs(d[q+1]-prev[q+1])+Math.abs(d[q+2]-prev[q+2])>18) diff++;
+      }
+      if(diff>12) last=times[i];
+    }
+    prev=d;
+    if(EXPORT&&EXPORT.active) break;
+    if(i%25===24) await new Promise(r=>setTimeout(r));
+  }
+  }finally{ EXR.from=keepFrom; }
+  return last;
+}
+function scheduleMotionScan(){
+  const el=$("#exMotion"); if(!el) return;
+  if(EXPORT&&EXPORT.active) return;
+  const token=++motionScanToken;
+  const f=clamp(parseFloat($("#exFrom").value)||0,0,S.proj.duration);
+  let to=clamp(parseFloat($("#exTo").value)||0,0,S.proj.duration);
+  if(!(to>f)) to=S.proj.duration;
+  el.textContent=""; el.style.color="";
+  clearTimeout(el._t);
+  el._t=setTimeout(async()=>{
+    let last=f;
+    try{ last=await lastMotionTime(f,to); }catch(e){ return; }
+    if(token!==motionScanToken) return;
+    if(last<=f+0.001){
+      if(to-f<=0.5) return;
+      el.style.color="#ffcf7a";
+      el.textContent=L2("مفيش أي حركة في النطاق ده كله — الفيديو هيطلع ثابت","Nothing in this range moves — the video will be a still image");
+      return;
+    }
+    const still=to-last;
+    if(still<=0.5) return;
+    const endT=Math.min(to,last+1/30);
+    el.style.color="#ffcf7a";
+    el.textContent=L2("آخر "+r2(still)+" ث من النطاق مفيهاش حركة — الحركة بتخلص عند "+r2(endT)+" ث",
+                      "The last "+r2(still)+" s of this range has no movement — the animation ends at "+r2(endT)+" s");
+    const b=document.createElement("button");
+    b.type="button"; b.className="sbtn"; b.id="exMotionShort";
+    b.textContent=L2("اقصر النطاق لـ "+r2(endT)+" ث","Shorten the range to "+r2(endT)+" s");
+    b.onclick=()=>{ $("#exTo").value=r2(endT); $("#exTo").dispatchEvent(new Event("input")); };
+    el.append(" ",b);
+  },320);
+}
+
 window.openExportModal=openExportModal;
 window.startExport=startExport;
 /* ============================== PLUGINS ==============================
