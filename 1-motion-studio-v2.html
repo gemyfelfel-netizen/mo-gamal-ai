@@ -8033,6 +8033,15 @@ async function exportVideoRec2(fmt,size,fps,setProg){
        Only treat a thin frame count as a failure when the recording is almost empty too. */
     if(stats.delivered<Math.max(3,Math.floor(stats.painted*0.12))&&blob.size<20000) throw noFrames();
     if(!await exportVideoPlayable(blob,dur)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
+    setProg(0.98,L2("بنتأكد من عدد الإطارات…","Checking how many frames went in…"));
+    const wantFrames=Math.max(1,Math.round(dur*fps));
+    const gotFrames=await countBlobFrames(blob,Math.round(dur*1000));
+    stats.blobFrames=gotFrames; stats.wantFrames=wantFrames;
+    if(gotFrames<wantFrames*0.6){
+      const pct=Math.max(1,Math.round(gotFrames/wantFrames*100));
+      throw new Error(L2("الملف اللي اتعمل فيه "+gotFrames+" إطار بس، والنطاق محتاج حوالي "+wantFrames+" ("+pct+"%). الفيديو كان هيطلع ناقص حركة، فمش هعرضه عليك.",
+                          "This file has only "+gotFrames+" frames, and the range needs about "+wantFrames+" ("+pct+"%). The video would be missing movement, so it is not offered as ready."));
+    }
     return {blob,mime};
   };
   try{
@@ -8182,6 +8191,39 @@ async function startExport(){
 
 window.EXR=EXR;
 window.exportFramePNG=exportFramePNG;
+
+/* Play the finished file back and count the frames it actually presents. A file can carry the
+   right duration and almost no frames, and only a frame count catches that. */
+function countBlobFrames(blob,maxMs){
+  return new Promise(resolve=>{
+    const url=URL.createObjectURL(blob);
+    const v=document.createElement("video");
+    v.muted=true; v.playsInline=true; v.preload="auto";
+    v.style.cssText="position:fixed;left:-4px;top:0;width:2px;height:2px;opacity:.01;pointer-events:none";
+    document.body.appendChild(v);
+    let frames=0, done=false, timer=0;
+    const finish=()=>{
+      if(done) return; done=true;
+      clearTimeout(timer);
+      let quality=0;
+      try{ if(v.getVideoPlaybackQuality) quality=v.getVideoPlaybackQuality().totalVideoFrames||0; }catch(e){}
+      try{ v.pause(); v.removeAttribute("src"); v.load(); }catch(e){}
+      try{ v.remove(); }catch(e){}
+      try{ URL.revokeObjectURL(url); }catch(e){}
+      resolve(Math.max(frames,quality));
+    };
+    v.onerror=finish;
+    v.onended=finish;
+    const count=()=>{ if(done) return; frames++; if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(count); };
+    v.onloadeddata=()=>{
+      if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(count);
+      timer=setTimeout(finish,Math.max(2000,(maxMs||8000)+4000));
+      v.play().catch(()=>{});
+    };
+    v.src=url;
+  });
+}
+
 
 /* Finds the last moment in a range where the picture actually changes, so the export dialog can
    say when the end of a range has no movement. It only warns; the range is never changed for you. */
