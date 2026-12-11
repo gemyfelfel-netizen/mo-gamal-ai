@@ -87,6 +87,7 @@
   <div class="logo">M</div>
   <div class="brand"><b>Mo Gamal AI — المحرر الاحترافي</b><span>FilmCraft من ArtCraft · نسخة تجريبية (بيتا)</span></div>
   <div class="spacer"></div>
+    <button type="button" class="btn" id="mg-tools-top">الأدوات</button>
   <button type="button" class="btn round" id="again" title="اقرا المقدمة تاني" aria-expanded="true">؟</button>
   <a class="btn" href="artcraft.html">عن الأدوات دي</a>
   <a class="btn primary" href="index.html">رجوع للمشاريع</a>
@@ -529,6 +530,18 @@
       p.appendChild(b); p.appendChild(sp); els.rows.appendChild(p);
     }
     if (btn) btn.textContent = s('btn');
+    try {
+      var tb = document.getElementById('mg-tools-top');
+      if (!tb) {
+        var sp = document.querySelector('.spacer');
+        if (sp && sp.parentNode) {
+          tb = document.createElement('button');
+          tb.type = 'button'; tb.className = 'btn'; tb.id = 'mg-tools-top';
+          sp.parentNode.insertBefore(tb, sp.nextSibling);
+        }
+      }
+      if (tb) tb.textContent = s('btn');
+    } catch (e) {}
   }
   function build() {
     if (box) return;
@@ -550,6 +563,16 @@
     document.body.appendChild(box);
     els = { title: title, lead: lead, rows: rows, note: note };
     try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
+    try {
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        if (!t.closest('#mg-tools-top')) return;
+        ev.preventDefault();
+        box.hidden = !box.hidden;
+        if (!box.hidden) paint();
+      }, true);
+    } catch (e) {}
     paint();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
