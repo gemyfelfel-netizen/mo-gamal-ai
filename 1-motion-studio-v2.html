@@ -7988,6 +7988,403 @@ window.createWebMWriter=function(o){
 
 /* Deterministic export: step the clock and encode each frame instead of recording the canvas
    in real time. A slow machine then costs time, not frames. */
+(function(root){
+  const te=new TextEncoder();
+  function u8(n){ return Uint8Array.of(n&0xFF); }
+  function u16(n){ return Uint8Array.of((n>>>8)&0xFF, n&0xFF); }
+  function u32(n){ return Uint8Array.of((n>>>24)&0xFF,(n>>>16)&0xFF,(n>>>8)&0xFF,n&0xFF); }
+  function u64(n){ return [u32(Math.floor(n/4294967296)), u32(n>>>0)]; }
+  function cat(parts){ let len=0; for(const p of parts) len+=p.length; const out=new Uint8Array(len); let o=0; for(const p of parts){ out.set(p,o); o+=p.length; } return out; }
+  function box(type, ...payload){ const body=cat(payload); return cat([u32(body.length+8), te.encode(type), body]); }
+  function fullbox(type, version, flags, ...payload){ return box(type, u8(version), u8((flags>>>16)&0xFF), u8((flags>>>8)&0xFF), u8(flags&0xFF), ...payload); }
+  const MATRIX=[0x00010000,0,0,0,0x00010000,0,0,0,0x40000000];
+
+  function mvhd(timescale, duration, nextTrackId){
+    return fullbox('mvhd',0,0, u32(0), u32(0), u32(timescale), u32(duration),
+      u32(0x00010000), u16(0x0100), u16(0), u32(0), u32(0),
+      ...MATRIX.map(u32), new Uint8Array(24), u32(nextTrackId));
+  }
+  function tkhd(trackId, duration, width, height, isAudio){
+    const w=isAudio?0:Math.round(width*65536), h=isAudio?0:Math.round(height*65536);
+    return fullbox('tkhd',0,7, u32(0), u32(0), u32(trackId), u32(0), u32(duration),
+      new Uint8Array(8), u16(0), u16(0), u16(isAudio?0x0100:0), u16(0),
+      ...MATRIX.map(u32), u32(w), u32(h));
+  }
+  function mdhd(timescale, duration){
+    // language 'und'
+    return fullbox('mdhd',0,0, u32(0), u32(0), u32(timescale), u32(duration), u16(0x55C4), u16(0));
+  }
+  function hdlr(handler, name){
+    return fullbox('hdlr',0,0, u32(0), te.encode(handler), new Uint8Array(12), te.encode(name), u8(0));
+  }
+  function dinf(){ return box('dinf', fullbox('dref',0,0, u32(1), fullbox('url ',0,1))); }
+  function stbl(entry, samples, timescaleDelta, syncIdx, chunkOffset, deltas){
+    const sizes=cat(samples.map(s=>u32(s.data.length)));
+    /* one stts entry per run of equal durations; a variable-rate capture (the offline download
+       takes each frame as the page draws it) needs its real durations or the picture drifts */
+    let sttsBox;
+    if(deltas && deltas.length===samples.length){
+      const runs=[]; let curD=deltas[0], n=1;
+      for(let i=1;i<deltas.length;i++){ if(deltas[i]===curD) n++; else { runs.push([n,curD]); curD=deltas[i]; n=1; } }
+      runs.push([n,curD]);
+      sttsBox=fullbox('stts',0,0, u32(runs.length), ...runs.flatMap(r=>[u32(r[0]),u32(r[1])]));
+    } else {
+      sttsBox=fullbox('stts',0,0, u32(1), u32(samples.length), u32(timescaleDelta));
+    }
+    const parts=[
+      fullbox('stsd',0,0, u32(1), entry),
+      sttsBox,
+      fullbox('stsc',0,0, u32(1), u32(1), u32(samples.length), u32(1)),
+      fullbox('stsz',0,0, u32(0), u32(samples.length), sizes),
+      fullbox('stco',0,0, u32(1), u32(chunkOffset))
+    ];
+    // composition offsets: needed whenever decode order is not presentation order (B-frames).
+    if(samples.some(s=>s.pts!=null)){
+      const offs=samples.map((s,i)=>(s.pts!=null?s.pts-i*timescaleDelta:0));
+      if(offs.some(o=>o!==0)){
+        // run-length encode equal consecutive offsets
+        const runs=[]; let cur=offs[0], n=1;
+        for(let i=1;i<offs.length;i++){ if(offs[i]===cur) n++; else { runs.push([n,cur]); cur=offs[i]; n=1; } }
+        runs.push([n,cur]);
+        parts.splice(3,0, fullbox('ctts',0,0, u32(runs.length), ...runs.flatMap(r=>[u32(r[0]),u32(r[1]>>>0)])));
+      }
+    }
+    if(syncIdx && syncIdx.length && syncIdx.length<samples.length){
+      parts.splice(2,0, fullbox('stss',0,0, u32(syncIdx.length), ...syncIdx.map(i=>u32(i+1))));
+    }
+    return box('stbl', ...parts);
+  }
+  function avc1Entry(width,height,avcC){
+    return box('avc1',
+      new Uint8Array(6), u16(1),
+      new Uint8Array(16), u16(width), u16(height),
+      u32(0x00480000), u32(0x00480000), u32(0), u16(1),
+      new Uint8Array(32), u16(0x0018), u16(0xFFFF),
+      box('avcC', avcC));
+  }
+  function esds(asc, avgBitrate){
+    const dsi=box('', new Uint8Array(0)); // placeholder, replaced below
+    const dsiBytes=cat([u8(0x05), descLen(asc.length), asc]);
+    const dcd=cat([u8(0x04), descLen(13+dsiBytes.length), u8(0x40), u8(0x15),
+      new Uint8Array(3), u32(Math.max(avgBitrate,1)), u32(Math.max(avgBitrate,1)), dsiBytes]);
+    const es=cat([u8(0x03), descLen(3+dcd.length), u16(1), u8(0), dcd]);
+    const sl=cat([u8(0x06), descLen(1), u8(0x02)]);
+    return fullbox('esds',0,0, es, sl);
+  }
+  function descLen(n){ // expandable length, always 4 bytes for simplicity
+    return new Uint8Array([0x80|((n>>>21)&0x7F), 0x80|((n>>>14)&0x7F), 0x80|((n>>>7)&0x7F), n&0x7F]);
+  }
+  function mp4aEntry(sampleRate, channels, asc, bitrate){
+    return box('mp4a',
+      new Uint8Array(6), u16(1), new Uint8Array(8),
+      u16(channels), u16(16), u16(0), u16(0),
+      u32(sampleRate*65536),
+      esds(asc, bitrate));
+  }
+  /* Opus inside an MP4 sample entry (the encapsulation Chrome, Firefox, VLC and Android read).
+     dOps carries the pre-skip the decoder must drop, the input rate and the channel mapping. */
+  function opusEntry(sampleRate, channels){
+    const dOps=box('dOps', u8(0), u8(channels||2), u16(312), u32(sampleRate||48000), u16(0), u8(0));
+    return box('Opus',
+      new Uint8Array(6), u16(1),
+      u16(0), u16(0), u32(0),
+      u16(channels||2), u16(16), u16(0), u16(0),
+      u32((sampleRate||48000)*65536),
+      dOps);
+  }
+  function trak(kind, opts, samples, timescale, duration, delta, entry, syncIdx, chunkOffset, deltas){
+    const isAudio=kind==='soun';
+    const mdia=box('mdia',
+      mdhd(timescale, duration),
+      hdlr(kind, isAudio?'SoundHandler':'VideoHandler'),
+      box('minf', isAudio?fullbox('smhd',0,0,u16(0),u16(0)):fullbox('vmhd',0,1,u16(0),u16(0),u16(0),u16(0)),
+        dinf(), stbl(entry, samples, delta, syncIdx, chunkOffset, deltas)));
+    return box('trak', tkhd(opts.trackId, duration, opts.width, opts.height, isAudio), mdia);
+  }
+
+  /* video: {width,height,avcC,samples:[{data,key}],fps}
+     audio: {sampleRate,channels,asc,samples:[{data}],bitrate}  (optional)
+     Returns Uint8Array. */
+  function buildMP4(video, audio){
+    const TS=1000;
+    const vSamples=video.samples;
+    // exact frame timing: timescale = fps*1000, one tick every 1000 units
+    const vDeltas=(video.deltas && video.deltas.length===vSamples.length)?video.deltas:null;
+    const vTS=vDeltas?Math.max(1, Math.round(video.timescale||90000)):((video.timescale&&video.delta)?video.timescale:Math.max(1, Math.round((video.fps||30)*1000)));
+    const vDelta=vDeltas?1:((video.timescale&&video.delta)?video.delta:1000);
+    const vDur=vDeltas?vDeltas.reduce((a,b)=>a+b,0):vSamples.length*vDelta;
+    const sync=[]; vSamples.forEach((s,i)=>{ if(s.key) sync.push(i); });
+    const tracks=[];
+    let trackId=1;
+    const vEntry=avc1Entry(video.width, video.height, video.avcC);
+    const vOffsetRef={};
+    tracks.push({kind:'vide', samples:vSamples, timescale:vTS, duration:vDur, delta:vDelta, deltas:vDeltas,
+      entry:vEntry, sync:sync, opts:{trackId:trackId++, width:video.width, height:video.height}, offsetRef:vOffsetRef});
+    if(audio && audio.samples && audio.samples.length){
+      const aTS=audio.sampleRate;
+      // one packet per sample: 960 Opus samples at 48 kHz, 1024 for AAC
+      const aDelta=(audio.codec==='opus')?960:1024;
+      const aDur=audio.samples.length*aDelta;
+      const aEntry=(audio.codec==='opus')
+        ? opusEntry(audio.sampleRate, audio.channels||2)
+        : mp4aEntry(audio.sampleRate, audio.channels||2, audio.asc, audio.bitrate||128000);
+      tracks.push({kind:'soun', samples:audio.samples, timescale:aTS, duration:aDur, delta:aDelta,
+        entry:aEntry,
+        sync:null, opts:{trackId:trackId++, width:0, height:0}, offsetRef:{}});
+    }
+    const ftyp=box('ftyp', te.encode('isom'), u32(512), te.encode('isom'), te.encode('iso2'), te.encode('avc1'), te.encode('mp41'));
+    // mdat holds every sample of every track, in track order
+    /* Streaming mux: samples arrive as Blobs, so nothing is concatenated into one giant array.
+       Only sizes are needed for the sample tables and the offsets, and the mdat box is composed
+       from the Blob parts, which the browser can spill to disk instead of holding in the heap. */
+    const sizeOf=s=>(s.size!=null?s.size:((s.data&&s.data.length)||0));
+    const viewOf=t=>t.samples.map(s=>({key:s.key, data:{length:sizeOf(s)}}));
+    const mdatParts=tracks.flatMap(t=>t.samples.map(s=>(s.data instanceof Blob)?s.data:new Blob([s.data])));
+    const mdatSize=mdatParts.reduce((a,b)=>a+b.size,0)+8;
+    const mdat=new Blob([u32(mdatSize), te.encode('mdat'), ...mdatParts]);
+    let cursor=ftyp.length+8;
+    for(const t of tracks){ t.offsetRef.value=cursor; cursor+=t.samples.reduce((a,s)=>a+sizeOf(s),0); }
+    const maxDur=Math.max(...tracks.map(t=>Math.round(t.duration*TS/t.timescale)));
+    const traks=tracks.map(t=>trak(t.kind, t.opts, viewOf(t), t.timescale, Math.round(t.duration), t.delta, t.entry, t.sync, t.offsetRef.value, t.deltas));
+    const moov=box('moov', mvhd(TS, maxDur, trackId), ...traks);
+    return new Blob([ftyp, mdat, moov]);
+  }
+  root.buildMP4=buildMP4; root.MS_MP4={build:buildMP4};
+})(typeof window!=='undefined'?window:globalThis);
+(function(){
+  var CAP=null;
+  function mp4AudioCapable(){
+    if(CAP) return CAP;
+    CAP=(async function(){
+      if(!window.AudioEncoder || !AudioEncoder.isConfigSupported) return false;
+      try{
+        var r=await AudioEncoder.isConfigSupported({codec:'opus', sampleRate:48000, numberOfChannels:2, bitrate:128000});
+        return !!r.supported;
+      }catch(e){ return false; }
+    })();
+    return CAP;
+  }
+  async function encodeOpusBuffer(buf, bitrate){
+    if(!buf) return null;
+    var ok = await mp4AudioCapable();
+    if(!ok) return null;
+    var sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels||1);
+    var cfg = {codec:'opus', sampleRate:sr, numberOfChannels:ch, bitrate:Math.max(32000, bitrate||128000)};
+    var samples = [];
+    var enc = new AudioEncoder({
+      output:function(chunk){ var d=new Uint8Array(chunk.byteLength); chunk.copyTo(d); samples.push({data:d}); },
+      error:function(){}
+    });
+    enc.configure(cfg);
+    var frame = Math.round(sr * 0.02);
+    var chans = [];
+    for(var k=0;k<ch;k++) chans.push(buf.getChannelData(k));
+    for(var off=0; off<buf.length; off+=frame){
+      var n = Math.min(frame, buf.length - off);
+      var planar = new Float32Array(n * ch);
+      for(var k2=0;k2<ch;k2++){ planar.set(chans[k2].subarray(off, off+n), k2*n); }
+      var ad = new AudioData({format:'f32-planar', sampleRate:sr, numberOfFrames:n, numberOfChannels:ch,
+                              timestamp: Math.round(off / sr * 1e6), data:planar});
+      enc.encode(ad);
+      try{ ad.close(); }catch(e){}
+    }
+    await enc.flush();
+    try{ enc.close(); }catch(e){}
+    if(!samples.length) return null;
+    return {codec:'opus', samples:samples, sampleRate:sr, channels:ch, bitrate:cfg.bitrate};
+  }
+
+  /* AAC-LC from the browser's own encoder. MP4 is the format people share, and a share file
+     whose sound half the phones refuse is a trap: iPhone and WhatsApp play AAC, not Opus.
+     Nothing is bundled here, it is the same built-in encoder that makes the H.264 picture. */
+  var CAPA=null;
+  function aacCapable(){
+    if(CAPA) return CAPA;
+    CAPA=(async function(){
+      if(!window.AudioEncoder || !AudioEncoder.isConfigSupported) return false;
+      try{
+        var r=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2', sampleRate:48000, numberOfChannels:2, bitrate:160000});
+        return !!r.supported;
+      }catch(e){ return false; }
+    })();
+    return CAPA;
+  }
+  var ASC_IDX={96000:0,88200:1,64000:2,48000:3,44100:4,32000:5,24000:6,22050:7,16000:8,12000:9,11025:10,8000:11};
+  function aacASC(sr, ch){
+    var i=ASC_IDX[sr]; if(i==null) i=3;
+    var v=((2<<11)|(i<<7)|((ch&7)<<3)) & 0xFFFF;      // AAC-LC, this rate, this many channels
+    return new Uint8Array([(v>>8)&0xFF, v&0xFF]);
+  }
+  async function encodeAacBuffer(buf, bitrate){
+    if(!buf) return null;
+    if(!(await aacCapable())) return null;
+    var sr=buf.sampleRate, ch=Math.min(2, buf.numberOfChannels||1);
+    var cfg={codec:'mp4a.40.2', sampleRate:sr, numberOfChannels:ch, bitrate:Math.max(96000, bitrate||160000)};
+    var samples=[], asc=null;
+    var enc=new AudioEncoder({
+      output:function(chunk, meta){
+        var d=new Uint8Array(chunk.byteLength); chunk.copyTo(d); samples.push({data:d});
+        if(!asc && meta && meta.decoderConfig && meta.decoderConfig.description){
+          try{ asc=new Uint8Array(meta.decoderConfig.description); }catch(e){}
+        }
+      },
+      error:function(){}
+    });
+    enc.configure(cfg);
+    var frame=1024, chans=[];
+    for(var k=0;k<ch;k++) chans.push(buf.getChannelData(k));
+    for(var off=0; off<buf.length; off+=frame){
+      var n=Math.min(frame, buf.length-off);
+      var planar=new Float32Array(n*ch);
+      for(var k2=0;k2<ch;k2++){ planar.set(chans[k2].subarray(off, off+n), k2*n); }
+      var ad=new AudioData({format:'f32-planar', sampleRate:sr, numberOfFrames:n, numberOfChannels:ch,
+                            timestamp:Math.round(off/sr*1e6), data:planar});
+      enc.encode(ad); try{ ad.close(); }catch(e){}
+    }
+    await enc.flush(); try{ enc.close(); }catch(e){}
+    if(!samples.length) return null;
+    if(!asc) asc=aacASC(sr,ch);
+    return {codec:'aac', samples:samples, sampleRate:sr, channels:ch, bitrate:cfg.bitrate, asc:asc};
+  }
+  /* AAC first; Opus only when this browser has no AAC encoder, and the file then says so. */
+  async function encodeBuffer(buf, bitrate){
+    var a=null; try{ a=await encodeAacBuffer(buf, bitrate); }catch(e){ a=null; }
+    if(a) return a;
+    return await encodeOpusBuffer(buf, bitrate);
+  }
+  window.MS_MP4AUDIO={encode:encodeBuffer, aac:aacCapable};
+})();
+
+/* ===================== MP4 through the same stepped engine =====================
+   The recorder path races the clock: on a busy machine it hands over a file with fewer frames
+   than the project has (94 frames for a 4 second 30 fps piece, measured). MP4 now goes through
+   the same counted loop as WebM - draw frame i at i/fps, encode it, count it - and the muxer is
+   the one proved in the video studio. The queue is a throttle and never a verdict; the only real
+   abort is the flush deadline; and every failure names the step that stopped. */
+async function msMp4AudioBuffer(dur, SR){
+  const a=S.proj.audio;
+  if(!a || !AUD.ready || a.muted || !AUD.buf) return null;
+  const offset=a.inPoint+Math.max(0,EXR.from-a.start);
+  const delay=Math.max(0,a.start-EXR.from);
+  const len=Math.min(a.outPoint-offset, dur-delay);
+  if(!(len>0.05)) return null;
+  const CH=Math.min(2,Math.max(1,AUD.buf.numberOfChannels));
+  const total=Math.max(1,Math.floor(dur*SR));
+  const chans=[]; for(let c=0;c<CH;c++) chans.push(new Float32Array(total));
+  const srcs=[]; for(let c=0;c<CH;c++) srcs.push(AUD.buf.getChannelData(Math.min(c,AUD.buf.numberOfChannels-1)));
+  const sr0=AUD.buf.sampleRate, gain=(a.vol==null?1:a.vol);
+  const start=Math.floor(delay*SR), n=Math.min(Math.floor(len*SR), total-start);
+  for(let c=0;c<CH;c++){
+    const s=srcs[c], out=chans[c];
+    for(let k=0;k<n;k++){
+      const pos=(offset+k/SR)*sr0, i0=Math.floor(pos), fr=pos-i0;
+      const v0=s[Math.min(s.length-1,Math.max(0,i0))], v1=s[Math.min(s.length-1,Math.max(0,i0+1))];
+      out[start+k]=(v0+(v1-v0)*fr)*gain;
+    }
+  }
+  return {sampleRate:SR, numberOfChannels:CH, length:total, getChannelData:c=>chans[c]};
+}
+async function exportSteppedMP4(size,fps,dur,setProg,canvas,frame){
+  const N=Math.max(1,Math.round(dur*fps));
+  const W=canvas.width, H=canvas.height, TSV=90000;
+  const step=(name)=>{ try{ setProg(0,name); }catch(e){} };
+  const deadline=(p,name,ms)=>new Promise((res,rej)=>{
+    let done=false;
+    const t=setTimeout(()=>{ if(!done){ done=true; rej(new Error("DEADLINE:"+name)); } }, ms||20000);
+    Promise.resolve(p).then(v=>{ if(!done){ done=true; clearTimeout(t); res(v); } },
+                           e=>{ if(!done){ done=true; clearTimeout(t); rej(e); } });
+  });
+  const base=size.h>=2160?24e6:size.h>=1080?10e6:5e6;
+  const cfg={codec:"avc1.640028", width:W, height:H, bitrate:Math.round(base*(EXR.q||1)),
+             framerate:fps, latencyMode:"realtime", avc:{format:"avc"}};
+  let supported=false;
+  try{ const s=await deadline(VideoEncoder.isConfigSupported(cfg),"فحص دعم H.264",20000); supported=!!(s&&s.supported); }
+  catch(e){ supported=false; }
+  if(!supported) throw new Error(L2("المتصفح ده مش قادر يشفر MP4 بالحجم ده. جرّب WebM.","This browser cannot encode MP4 at this size. Use WebM."));
+  step(L2("تجهيز الصوت…","Preparing the sound…"));
+  let audioTrack=null;
+  try{
+    const buf=await msMp4AudioBuffer(dur,48000);
+    if(buf && window.MS_MP4AUDIO) audioTrack=await deadline(window.MS_MP4AUDIO.encode(buf,160000),"تشفير الصوت",40000);
+  }catch(e){ audioTrack=null; }
+  if(EXPORT.abort) return "aborted";
+  const samples=[]; let desc=null, encErr=null;
+  EXPORT.mp4Chunks=0;
+  const enc=new VideoEncoder({
+    output:(chunk,meta)=>{
+      try{
+        if(meta&&meta.decoderConfig&&meta.decoderConfig.description&&!desc) desc=new Uint8Array(meta.decoderConfig.description);
+        const b=new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+        samples.push({data:b, size:b.length, key:chunk.type==="key"});
+        EXPORT.mp4Chunks=(EXPORT.mp4Chunks||0)+1;
+        try{ window.__msMp4Chunks=EXPORT.mp4Chunks; }catch(e){}
+      }catch(e){ encErr=e; }
+    },
+    error:e=>{ encErr=e; }
+  });
+  enc.configure(cfg);
+  const keyEvery=Math.max(1,Math.round(fps*2)), tick=Math.max(1,Math.round(fps/4));
+  let stuck=false, waited=0;
+  const t0=performance.now();
+  try{
+    for(let i=0;i<N;i++){
+      if(EXPORT.abort) return "aborted";
+      if(encErr) throw encErr;
+      frame(i/fps);
+      const vf=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps), duration:Math.round(1e6/fps)});
+      enc.encode(vf,{keyFrame:i%keyEvery===0});
+      vf.close();
+      /* the queue is a throttle: it can only end the wait early, never the export */
+      if(!stuck && i<N-1 && enc.encodeQueueSize>6){
+        const w0=performance.now(); let seen=enc.encodeQueueSize, since=w0;
+        while(enc.encodeQueueSize>6 && !EXPORT.abort){
+          await new Promise(r=>setTimeout(r,50));
+          const q=enc.encodeQueueSize;
+          if(q!==seen){ seen=q; since=performance.now(); }
+          if(performance.now()-since>6000) break;
+          if(performance.now()-w0>15000) break;
+        }
+        waited+=performance.now()-w0;
+        if(waited>45000) stuck=true;
+      }
+      if(i%tick===0){ setProg(0.9*i/N, t("exporting")+" "+Math.round(i/N*100)+"%"); await new Promise(r=>setTimeout(r,0)); }
+    }
+    if(EXPORT.abort) return "aborted";
+    if(encErr) throw encErr;
+    /* The flush is the only real abort left, and it has to be about progress, not the clock: a
+       slow machine flushing a long project can take minutes and still be working. Wait as long as
+       chunks keep arriving; stop only after thirty seconds with nothing new out of the encoder. */
+    EXPORT.mp4Chunks=EXPORT.mp4Chunks||0; try{ window.__msMp4Chunks=EXPORT.mp4Chunks; }catch(e){}
+    {
+      let lastCount=(window.__msMp4Chunks||EXPORT.mp4Chunks||0), lastAt=performance.now(), flushDone=false, flushErr=null;
+      Promise.resolve(enc.flush()).then(()=>{ flushDone=true; }, e=>{ flushErr=e; flushDone=true; });
+      while(!flushDone){
+        await new Promise(r=>setTimeout(r,100));
+        if(EXPORT.abort){ try{ if(enc.state!=="closed") enc.close(); }catch(_){} return "aborted"; }
+        const now=(window.__msMp4Chunks||EXPORT.mp4Chunks||0);
+        if(now!==lastCount){ lastCount=now; lastAt=performance.now(); }
+        else if(performance.now()-lastAt>30000){
+          try{ if(enc.state!=="closed") enc.close(); }catch(_){}
+          throw new Error("DEADLINE:إنهاء تشفير الفيديو");
+        }
+      }
+      if(flushErr) throw flushErr;
+    }
+  }finally{
+    try{ if(enc.state!=="closed") enc.close(); }catch(e){}
+  }
+  if(EXPORT.abort) return "aborted";
+  if(!samples.length||!desc) throw new Error(L2("مفيش إطارات اتشفرت — وقفت التصدير.","No frames were encoded - the export stopped."));
+  setProg(0.96, L2("تجميع الملف…","Building the file…"));
+  await new Promise(r=>setTimeout(r,0));
+  const deltas=new Array(samples.length).fill(Math.max(1,Math.round(TSV/fps)));
+  const blob=window.MS_MP4.build(
+    {width:W, height:H, fps:fps, avcC:desc, samples:samples, timescale:TSV, deltas:deltas},
+    audioTrack || undefined);
+  if(!blob || !blob.size) throw new Error(L2("الملف طلع فاضي — وقفت التصدير.","The file came out empty - the export stopped."));
+  return {blob:blob, frames:samples.length, audio:audioTrack?audioTrack.samples.length:0, ms:Math.round(performance.now()-t0), mime:"video/mp4"};
+}
+
 async function exportStepped(size,fps,dur,setProg,canvas,draw){
   const N=Math.max(1,Math.round(dur*fps));
   const SR=48000;
@@ -8106,6 +8503,8 @@ async function exportVideoRec2(fmt,size,fps,setProg){
      playable file instead of failing. Do not delete the recorder path without replacing that
      fallback, and never let either path hand over a file whose frame count was not checked. */
   const canStep=fmt==="webm"&&typeof VideoEncoder!=="undefined"&&typeof window.createWebMWriter==="function"&&(!hasAudio||typeof AudioEncoder!=="undefined");
+  /* MP4 runs on the same counted loop, through the muxer ported from the video studio */
+  const canStepMp4=fmt==="mp4"&&typeof VideoEncoder!=="undefined"&&!!(window.MS_MP4&&window.MS_MP4.build)&&typeof exportSteppedMP4==="function";
   const cleanup=()=>{
     clearTimeout(stopTimer); stopTimer=null;
     if(probe){ probe.stop(); probe=null; }
@@ -8219,18 +8618,33 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     return {blob,mime};
   };
   try{
-    if(canStep){
+    if(canStep||canStepMp4){
       try{
-        const out=await exportStepped(size,fps,dur,setProg,canvas,frame);
+        const out=canStepMp4
+          ? await exportSteppedMP4(size,fps,dur,setProg,canvas,frame)
+          : await exportStepped(size,fps,dur,setProg,canvas,frame);
         if(out==="aborted"){ setProg(0,t("expCancel")); return; }
         stats.attempts.push({mode:"stepped",mime:out.mime,painted:out.frames,delivered:out.frames,ok:true});
         console.info("[export] stepped", out.frames, "frames,", out.audio, "audio blocks, in", out.ms, "ms");
-        download(out.blob,exportAsciiName("webm"));
+        download(out.blob,exportAsciiName(canStepMp4?"mp4":"webm"));
         const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
         setProg(1,t("expDone")+" · "+display);
         toast(t("toastExported"));
         return;
-      }catch(e){ console.warn("[export] stepped path failed, using the recorder", e&&e.message||e); }
+      }catch(e){
+        console.warn("[export] stepped path failed", e&&e.message||e);
+        /* For WebM the recorder is still a real fallback. For MP4 it is not: the recorder hands
+           over a file with fewer frames than the project has (93 for a 120 frame piece, measured),
+           which looks fine and is wrong. So an MP4 failure stops here and names the step that
+           stopped, instead of quietly producing a wrong file. */
+        if(canStepMp4){
+          const raw=String(e&&e.message||e);
+          const step=raw.indexOf("DEADLINE:")===0?raw.slice(9):raw;
+          throw new Error(raw.indexOf("DEADLINE:")===0
+            ? L2("التصدير وقف عند خطوة: "+step+".","The export stopped at this step: "+step+".")
+            : L2("التصدير وقف: "+step,"The export stopped: "+step));
+        }
+      }
     }
     await warmMotionEncoder(firstMime);
     if(webmMime!==firstMime) await warmMotionEncoder(webmMime);
