@@ -7105,11 +7105,22 @@ function exportDialog(){
     return fullbox('hdlr',0,0, u32(0), te.encode(handler), new Uint8Array(12), te.encode(name), u8(0));
   }
   function dinf(){ return box('dinf', fullbox('dref',0,0, u32(1), fullbox('url ',0,1))); }
-  function stbl(entry, samples, timescaleDelta, syncIdx, chunkOffset){
+  function stbl(entry, samples, timescaleDelta, syncIdx, chunkOffset, deltas){
     const sizes=cat(samples.map(s=>u32(s.data.length)));
+    /* one stts entry per run of equal durations; a variable-rate capture (the offline download
+       takes each frame as the page draws it) needs its real durations or the picture drifts */
+    let sttsBox;
+    if(deltas && deltas.length===samples.length){
+      const runs=[]; let curD=deltas[0], n=1;
+      for(let i=1;i<deltas.length;i++){ if(deltas[i]===curD) n++; else { runs.push([n,curD]); curD=deltas[i]; n=1; } }
+      runs.push([n,curD]);
+      sttsBox=fullbox('stts',0,0, u32(runs.length), ...runs.flatMap(r=>[u32(r[0]),u32(r[1])]));
+    } else {
+      sttsBox=fullbox('stts',0,0, u32(1), u32(samples.length), u32(timescaleDelta));
+    }
     const parts=[
       fullbox('stsd',0,0, u32(1), entry),
-      fullbox('stts',0,0, u32(1), u32(samples.length), u32(timescaleDelta)),
+      sttsBox,
       fullbox('stsc',0,0, u32(1), u32(1), u32(samples.length), u32(1)),
       fullbox('stsz',0,0, u32(0), u32(samples.length), sizes),
       fullbox('stco',0,0, u32(1), u32(chunkOffset))
@@ -7168,13 +7179,13 @@ function exportDialog(){
       u32((sampleRate||48000)*65536),
       dOps);
   }
-  function trak(kind, opts, samples, timescale, duration, delta, entry, syncIdx, chunkOffset){
+  function trak(kind, opts, samples, timescale, duration, delta, entry, syncIdx, chunkOffset, deltas){
     const isAudio=kind==='soun';
     const mdia=box('mdia',
       mdhd(timescale, duration),
       hdlr(kind, isAudio?'SoundHandler':'VideoHandler'),
       box('minf', isAudio?fullbox('smhd',0,0,u16(0),u16(0)):fullbox('vmhd',0,1,u16(0),u16(0),u16(0),u16(0)),
-        dinf(), stbl(entry, samples, delta, syncIdx, chunkOffset)));
+        dinf(), stbl(entry, samples, delta, syncIdx, chunkOffset, deltas)));
     return box('trak', tkhd(opts.trackId, duration, opts.width, opts.height, isAudio), mdia);
   }
 
@@ -7185,15 +7196,16 @@ function exportDialog(){
     const TS=1000;
     const vSamples=video.samples;
     // exact frame timing: timescale = fps*1000, one tick every 1000 units
-    const vTS=(video.timescale&&video.delta)?video.timescale:Math.max(1, Math.round((video.fps||30)*1000));
-    const vDelta=(video.timescale&&video.delta)?video.delta:1000;
-    const vDur=vSamples.length*vDelta;
+    const vDeltas=(video.deltas && video.deltas.length===vSamples.length)?video.deltas:null;
+    const vTS=vDeltas?Math.max(1, Math.round(video.timescale||90000)):((video.timescale&&video.delta)?video.timescale:Math.max(1, Math.round((video.fps||30)*1000)));
+    const vDelta=vDeltas?1:((video.timescale&&video.delta)?video.delta:1000);
+    const vDur=vDeltas?vDeltas.reduce((a,b)=>a+b,0):vSamples.length*vDelta;
     const sync=[]; vSamples.forEach((s,i)=>{ if(s.key) sync.push(i); });
     const tracks=[];
     let trackId=1;
     const vEntry=avc1Entry(video.width, video.height, video.avcC);
     const vOffsetRef={};
-    tracks.push({kind:'vide', samples:vSamples, timescale:vTS, duration:vDur, delta:vDelta,
+    tracks.push({kind:'vide', samples:vSamples, timescale:vTS, duration:vDur, delta:vDelta, deltas:vDeltas,
       entry:vEntry, sync:sync, opts:{trackId:trackId++, width:video.width, height:video.height}, offsetRef:vOffsetRef});
     if(audio && audio.samples && audio.samples.length){
       const aTS=audio.sampleRate;
@@ -7215,7 +7227,7 @@ function exportDialog(){
     let cursor=ftyp.length+8;
     for(const t of tracks){ t.offsetRef.value=cursor; cursor+=t.samples.reduce((a,s)=>a+s.data.length,0); }
     const maxDur=Math.max(...tracks.map(t=>Math.round(t.duration*TS/t.timescale)));
-    const traks=tracks.map(t=>trak(t.kind, t.opts, t.samples, t.timescale, Math.round(t.duration), t.delta, t.entry, t.sync, t.offsetRef.value));
+    const traks=tracks.map(t=>trak(t.kind, t.opts, t.samples, t.timescale, Math.round(t.duration), t.delta, t.entry, t.sync, t.offsetRef.value, t.deltas));
     const moov=box('moov', mvhd(TS, maxDur, trackId), ...traks);
     return cat([ftyp, mdat, moov]);
   }
@@ -7345,25 +7357,32 @@ async function exportOfflineMP4(opts){
   await new Promise(r=>requestAnimationFrame(r));
   play();
   const wall0=performance.now();
-  for(let i=0;i<N;i++){
-    if(EXPORT.cancel || EXPORT.err) break;
-    const want=T0+i/fps;
-    const deadline=wall0+((i+1)/fps)*1000+5000;
-    while(cur < want-1e-3 && performance.now()<deadline && !EXPORT.cancel && !EXPORT.err){
-      await new Promise(r=>requestAnimationFrame(r));
-    }
-    if(EXPORT.cancel || EXPORT.err) break;
-    /* one more frame, so the page has drawn the canvas for this instant before it is copied */
+  /* Variable-rate capture on the real clock. Encoding one frame costs more than a frame period,
+     so a fixed frame counter fell behind the playhead: in a 16 s ad the last caption sat 2.4 s
+     early in the file while the preview showed it in place. Every frame is now taken as the page
+     draws it and stamped with the moment it was taken, and the muxer writes those real durations.
+     The picture therefore stays on the timeline; under load it drops frames instead of drifting. */
+  const capTimes=[];              // seconds from T0, one per captured frame
+  const keyEvery=Math.max(1, Math.round(fps*2));
+  const hardStop=wall0+(targetDur*1000*3+30000);
+  let lastCap=-1;
+  while(!EXPORT.cancel && !EXPORT.err && performance.now()<hardStop){
     await new Promise(r=>requestAnimationFrame(r));
+    const t=cur;
+    if(t>=T1-1e-4) break;
+    if(t<T0-1e-3) continue;
+    if(lastCap>=0 && t-lastCap<1/240) continue;
     try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
+    const tsUs=Math.round((t-T0)*1e6);
     try{
-      const vf=new VideoFrame(EXPORT.canvas,{timestamp:i*stepUs, duration:stepUs});
-      enc.encode(vf,{keyFrame:(i % Math.max(1,Math.round(fps*2)) === 0)});
+      const vf=new VideoFrame(EXPORT.canvas,{timestamp:tsUs, duration:Math.round(1e6/fps)});
+      enc.encode(vf,{keyFrame:(capTimes.length % keyEvery === 0)});
       vf.close();
     }catch(e){ EXPORT.err=String(e&&e.message||e); break; }
-    EXPORT.n=i+1;
+    capTimes.push(t-T0); lastCap=t;
+    EXPORT.n=capTimes.length;
     while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
-    if(i%5===0) offlineProgUI((i+1)/N, (i+1)/fps, targetDur);
+    offlineProgUI(Math.min(1,(t-T0)/targetDur), t-T0, targetDur);
   }
   try{ pause(); }catch(e){}
   try{ await enc.flush(); }catch(e){}
@@ -7391,7 +7410,14 @@ async function exportOfflineMP4(opts){
       if(!audioTrack) audioNote='لم أضف الصوت: المتصفح ده ما بيعملش ترميز Opus.';
     }catch(e){ audioTrack=null; audioNote='تعذر تجهيز الصوت: '+((e&&e.message)||e); }
   }
-  const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples}, audioTrack);
+  /* real per-frame durations; the last frame is held to the end of the range so the picture
+     lasts exactly as long as the sound */
+  const TSV=90000, vDeltas=[];
+  for(let i=0;i<capTimes.length;i++){
+    const next=(i+1<capTimes.length)?capTimes[i+1]:targetDur;
+    vDeltas.push(Math.max(1, Math.round((next-capTimes[i])*TSV)));
+  }
+  const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples, timescale:TSV, deltas:vDeltas}, audioTrack);
   const blob=new Blob([bytes],{type:'video/mp4'});
   EXPORT.blob=blob;
   if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
