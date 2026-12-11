@@ -6317,9 +6317,22 @@ function homeInit(){
   $('#hmOpenFile').onclick=()=>{ const f=$('#projFileInput'); if(f) f.click(); else toast('استخدم «استيراد مشروع» لفتح ملف .mgstudio.json','err'); };
   $('#hmImportProj').onclick=()=>{ homeHide(); importProjectFlow(); };
   $('#hmTemplates').onclick=()=>{ try{ tplCSS(); tplPanel(); }catch(e){ toast('تعذر فتح القوالب','err'); } };
-  $('#hmContinue').onclick=()=>{ const id=lsGet(LS_LAST); if(id) loadProjectById(id).then(()=>homeHide()); else toast('لا يوجد مشروع سابق','err'); };
+  /* Whatever happens inside the load, the dashboard gets out of the way: a project that fails to
+     load used to leave #home sitting on top of the editor, so every button underneath did nothing. */
+  $('#hmContinue').onclick=()=>{ const id=lsGet(LS_LAST); if(!id){ toast('لا يوجد مشروع سابق','err'); return; }
+    Promise.resolve(loadProjectById(id)).catch(e=>{ console.warn('continue failed',e); toast('تعذر فتح المشروع السابق','err'); }).finally(()=>homeHide()); };
   $('#hmHelp').onclick=()=>openHelpCenter();
   $('#hmSettings').onclick=()=>openAppSettings();
+  /* A visible way back to the editor. The projects screen covers the whole page, so when it is
+     open over a loaded project there was no button to get out of it: he had to guess. */
+  if(!$('#hmBack')){
+    const bb=document.createElement('button');
+    bb.className='hm-btn'; bb.id='hmBack'; bb.title='رجوع للمحرر';
+    bb.innerHTML='<svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="backToEditor">المحرر</span>';
+    bb.onclick=()=>homeHide();
+    const top=document.querySelector('#home .hm-top'); const help=$('#hmHelp');
+    if(top) top.insertBefore(bb, help||null);
+  }
   // a way back to this screen from the editor
   const tb=$('#topbar');
   if(tb && !$('#btnHome')){
@@ -6329,7 +6342,31 @@ function homeInit(){
     b.onclick=()=>homeShow();
   }
 }
-function homeShow(){ homeInit(); const h=$('#home'); if(h) h.classList.add('on'); HOME.on=true; homeRender(); }
+function homeShow(){ homeInit(); const h=$('#home'); if(h) h.classList.add('on'); HOME.on=true; homeRender(); homeClickGuard();
+  const back=$('#hmBack'); if(back) back.style.display=(typeof P!=='undefined' && P) ? 'inline-flex' : 'none'; }
+/* The projects screen is a full-page overlay above the editor. If anything ever leaves it open,
+   a press on an editor button would be swallowed and look like a dead button. So any press outside
+   the dashboard closes it and goes through to whatever is underneath. */
+function homeClickGuard(){
+  if(HOME.guard) return; HOME.guard=true;
+  const guard=(ev)=>{
+    if(!HOME.on) return;
+    const t=ev.target;
+    if(!t || !t.closest) return;
+    if(t.closest('#home') || t.closest('#modalRoot') || t.closest('#vsGate')) return;
+    homeHide();
+  };
+  document.addEventListener('pointerdown', guard, true);
+  document.addEventListener('click', guard, true);
+  /* Escape is the other natural way out, but only when nothing else is open on top. */
+  document.addEventListener('keydown',(ev)=>{
+    if(!HOME.on || ev.key!=='Escape') return;
+    if(document.getElementById('exFmt')) return;
+    const mr=document.getElementById('modalRoot');
+    if(mr && getComputedStyle(mr).display!=='none') return;
+    if(typeof P!=='undefined' && P) homeHide();
+  }, true);
+}
 function homeHide(){ const h=$('#home'); if(h) h.classList.remove('on'); HOME.on=false; setTimeout(()=>{ try{ fitStage(); }catch(e){} },30); }
 
 async function homeRows(){
