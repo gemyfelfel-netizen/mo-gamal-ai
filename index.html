@@ -1389,7 +1389,9 @@ body.mg-focus{overflow:hidden}
 .mg-land-lead { font-size: 15.5px; line-height: 1.85; color: #c8cdf0; margin: 0 0 12px; }
 .mg-land-wrap h2 { font-size: 17px; margin: 26px 0 10px; }
 .mg-land-list { list-style: none; padding: 0; margin: 0 0 20px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 18px; }
-.mg-land-list li { font-size: 14px; line-height: 1.7; color: #c8cdf0; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.10); border-radius: 12px; padding: 10px 12px; }
+.mg-land-list li { font-size: 14px; line-height: 1.7; color: #c8cdf0; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.10); border-radius: 12px; padding: 0; }
+.mg-land-list a { display: block; padding: 10px 12px; color: inherit; text-decoration: none; border-radius: 12px; }
+.mg-land-list a:hover, .mg-land-list a:active { background: rgba(109,93,252,.16); }
 .mg-land-list b { color: #eef0ff; }
 .mg-land-note { font-size: 13px; color: #9aa1c8; margin: 0 0 14px; }
 .mg-land-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 14px; background: linear-gradient(135deg,#6d5dfc,#4f7cff); color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; }
@@ -1425,14 +1427,14 @@ if(!i.language||i.language==='auto')set('en');}catch(e){}})();
 <p class="mg-land-lead" lang="en" dir="ltr">Mo Gamal AI turns an idea into a finished video: a full script, one image per scene, voice-over, editing and captions, all inside the browser on phone or desktop.</p>
 <h2>الاستوديوهات اللي جوه الموقع</h2>
 <ul class="mg-land-list">
-<li><b>استوديو الأفلام</b> · سيناريو كامل ومشاهد وصور وتعليق صوتي</li>
-<li><b>توليد الصور</b> · وصف بالعربي أو الإنجليزي وصورة جاهزة للداونلود</li>
-<li><b>استوديو الصوت</b> · تعليق صوتي بلهجات وملف WAV</li>
-<li><b>المونتاج</b> · قص وترتيب وموسيقى وكابشن</li>
-<li><b>استوديو الكابشن</b> · كابشن متحرك على الفيديو</li>
-<li><b>استوديو الصورة المصغّرة</b> · ثامبنيل <bdi dir="ltr">1280×720</bdi> من صورتك</li>
-<li><b>الحركة</b> · حركة على الصور والصوت</li>
-<li><b>الدردشة</b> · اسأل أو حوّل الوضع لمهمة</li>
+<li><a href="#app" data-app="1"><b>استوديو الأفلام</b> · سيناريو كامل ومشاهد وصور وتعليق صوتي</a></li>
+<li><a href="#app" data-app="1"><b>توليد الصور</b> · وصف بالعربي أو الإنجليزي وصورة جاهزة للداونلود</a></li>
+<li><a href="#app" data-app="1"><b>استوديو الصوت</b> · تعليق صوتي بلهجات وملف WAV</a></li>
+<li><a href="video-studio.html"><b>المونتاج</b> · قص وترتيب وموسيقى وكابشن</a></li>
+<li><a href="captions-studio.html"><b>استوديو الكابشن</b> · كابشن متحرك على الفيديو</a></li>
+<li><a href="thumbnail-studio.html"><b>استوديو الصورة المصغّرة</b> · ثامبنيل <bdi dir="ltr">1280×720</bdi> من صورتك</a></li>
+<li><a href="motion-studio.html"><b>الحركة</b> · حركة على الصور والصوت</a></li>
+<li><a href="#app" data-app="1"><b>الدردشة</b> · اسأل أو حوّل الوضع لمهمة</a></li>
 </ul>
 <p class="mg-land-note">التطبيق محمي بكلمة سر. اضغط الزرار وهتلاقي شاشة الدخول.</p>
 <a id="mgEnter" class="mg-land-cta" href="#app">ادخل التطبيق</a>
@@ -1449,6 +1451,9 @@ if(!i.language||i.language==='auto')set('en');}catch(e){}})();
   if(unlocked) open();
   var b=document.getElementById('mgEnter');
   if(b) b.addEventListener('click', function(e){ e.preventDefault(); open(); });
+  document.querySelectorAll('#mgLanding .mg-land-list a[data-app]').forEach(function(a){
+    a.addEventListener('click', function(e){ e.preventDefault(); open(); });
+  });
 })();
 </script>
 
