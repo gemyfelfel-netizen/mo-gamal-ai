@@ -452,5 +452,109 @@
   if (window.matchMedia('(min-width: 821px)').matches) { try { openDB(); } catch(e) {} }
 })();
 </script>
+<script>
+/* Arabic card for the pro editor.
+   FilmCraft is drawn into a canvas and ships no Arabic at all, so it cannot be made Arabic - only
+   explained in Arabic. This card names the three jobs he would actually do and one honest line.
+   It never touches the editor: no clicks are sent to it, no shortcuts are simulated. */
+(function () {
+  'use strict';
+  var STR = {
+    ar: {
+      btn: 'الأدوات',
+      title: 'الأدوات',
+      lead: 'المحرر ده برنامج احترافي إنجليزي. دي أهم تلات حاجات فيه.',
+      rows: [
+        ['هات الفيديوهات بتاعتك', 'تبويب Import فوق، أو اسحب الملفات على نافذة Project تحت.'],
+        ['حطها على التايم لاين', 'اسحب المقطع من Project وافلته على مسار في التايم لاين.'],
+        ['طلّع الملف', 'تبويب Export فوق، وبعدين زرار Export. لو وقف أو ما نزّلش ملف، ارجع لاستوديو المونتاج.']
+      ],
+      note: 'المحرر ده مش عربي ومفيش منه نسخة عربية. لو عايز مونتاج عربي من الأول، استخدم استوديو المونتاج اللي جوه الموقع.'
+    },
+    en: {
+      btn: 'Tools',
+      title: 'Tools',
+      lead: 'This editor is a professional English tool. These are the three things that matter in it.',
+      rows: [
+        ['Bring your footage in', 'the Import tab above, or drop the files on the Project panel below.'],
+        ['Put it on the timeline', 'drag the clip from Project and drop it on a track in the timeline.'],
+        ['Get a file out', 'the Export tab above, then the Export button. If it stalls or saves nothing, use the montage studio.']
+      ],
+      note: 'This editor is not Arabic and there is no Arabic version of it. For Arabic-first editing, use the montage studio inside the site.'
+    }
+  };
+  var CSS =
+    '#mg-toolsbtn{position:fixed;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:8px;'
+    + 'border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;line-height:1;cursor:pointer;color:#f5f6f8;'
+    + 'background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.06));backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);'
+    + 'box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.28)}'
+    + '#mg-tools{position:fixed;left:12px;bottom:56px;z-index:41;width:min(340px,calc(100vw - 24px));max-height:min(66vh,460px);overflow:auto;box-sizing:border-box;'
+    + 'padding:14px 16px 16px;border-radius:14px;color:#eef0f3;background:linear-gradient(180deg,rgba(34,36,43,.96),rgba(18,19,23,.98));'
+    + 'border:1px solid rgba(255,255,255,.17);box-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);'
+    + 'font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13.5px;line-height:1.7}'
+    + '#mg-tools[hidden]{display:none}'
+    + '.mg-toolshead{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}'
+    + '.mg-toolshead b{font-size:15px}'
+    + '.mg-toolsx{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#f4f5f7;border-radius:8px;width:26px;height:26px;font:inherit;cursor:pointer}'
+    + '.mg-toolslead{margin:0 0 10px;color:#c9ced6;font-size:12.5px}'
+    + '.mg-toolsrow{margin:0 0 9px}'
+    + '.mg-toolsrow b{color:#fff;font-weight:700}'
+    + '.mg-toolsrow span{display:block;color:#c9ced6;font-size:12.5px}'
+    + '.mg-toolsnote{margin:12px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);color:#bcc1c9;font-size:12px;line-height:1.6}';
+  var box = null, btn = null, els = null;
+  function lang() {
+    try {
+      if (window.parent && window.parent !== window) {
+        var a = window.parent.document.documentElement.lang;
+        if (a === 'en') return 'en';
+        if (a === 'ar') return 'ar';
+      }
+    } catch (e) {}
+    try { var own = localStorage.getItem('mogamal.lang.v1'); if (own === 'ar' || own === 'en') return own; } catch (e) {}
+    return 'ar';
+  }
+  function s(k) { var t = STR[lang()]; return (t && t[k]) || STR.ar[k]; }
+  function paint() {
+    if (!els) return;
+    box.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+    els.title.textContent = s('title');
+    els.lead.textContent = s('lead');
+    els.note.textContent = s('note');
+    var rows = s('rows');
+    els.rows.innerHTML = '';
+    for (var i = 0; i < rows.length; i++) {
+      var p = document.createElement('p'); p.className = 'mg-toolsrow';
+      var b = document.createElement('b'); b.textContent = rows[i][0];
+      var sp = document.createElement('span'); sp.textContent = rows[i][1];
+      p.appendChild(b); p.appendChild(sp); els.rows.appendChild(p);
+    }
+    if (btn) btn.textContent = s('btn');
+  }
+  function build() {
+    if (box) return;
+    var st = document.createElement('style'); st.id = 'mg-tools-style'; st.textContent = CSS; document.head.appendChild(st);
+    btn = document.createElement('button');
+    btn.id = 'mg-toolsbtn'; btn.type = 'button';
+    btn.addEventListener('click', function () { box.hidden = !box.hidden; if (!box.hidden) paint(); });
+    document.body.appendChild(btn);
+    box = document.createElement('div'); box.id = 'mg-tools'; box.hidden = true; box.setAttribute('role', 'dialog');
+    var head = document.createElement('div'); head.className = 'mg-toolshead';
+    var title = document.createElement('b');
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'mg-toolsx'; x.textContent = '\u00d7';
+    x.addEventListener('click', function () { box.hidden = true; });
+    head.appendChild(title); head.appendChild(x);
+    var lead = document.createElement('p'); lead.className = 'mg-toolslead';
+    var rows = document.createElement('div');
+    var note = document.createElement('p'); note.className = 'mg-toolsnote';
+    box.appendChild(head); box.appendChild(lead); box.appendChild(rows); box.appendChild(note);
+    document.body.appendChild(box);
+    els = { title: title, lead: lead, rows: rows, note: note };
+    try { new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) {}
+    paint();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+
 </body>
 </html>
