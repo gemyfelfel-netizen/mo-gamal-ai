@@ -9867,10 +9867,16 @@ function inspFit(host){
     && el.style.display!=='none' && el.dataset.keep!=='1');
   for(const g of vis) g.classList.remove('closed');
   if(host.scrollHeight<=host.clientHeight+1) return;
-  for(let i=vis.length-1;i>=0;i--){
+  /* Fold from the bottom, but keep the first group open whenever it fits: a section that
+     opened as bare headers read as an empty panel. Only if that first group alone is taller
+     than the panel does it fold too, so the panel still never shows a scrollbar. */
+  for(let i=vis.length-1;i>=1;i--){
     vis[i].classList.add('closed');
     if(host.scrollHeight<=host.clientHeight+1) return;
   }
+  /* The first group stays open even when it alone is taller than the panel: it then scrolls
+     inside the panel exactly as it does when someone opens that group by hand. A section must
+     never open as bare headers. */
 }
 function inspSections(host){
   if(!host) return;
@@ -10186,9 +10192,9 @@ function projectInfoHTML(){
   )+
   '<div class="unavail" style="padding:14px 6px;text-align:right;line-height:1.9">'+
     '<b style="display:block;margin-bottom:6px;color:var(--text)">ما يعمل الآن</b>'+
-    'استيراد الوسائط • معاينة حقيقية • تايم لاين متعدد المسارات • تحريك/قص/تقسيم/حذف/تكرار • تراجع وإعادة • حفظ تلقائي وفتح المشاريع.'+
+    'استيراد الوسائط • معاينة حقيقية • تايم لاين متعدد المسارات • تحريك/قص/تقسيم/حذف/تكرار • تراجع وإعادة • حفظ تلقائي وفتح المشاريع • نصوص عربية وكابشن مع نسخ تلقائي • موسيقى ومؤثرات وتعليق صوتي وتحويل النص إلى كلام • انتقالات وفلاتر ومؤثرات • كيفريم وحركة • كروم كي وقناع • صورة داخل صورة • مازج صوت • داونلود فيديو حقيقي.'+
     '<b style="display:block;margin:10px 0 4px;color:var(--text)">المراحل التالية</b>'+
-    'النصوص والتأثيرات والانتقالات (2) • الكيفريم والكروم كي والقناع والترجمات (3) • الداونلود الحقيقي (4).'+
+    'تحسين الأداء على المشاريع الكبيرة • تجربة الهاتف • إصلاحات وتحسينات مستمرة.'+
   '</div>';
 }
 function bindProjectInfo(){
