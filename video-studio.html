@@ -7731,29 +7731,110 @@ async function exportOfflineMP4(opts){
     }
     return bad;
   };
-  let seekRetried=0;
-  for(let i=0;i<NSTEP && !EXPORT.cancel && !EXPORT.err;i++){
-    const t=Math.min(T1-1e-4, T0+i/fps);
-    let bad=await settle(t);
-    if(bad){ seekRetried++; bad=await settle(t); }
-    if(bad){
-      EXPORT.err='الإطار عند الثانية '+t.toFixed(2)+' مش جاهز بعد المحاولة التانية — وقفت التصدير بدل ما أكرر صورة غلط';
-      break;
+  const activeVideo=(t)=>{
+    for(const c of P.clips){
+      const m=mediaById(c.mediaId); if(!m||m.kind!=='video') continue;
+      if(t>=c.start-1e-4 && t<c.start+c.duration-1e-4) return c;
     }
-    renderFrame(t);
-    try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
-    const tsUs=Math.round(i*1e6/fps);
-    try{
-      const vf=new VideoFrame(EXPORT.canvas,{timestamp:tsUs, duration:Math.round(1e6/fps)});
-      enc.encode(vf,{keyFrame:(capTimes.length % keyEvery === 0)});
-      vf.close();
-    }catch(e){ EXPORT.err=String(e&&e.message||e); break; }
-    capTimes.push(i/fps);
+    return null;
+  };
+  const encodeAt=(idx)=>{
+    const ts=Math.round(idx*1e6/fps);
+    const vf=new VideoFrame(EXPORT.canvas,{timestamp:ts,duration:Math.round(1e6/fps)});
+    enc.encode(vf,{keyFrame:(capTimes.length%keyEvery===0)});
+    vf.close();
+    capTimes.push(idx/fps);
     EXPORT.n=capTimes.length;
-    while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
-    offlineProgUI(Math.min(1,(i+1)/NSTEP), i/fps, targetDur);
-  }
-  console.info('[vs-mp4-stepped] frames',capTimes.length,'of',NSTEP,'seekRetried',seekRetried,'ms',Math.round(performance.now()-wall0));
+  };
+  /* Frames come from the decoder as it plays forward, not from a seek per frame: settle time was
+     the whole cost (137 ms a frame mid-clip) and it was the decoder hunting through GOPs. Each
+     presented frame carries mediaTime, so the timeline time comes from the frame itself and the
+     encode timestamp follows it; a hiccup shows up as a counted gap, not as drift. */
+  let seekRetried=0, gaps=0, i=0, hiddenStops=0;
+  let driveEl=null, lastTL=-1e9, driveToken=0, lastTLwall=performance.now();
+  const startDrive=(c,el)=>{
+    if(driveEl===el && (performance.now()-lastTLwall)<500) return;
+    driveEl=el; const my=++driveToken;
+    const onF=(now,meta)=>{
+      if(my!==driveToken) return;             /* superseded by a newer registration */
+      try{ if(meta&&meta.mediaTime!=null){ lastTL=c.start+(meta.mediaTime-(c.inPoint||0)); lastTLwall=performance.now(); } }catch(e){}
+      try{ el.requestVideoFrameCallback(onF); }catch(e){}
+    };
+    try{ el.requestVideoFrameCallback(onF); }catch(e){}
+  };
+  EXPORT.driving=true;
+  try{
+    while(i<NSTEP && !EXPORT.cancel && !EXPORT.err){
+      if(document.hidden){ hiddenStops++; EXPORT.err='التبويب اتخبى أثناء التصدير — سيب الصفحة قدامك لحد ما التصدير يخلص'; break; }
+      const t=Math.min(T1-1e-4, T0+i/fps);
+      const c=activeVideo(t);
+      let tl=null;
+      if(c){
+        let el=null; try{ el=ensureEl(c); }catch(e){ el=null; }
+        if(el){
+          try{ if(!el.muted){ el.dataset.vsWasUnmuted='1'; el.muted=true; } }catch(e){}
+          const srcT=srcTFor(c,t);
+          if(el.paused || Math.abs(el.currentTime-srcT)>0.35){
+            try{ el.currentTime=srcT; }catch(e){}
+            try{ el.playbackRate=0.5; }catch(e){}
+            try{ await el.play(); }catch(e){}
+          }
+          /* One callback chain per element, registered once. Registering a fresh callback per
+             frame piled them up: every resolution left the others still armed, so frames were
+             consumed twice and the loop counted 424 gaps in 780 slots. */
+          startDrive(c,el);
+          const t0w=performance.now();
+          while(performance.now()-t0w<2000){
+            if(document.hidden){
+              EXPORT.err='التبويب اتخبى أثناء التصدير — سيب الصفحة قدامك وفي المقدمة لحد ما يخلص';
+              break;
+            }
+            if(performance.now()-lastTLwall>3000){
+              EXPORT.err='الجهاز وقف يبعت صور من المصدر — سيب الصفحة قدامك وفي المقدمة (مش في الخلفية) وجرب تاني';
+              break;
+            }
+            if(lastTL>=t-0.001){ tl=lastTL; break; }
+            await new Promise(r=>setTimeout(r,4));
+          }
+          if(EXPORT.err) break;
+        }
+      }
+      /* If the presented frame is already past the slot we need, the decoder got away from us:
+         fill that slot with an exact seek instead of recording a gap, so the file still holds
+         every frame. Gaps are counted separately as a measure of how often that happened. */
+      const tlIdx = (tl!=null) ? Math.round((tl-T0)*fps) : -1;
+      if(tl!=null && tlIdx>i){ gaps++; tl=null; }
+      if(tl==null){
+        if(c){
+          seekRetried++;
+          if(seekRetried>60){ EXPORT.err='الإطار عند الثانية '+t.toFixed(2)+' مجاش من المصدر — وقفت التصدير بدل ما أكرر صورة غلط'; break; }
+        }
+        /* the exact path needs the sync to be allowed to pause and seek, which the driver
+           suppresses; turn it off for this frame only */
+        EXPORT.driving=false;
+        let bad;
+        try{
+          bad=await settle(t);
+          if(bad){ seekRetried++; bad=await settle(t); }
+        } finally { EXPORT.driving=true; }
+        if(bad){ EXPORT.err='الإطار عند الثانية '+t.toFixed(2)+' مش جاهز بعد المحاولة التانية — وقفت التصدير بدل ما أكرر صورة غلط'; break; }
+        renderFrame(t);
+        try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
+        encodeAt(i); i++;
+        /* the exact path paused and repositioned the element, so the callback chain has to be
+           registered again on the next frame or lastTL never advances and the loop stalls */
+        lastTLwall=performance.now();
+      } else {
+        const idx=i;
+        cur=tl; syncAll(tl,false); renderFrame(tl);
+        try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
+        encodeAt(idx); i=idx+1;
+      }
+      while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
+      offlineProgUI(Math.min(1,i/NSTEP), i/fps, targetDur);
+    }
+  } finally { EXPORT.driving=false; }
+  console.info('[vs-mp4-stepped] frames',capTimes.length,'of',NSTEP,'seekRetried',seekRetried,'gaps',gaps,'hiddenStops',hiddenStops,'ms',Math.round(performance.now()-wall0));
   try{ pause(); }catch(e){}
   try{ await enc.flush(); }catch(e){}
   try{ enc.close(); }catch(e){}
@@ -8789,8 +8870,13 @@ function syncMediaElement(c, t, isPlaying){
       if(Math.abs(el.currentTime - srcT) > 0.25){ try{ el.currentTime = srcT; }catch(e){} }
       try{ el.playbackRate = clamp(speed,0.1,4); }catch(e){}
     } else {
-      if(!el.paused) el.pause();
-      if(Math.abs(el.currentTime - srcT) > 0.04){ try{ el.currentTime = srcT; }catch(e){} }
+      /* While the export drives the element forward, the sync must not pause it or drag it back:
+         requestVideoFrameCallback only fires for a playing element, and the export consumes the
+         frames as they are presented instead of seeking to each one. */
+      if(!(typeof EXPORT!=='undefined' && EXPORT && EXPORT.driving)){
+        if(!el.paused) el.pause();
+        if(Math.abs(el.currentTime - srcT) > 0.04){ try{ el.currentTime = srcT; }catch(e){} }
+      }
     }
   } else {
     if(!el.paused) el.pause();
