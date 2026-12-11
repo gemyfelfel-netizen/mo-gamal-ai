@@ -8034,13 +8034,19 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     if(stats.delivered<Math.max(3,Math.floor(stats.painted*0.12))&&blob.size<20000) throw noFrames();
     if(!await exportVideoPlayable(blob,dur)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
     setProg(0.98,L2("بنتأكد من عدد الإطارات…","Checking how many frames went in…"));
-    const wantFrames=Math.max(1,Math.round(dur*fps));
-    const gotFrames=await countBlobFrames(blob,Math.round(dur*1000));
-    stats.blobFrames=gotFrames; stats.wantFrames=wantFrames;
+    /* Only the start of the file is checked: a broken encoder fails from the first second, and
+       playing a whole long export back would leave him staring at a finished bar. */
+    const checkSec=Math.min(dur,8);
+    const wantFrames=Math.max(1,Math.round(checkSec*fps));
+    const gotFrames=await countBlobFrames(blob,Math.round(checkSec*1000));
+    stats.blobFrames=gotFrames; stats.wantFrames=wantFrames; stats.checkSec=checkSec;
     if(gotFrames<wantFrames*0.6){
       const pct=Math.max(1,Math.round(gotFrames/wantFrames*100));
-      throw new Error(L2("الملف اللي اتعمل فيه "+gotFrames+" إطار بس، والنطاق محتاج حوالي "+wantFrames+" ("+pct+"%). الفيديو كان هيطلع ناقص حركة، فمش هعرضه عليك.",
-                          "This file has only "+gotFrames+" frames, and the range needs about "+wantFrames+" ("+pct+"%). The video would be missing movement, so it is not offered as ready."));
+      const head=dur>8?L2("أول 8 ث من الملف فيهم "+gotFrames+" إطار، والمفروض فيهم حوالي "+wantFrames+" ("+pct+"%).",
+                          "The first 8 s of this file hold "+gotFrames+" frames, and should hold about "+wantFrames+" ("+pct+"%).")
+                      :L2("الملف اللي اتعمل فيه "+gotFrames+" إطار بس، والنطاق محتاج حوالي "+wantFrames+" ("+pct+"%).",
+                          "This file has only "+gotFrames+" frames, and the range needs about "+wantFrames+" ("+pct+"%).");
+      throw new Error(head+L2(" الفيديو كان هيطلع ناقص حركة، فمش هعرضه عليك."," The video would be missing movement, so it is not offered as ready."));
     }
     return {blob,mime};
   };
@@ -8214,7 +8220,12 @@ function countBlobFrames(blob,maxMs){
     };
     v.onerror=finish;
     v.onended=finish;
-    const count=()=>{ if(done) return; frames++; if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(count); };
+    const count=()=>{
+      if(done) return;
+      frames++;
+      if(maxMs>0&&v.currentTime*1000>=maxMs){ finish(); return; }
+      if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(count);
+    };
     v.onloadeddata=()=>{
       if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(count);
       timer=setTimeout(finish,Math.max(2000,(maxMs||8000)+4000));
