@@ -8015,7 +8015,7 @@ async function exportOfflineMP4Inner(opts){
   }
   /* sound: render the project's audio offline and encode it with Opus, unless he asked for
      picture only. If the browser has no Opus encoder the file stays silent and says so. */
-  let audioTrack=null, audioNote='';
+  let audioTrack=null, audioNote='', audioNoteFull=false;
   if(opts.audio!==false && window.VS_MP4AUDIO){
     try{
       const st=$('#exStage'); if(st) st.textContent='تجهيز الصوت…';
@@ -8026,7 +8026,14 @@ async function exportOfflineMP4Inner(opts){
         audioTrack=await stepAwait(VS_MP4AUDIO.encode(mix, opts.audioBitrate||128000),'تشفير الصوت AAC');
         if(audioTrack==='__STEP_FAIL__') return null;
       }
-      if(!audioTrack) audioNote='كروم ما بيحطّش صوت جوه MP4 على الجهاز ده.';
+      if(!audioTrack){
+        /* Two different silences, and the page can tell them apart: nothing to put in, or sound
+           that could not be processed here. */
+        audioNoteFull=true;
+        audioNote = mix
+          ? 'الملف ده من غير صوت: الصوت اللي في النطاق ما اتعالجش على الجهاز ده. لو محتاج الصوت، استخدم داونلود WebM.'
+          : 'الملف ده من غير صوت، لأن مفيش صوت في المشروع أو في النطاق ده. مفيش حاجة تتحط جوه الملف.';
+      }
     }catch(e){ audioTrack=null; audioNote='تعذر تجهيز الصوت: '+((e&&e.message)||e); }
   }
   /* real per-frame durations; the last frame is held to the end of the range so the picture
@@ -8062,7 +8069,9 @@ async function exportOfflineMP4Inner(opts){
             ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file as AAC: phones and WhatsApp play it as it is.':'الصوت جوه الملف بترميز AAC: الموبايلات وواتساب بيشغلوه زي ما هو.')+'</div>'
             : '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file, encoded as Opus.':'الصوت جوه الملف، بترميز Opus.')+'</div>'+
               '<div style="font-size:11.5px;color:var(--muted2)">'+(en?'This browser has no AAC encoder, so the sound is Opus. Opus inside an MP4 plays in Chrome, Firefox, VLC and Android; iPhone and WhatsApp may refuse it.':'المتصفح ده ما بيعملش ترميز AAC، فالصوت طلع Opus. Opus جوه MP4 بيشتغل في كروم وفايرفوكس وVLC وأندرويد، والآيفون وواتساب ممكن يرفضوه.')+'</div>'))
-        : '<div style="font-size:11.5px;color:#ffd479">'+(en?'This file has NO SOUND. Use the WebM download to keep the audio.':'الملف ده من غير صوت. استخدم داونلود WebM لو عايز الصوت مع الفيديو.')+(audioNote?' '+esc(audioNote):'')+'</div>')+
+        : '<div style="font-size:11.5px;color:#ffd479">'+(audioNoteFull&&audioNote
+            ? esc(audioNote)
+            : ((en?'This file has NO SOUND. Use the WebM download to keep the audio.':'الملف ده من غير صوت. استخدم داونلود WebM لو عايز الصوت مع الفيديو.')+(audioNote?' '+esc(audioNote):'')))+'</div>')+
     '</div>',
     footer:[
       {label:'داونلود', primary:true, onClick:()=>downloadExport()},
