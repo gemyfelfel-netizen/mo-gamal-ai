@@ -2874,8 +2874,8 @@ function applyTransitionToSelected(type){
 }
 function renderLibAlt(tab){
   const host=$('#libAlt'); if(!host) return;
-  if(tab==='effects'||tab==='transitions'||tab==='stickers'||tab==='audio'){
-    if(typeof renderLibPanel==='function'){ renderLibPanel(host, tab==='stickers'?'icons':(tab==='audio'?'sfx':tab)); return; }
+  if(tab==='effects'||tab==='transitions'||tab==='stickers'){
+    if(typeof renderLibPanel==='function'){ renderLibPanel(host, tab==='stickers'?'icons':tab); return; }
   }
   const c=selectedClip();
   if(tab==='caps'){
@@ -2903,6 +2903,9 @@ function renderLibAlt(tab){
     return;
   }
   if(tab==='audio'){
+    // sound-effects library on top, the audio list / mixer / voice recorder / text-to-speech panel under it
+    let host=$('#libAlt');
+    if(typeof renderLibPanel==='function'){ renderLibPanel(host,'sfx'); const sub=document.createElement('div'); sub.id='audioPane'; host.appendChild(sub); host=sub; }
     const auds=P.media.filter(m=>m.kind==='audio');
     host.innerHTML='<div class="lib-toolbar" style="border:0"><b style="font-size:11.5px">الصوتيات</b><div class="spacer"></div>'+
       '<button class="mini" id="auImport">استيراد</button></div>'+
@@ -4308,6 +4311,18 @@ async function addAudioBlobToTimeline(blob, baseName, at){
    keep clear of the platform UI strip (buttons, description) at the bottom, so they sit higher (78%);
    horizontal and square frames sit at 86%. This used to be a fixed 340 px, which is 31% down a 1080 frame. */
 function capBottomY(){ const H=(typeof P!=='undefined'&&P.height)||1080, W=(typeof P!=='undefined'&&P.width)||1920; return Math.round(H*(H>W?0.78:0.86)); }
+function capStopsFor(W,H){ return {top:Math.round(H*0.11), mid:Math.round(H/2), bottom:Math.round(H*(H>W?0.78:0.86))}; }
+// aspect/size change: keep each caption at the same fraction of frame height; the three default stops land exactly on the new stops
+function capRescaleAspect(oW,oH,nW,nH){
+  if(!oH||!nH||(oW===nW&&oH===nH)) return 0;
+  const so=capStopsFor(oW,oH), sn=capStopsFor(nW,nH); let n=0;
+  for(const c of P.clips){ if(!c.cap||!c.transform) continue;
+    const abs=(c.transform.y||0)+oH/2; let ny=null;
+    for(const k of ['bottom','mid','top']){ if(Math.abs(abs-so[k])<=1){ ny=sn[k]; break; } }
+    if(ny===null) ny=abs*nH/oH;
+    c.transform.y=ny-nH/2; n++; }
+  return n;
+}
 const CAP_DEF={ font:'Cairo', weight:900, size:44, color:'#ffffff', stroke:2, strokeColor:'#000000',
   bg:'rgba(0,0,0,0.55)', bgPad:16, align:'center', get y(){ return capBottomY(); }, lineHeight:1.3, anim:'fade', animIn:0.15, animOut:0.15, dir:'auto' };
 function capClips(){ return P.clips.filter(c=>c.kind==='text' && c.cap).sort((a,b)=>a.start-b.start); }
@@ -4829,6 +4844,13 @@ async function openSnapshots(){
 function blobToDataURL(b){
   return new Promise(res=>{ try{ const r=new FileReader(); r.onload=()=>res(String(r.result||'')); r.onerror=()=>res(''); r.readAsDataURL(b); }catch(e){ res(''); } });
 }
+function projectFileName(){
+  // ASCII-only base name so the browser always keeps the extension (an Arabic-only name used to save as "download")
+  const raw=String(P.name||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').trim();
+  const latin=raw.replace(/[^A-Za-z0-9 ._-]+/g,'').replace(/[\s._-]+/g,'-').replace(/^-+|-+$/g,'');
+  const d=new Date(), ymd=''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  return (latin.length>=2?latin.slice(0,50):'mo-gamal-project-'+ymd)+'.mgstudio.json';
+}
 async function exportProjectFile(){
   if(!P) return;
   const out={kind:'mogamal-studio-project', v:1, at:Date.now(), project:clone(P), media:[]};
@@ -4843,7 +4865,8 @@ async function exportProjectFile(){
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download=String(P.name||'مشروع').replace(/[\\/:*?"<>|]+/g,'-')+'.mgstudio.json';
+  a.download=projectFileName();
+  a.setAttribute('download',a.download);
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
   toast('تم داونلود ملف المشروع ('+Math.round(blob.size/1024)+' كيلوبايت)','ok');
@@ -10328,10 +10351,11 @@ function openProjectSettings(){
     '<div style="font-size:11px;color:var(--muted2);margin-top:6px">تغيير الأبعاد يعيد ضبط إطار المعاينة. المقاطع لا تُقص تلقائيًا.</div>';
   openModal({title:'إعدادات المشروع', body:body, footer:[{label:'إلغاء',onClick:c=>c()},{label:'تطبيق',primary:true,onClick:c=>{
       pushHistory('إعدادات المشروع');
-      const a=$('#psAspect').value;
+      const a=$('#psAspect').value; const _oW=P.width,_oH=P.height;
       P.aspect=a;
       if(a!=='custom' && ASPECTS[a]){ P.width=ASPECTS[a][0]; P.height=ASPECTS[a][1]; }
       else { P.width=clamp(parseInt($('#psW').value,10)||1920,64,7680); P.height=clamp(parseInt($('#psH').value,10)||1080,64,7680); }
+      if(typeof capRescaleAspect==='function'){ try{ capRescaleAspect(_oW,_oH,P.width,P.height); }catch(e){} }
       P.fps=parseInt($('#psFps').value,10)||30;
       $('#ratioSel').value=P.aspect;
       dirty=true; fitStage(); renderAll(); scheduleAutosave(); c();
@@ -10343,7 +10367,9 @@ function setAspect(a){
   if(a==='custom'){ openProjectSettings(); return; }
   if(!ASPECTS[a]) return;
   pushHistory('نسبة الأبعاد');
+  const _oW=P.width,_oH=P.height;
   P.aspect=a; P.width=ASPECTS[a][0]; P.height=ASPECTS[a][1];
+  if(typeof capRescaleAspect==='function'){ try{ capRescaleAspect(_oW,_oH,P.width,P.height); }catch(e){} }
   dirty=true; fitStage(); renderAll();
   if(typeof layoutApply==='function'){ try{ layoutApply(); }catch(e){} }
   scheduleAutosave();
