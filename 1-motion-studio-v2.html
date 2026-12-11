@@ -7932,6 +7932,77 @@ function recDeliveryProbe(stream){
   st.stop=()=>{ st.dead=true; try{ v.pause(); v.srcObject=null; v.remove(); }catch(e){} };
   return st;
 }
+/* Stepped export muxer: a minimal WebM writer for VideoEncoder output. */
+(function(){
+function idBytes(id){const a=[];let v=id;while(v>0){a.unshift(v&0xff);v=Math.floor(v/256);}return new Uint8Array(a);}
+function sizeBytes(n){let len=1;while(n>=Math.pow(2,7*len)-1&&len<8)len++;const b=new Uint8Array(len);let v=n;for(let i=len-1;i>=0;i--){b[i]=v&0xff;v=Math.floor(v/256);}b[0]|=0x80>>(len-1);return b;}
+function el(id,payload){const i=idBytes(id),s=sizeBytes(payload.length);const out=new Uint8Array(i.length+s.length+payload.length);out.set(i,0);out.set(s,i.length);out.set(payload,i.length+s.length);return out;}
+function uintEl(id,n){const a=[];if(n===0)a.push(0);while(n>0){a.unshift(n&0xff);n=Math.floor(n/256);}return el(id,new Uint8Array(a));}
+function strEl(id,s){return el(id,new TextEncoder().encode(s));}
+function floatEl(id,v){const b=new Uint8Array(8);new DataView(b.buffer).setFloat64(0,v);return el(id,b);}
+function cat(list){let n=0;list.forEach(a=>n+=a.length);const out=new Uint8Array(n);let o=0;list.forEach(a=>{out.set(a,o);o+=a.length;});return out;}
+window.muxWebM=function(o){
+  const fps=o.fps,chunks=o.chunks,MS=1e6;
+  const durMs=chunks.length*1000/fps;
+  const header=el(0x1A45DFA3,cat([uintEl(0x4286,1),uintEl(0x42F7,1),uintEl(0x42F2,4),uintEl(0x42F3,8),strEl(0x4282,'webm'),uintEl(0x4287,2),uintEl(0x4285,2)]));
+  const info=el(0x1549A966,cat([uintEl(0x2AD7B1,MS),floatEl(0x4489,durMs),strEl(0x4D80,'MoGamal Studio'),strEl(0x5741,'MoGamal Studio')]));
+  const tracks=el(0x1654AE6B,el(0xAE,cat([uintEl(0xD7,1),uintEl(0x73C5,1),uintEl(0x83,1),strEl(0x86,'V_VP8'),uintEl(0x23E383,Math.round(1e9/fps)),uintEl(0x9C,0),strEl(0x22B59C,'und'),el(0xE0,cat([uintEl(0xB0,o.width),uintEl(0xBA,o.height)]))])));
+  const clusters=[],cues=[];let offset=info.length+tracks.length,i=0;
+  while(i<chunks.length){
+    const t0=Math.round(chunks[i].ts/1000),blocks=[];
+    while(i<chunks.length){
+      const rel=Math.round(chunks[i].ts/1000)-t0;
+      if(rel>0&&(chunks[i].key||rel>30000))break;
+      const c=chunks[i],b=new Uint8Array(4+c.data.length);
+      b[0]=0x81;b[1]=(rel>>8)&0xff;b[2]=rel&0xff;b[3]=c.key?0x80:0x00;b.set(c.data,4);
+      blocks.push(el(0xA3,b));i++;
+    }
+    const cl=el(0x1F43B675,cat([uintEl(0xE7,t0),...blocks]));
+    cues.push(el(0xBB,cat([uintEl(0xB3,t0),el(0xB7,cat([uintEl(0xF7,1),uintEl(0xF1,offset)]))])));
+    clusters.push(cl);offset+=cl.length;
+  }
+  const cueEl=el(0x1C53BB6B,cat(cues));
+  const seg=el(0x18538067,cat([info,tracks,...clusters,cueEl]));
+  return new Blob([header,seg],{type:'video/webm'});
+};
+})();
+
+/* Deterministic export: step the clock and encode each frame instead of recording the canvas
+   in real time. A slow machine then costs time, not frames. */
+async function exportStepped(size,fps,dur,setProg,canvas,draw){
+  const N=Math.max(1,Math.round(dur*fps));
+  const chunks=[]; let encErr=null;
+  const enc=new VideoEncoder({
+    output:(c)=>{ const b=new Uint8Array(c.byteLength); c.copyTo(b); chunks.push({data:b,ts:c.timestamp,key:c.type==="key"}); },
+    error:e=>{ encErr=e; }
+  });
+  const base=size.h>=2160?24e6:size.h>=1080?10e6:5e6;
+  enc.configure({codec:"vp8",width:canvas.width,height:canvas.height,bitrate:Math.round(base*(EXR.q||1)),framerate:fps});
+  const keyEvery=Math.max(1,Math.round(fps*2)), step=Math.max(1,Math.round(fps/4));
+  const t0=performance.now();
+  try{
+    for(let i=0;i<N;i++){
+      if(EXPORT.abort) return "aborted";
+      if(encErr) throw encErr;
+      draw(i/fps);
+      const vf=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+      enc.encode(vf,{keyFrame:i%keyEvery===0});
+      vf.close();
+      if(enc.encodeQueueSize>8) await new Promise(r=>setTimeout(r,0));
+      if(i%step===0){ setProg(i/N,t("exporting")+" "+Math.round(i/N*100)+"%"); await new Promise(r=>setTimeout(r,0)); }
+    }
+    await enc.flush();
+  }finally{
+    try{ if(enc.state!=="closed") enc.close(); }catch(e){}
+  }
+  if(EXPORT.abort) return "aborted";
+  if(encErr) throw encErr;
+  if(!chunks.length) throw new Error("no-frames");
+  const blob=window.muxWebM({width:canvas.width,height:canvas.height,fps,chunks});
+  if(!blob.size) throw new Error("no-frames");
+  if(!await exportVideoPlayable(blob,dur)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
+  return {blob,mime:"video/webm",frames:N,ms:Math.round(performance.now()-t0)};
+}
 async function exportVideoRec2(fmt,size,fps,setProg){
   const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -7959,6 +8030,7 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     stats.painted++;
     if(videoTrack&&videoTrack.__manual&&videoTrack.readyState==="live"){ try{ videoTrack.requestFrame(); }catch(e){} }
   };
+  const canStep=fmt==="webm"&&!hasAudio&&typeof VideoEncoder!=="undefined"&&typeof window.muxWebM==="function";
   const cleanup=()=>{
     clearTimeout(stopTimer); stopTimer=null;
     if(probe){ probe.stop(); probe=null; }
@@ -8072,6 +8144,19 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     return {blob,mime};
   };
   try{
+    if(canStep){
+      try{
+        const out=await exportStepped(size,fps,dur,setProg,canvas,frame);
+        if(out==="aborted"){ setProg(0,t("expCancel")); return; }
+        stats.attempts.push({mode:"stepped",mime:out.mime,painted:out.frames,delivered:out.frames,ok:true});
+        console.info("[export] stepped", out.frames, "frames in", out.ms, "ms");
+        download(out.blob,exportAsciiName("webm"));
+        const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
+        setProg(1,t("expDone")+" · "+display);
+        toast(t("toastExported"));
+        return;
+      }catch(e){ console.warn("[export] stepped path failed, using the recorder", e&&e.message||e); }
+    }
     await warmMotionEncoder(firstMime);
     if(webmMime!==firstMime) await warmMotionEncoder(webmMime);
     if(EXPORT.abort) return;
