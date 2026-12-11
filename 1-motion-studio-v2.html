@@ -8876,23 +8876,38 @@ function startPreview(){
 }
 
 /* ============================== SAVE / OPEN ============================== */
-function saveProjectFile(){
-  const proj=clone(S.proj);
-  proj.assets=[];
-  ASSETS.forEach((v,k)=>{ if(v.kind==="image") proj.assets.push({id:k,src:v.src,svgText:v.svgText||null}); });
-  const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_");
-  download(new Blob([JSON.stringify(proj)],{type:"application/json"}),name+".motion.json");
-  toast(t("toastSaved"));
+async function saveProjectFile(){
+  const button=$("#btnSave");
+  if(button.disabled) return;
+  button.disabled=true;
+  const name=exportAsciiName("motion.json");
+  try{
+    const {proj,assets}=await dpSnapshot(S.proj,null,true);
+    proj.assets=await Promise.all(assets.map(async ({blob,...asset})=>{
+      if(blob) asset.src=await fileToDataURL(blob);
+      return asset;
+    }));
+    download(new Blob([JSON.stringify(proj)],{type:"application/json"}),name);
+    toast(t("toastSaved"));
+  }catch(e){ toast(L2("تعذر حفظ المشروع بالوسائط. تأكد إن الملفات لسه موجودة.","Could not save the project with its media. Check that the source files are still available.")); }
+  finally{ button.disabled=false; }
 }
 function loadProjectData(data,fromAutosave){
-  if(!data||!data.objects) throw new Error("bad");
+  if(!Array.isArray(data?.objects)) throw new Error("bad");
+  stopPlayback();
+  AUD.buf=null; AUD.frames=null; AUD.ready=false; AUD.dur=0; AUD.peaks=null;
   S.proj=data;
   if(!S.proj.bg) S.proj.bg={type:"linear",color:"#0b0d12",c1:"#0b0d12",c2:"#1b1035",angle:135,pattern:"none",stops:[{c:"#0b0d12",pos:0},{c:"#1b1035",pos:1}]};
   if(!S.proj.bg.stops||!S.proj.bg.stops.length){ S.proj.bg.stops=[{c:S.proj.bg.c1||S.proj.bg.color||"#0b0d12",pos:0},{c:S.proj.bg.c2||"#1b1035",pos:1}]; }
   if(S.proj.bg.type==="gradient") S.proj.bg.type="linear";
   if(!S.proj.cam) S.proj.cam={x:0,y:0,z:-1200,zoom:1};
   S.proj.objects.forEach(o=>{ if(!o.fx) o.fx=baseObj("x").fx; if(!o.anim) o.anim={inT:"none",outT:"none",unit:"block",dur:0.6,delay:0,stagger:0,ease:"out"}; });
-  (data.assets||[]).forEach(a=>ASSETS.set(a.id,{kind:"image",src:a.src,svgText:a.svgText||null}));
+  (Array.isArray(data.assets)?data.assets:[]).forEach(a=>{
+    if(!a||typeof a.id!=="string") return;
+    const kind=a.kind||"image";
+    if(kind==="seq"&&Array.isArray(a.frames)) dpPutAsset({...a,kind});
+    else if((kind==="image"||kind==="video")&&typeof a.src==="string"&&!a.src.startsWith("blob:")) dpPutAsset({...a,kind});
+  });
   S.sel=null; S.time=0; S.expanded.clear(); S.selKf=null;
   TXT_CACHE.clear();
   $("#projName").value=S.proj.name||"";
@@ -8902,11 +8917,13 @@ function loadProjectData(data,fromAutosave){
     try{
       const buf=b64ToBuf(S.proj.audio.b64);
       actx().decodeAudioData(buf.slice(0)).then(ab=>{
+        if(S.proj!==data) return;
         AUD.buf=ab; AUD.ready=true; AUD.dur=ab.duration; AUD.peaks=computePeaks(ab,1200);
         analyzeAudio(ab); buildAudioPane(); renderTimeline();
       }).catch(()=>{});
     }catch(e){}
   }
+  buildAudioPane();
   S.hist=[]; S.histIx=-1; pushHistory();
   renderAll(true); fitZoom();
 }
@@ -12167,7 +12184,7 @@ function dpWrite(rows,active){
     }catch(e){ resolve(false); }
   });
 }
-async function dpSnapshot(proj,id){
+async function dpSnapshot(proj,id,requireMedia=false){
   const p=structuredClone(proj), ids=new Set();
   function walk(x){ if(!x||typeof x!=="object") return;
     if(x.assetId!=null) ids.add(x.assetId);
@@ -12175,7 +12192,8 @@ async function dpSnapshot(proj,id){
   }
   walk(p.objects); walk(p.scenes);
   const assets=await Promise.all([...ids].map(async id=>{
-    const a=ASSETS.get(id); if(!a) return null;
+    const a=ASSETS.get(id);
+    if(!a){ if(requireMedia) throw Error("missing asset"); return null; }
     const {kind,src,frames,fps,svgText}=a;
     const data={id,kind,src,frames,fps,svgText,videoImage:!!a.el};
     if(src&&src.startsWith("blob:")){
