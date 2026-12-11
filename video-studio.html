@@ -2427,7 +2427,10 @@ function drawClipContent(ctx, c, t, W, H){
     if(sx+sw>iw) sw=iw-sx;
     if(sy+sh>ih) sh=ih-sy;
   }
-  const fit=Math.min(W/sw,H/sh);
+  /* cover crops to fill the frame, contain shows the whole picture with black bars.
+     Default stays contain, which is what every existing project already looks like. */
+  const fitMode = c.fit || (P && P.fitMode) || 'contain';
+  const fit=(fitMode==='cover') ? Math.max(W/sw,H/sh) : Math.min(W/sw,H/sh);
   const dw=sw*fit, dh=sh*fit;
   ctx.save();
   ctx.globalAlpha = clamp(tf.opacity==null?1:tf.opacity,0,1);
@@ -10406,6 +10409,69 @@ try{
   setTimeout(watch,600);
   window.TL_FIT={apply:tlFitRows};
 })();
+/* ============================================================
+   REFIT ON ASPECT CHANGE
+   He makes vertical ads for TikTok and Shorts, so a project started 16:9 and switched to 9:16
+   used to leave every clip as a wide band with black above and below, and rescaling them one by
+   one by hand is where a real session stops. When the shape changes, ask once, in his words, and
+   apply the answer to the whole timeline in one undo step.
+   ============================================================ */
+function clipHasOwnPicture(c){
+  const m=mediaById(c.mediaId);
+  if(!m) return false;
+  return (m.kind==='video' || m.kind==='image');
+}
+function sourceAspect(c){
+  const m=mediaById(c.mediaId); if(!m) return 0;
+  const w=m.w||m.width||0, h=m.h||m.height||0;
+  return (w&&h)? w/h : 0;
+}
+function clipsNeedingRefit(){
+  const pa=P.width/P.height;
+  return P.clips.filter(c=>{
+    if(!clipHasOwnPicture(c)) return false;
+    const a=sourceAspect(c);
+    if(!a) return false;
+    return Math.abs(a-pa) > 0.02;
+  });
+}
+function applyFitToTimeline(mode){
+  const list=clipsNeedingRefit();
+  if(!list.length) return 0;
+  P.fitMode=mode;
+  for(const c of list){ c.fit=mode; }
+  dirty=true;
+  if(typeof renderAll==='function'){ try{ renderAll(); }catch(e){} }
+  if(typeof scheduleAutosave==='function'){ try{ scheduleAutosave(); }catch(e){} }
+  return list.length;
+}
+function askRefitOnAspect(label){
+  const list=clipsNeedingRefit();
+  if(!list.length) return;
+  const n=list.length;
+  openModal({
+    title:'المشروع بقى '+label,
+    body:'<div style="font-size:12.5px;line-height:2;color:var(--text)">'+
+      'فيه '+n+' '+(n===1?'مقطع':'مقاطع')+' في التايم لاين مصوّرة بشكل مختلف عن الشكل الجديد. '+
+      'أعرضها إزاي؟'+
+      '</div>'+
+      '<div style="margin-top:10px;font-size:11.5px;line-height:2;color:var(--muted2)">'+
+      '• تملأ الشاشة: تتقص من الجوانب وتملا الإطار كله — دي اللي بتستخدمها في الريلز والشورتس.'+'<br>'+
+      '• تبان كاملة: تفضل زي ما هي، وتظهر خلفية سودة فوقها وتحت.'+
+      '</div>',
+    footer:[
+      {label:'تملا الشاشة (قص)', primary:true, onClick:(close)=>{
+        const k=applyFitToTimeline('cover'); close();
+        toast(k+(k===1?' مقطع بقى يملأ الشاشة':' مقاطع بقيت تملأ الشاشة'),'ok');
+      }},
+      {label:'تبان كاملة (شرايط)', onClick:(close)=>{
+        const k=applyFitToTimeline('contain'); close();
+        toast(k+(k===1?' مقطع بقى يبان كامل':' مقاطع بقيت تبان كاملة'),'ok');
+      }},
+      {label:'سيبها زي ما هي', onClick:(close)=>close()}
+    ]
+  });
+}
 
 /* ---------------- inspector ---------------- */
 let inspHist=false;
@@ -10789,6 +10855,8 @@ function setAspect(a){
   dirty=true; fitStage(); renderAll();
   if(typeof layoutApply==='function'){ try{ layoutApply(); }catch(e){} }
   scheduleAutosave();
+  /* clips shot 16:9 in a 9:16 project need one decision, not thirty manual rescales */
+  if(typeof askRefitOnAspect==='function'){ try{ askRefitOnAspect(a); }catch(e){} }
 }
 function toggleProxy(){
   PROXY.on=!PROXY.on;
