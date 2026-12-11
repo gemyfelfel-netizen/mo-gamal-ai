@@ -1621,12 +1621,16 @@ function scheduleSave(){
   setSaveState("saving");
   saveTimer=setTimeout(()=>{ saveTimer=null; doAutosave(); },900);
 }
+let regularSaveRun=0;
 async function doAutosave(){
-  const assets=[];
-  ASSETS.forEach((v,k)=>{ if(v.kind==="image") assets.push({id:k,kind:"image",src:v.src}); });
-  const payload={proj:S.proj, assets, at:Date.now()};
-  const ok=await idbPut("autosave",payload);
-  setSaveState(ok?"saved":"error");
+  const project=S.proj, run=++regularSaveRun;
+  const stillCurrent=()=>S.proj===project&&regularSaveRun===run&&!DP.id&&!DP.busy;
+  try{
+    const {proj,assets}=await dpSnapshot(project,null);
+    if(!stillCurrent()) return;
+    const ok=await idbPut("autosave",{proj,assets,at:Date.now()});
+    if(stillCurrent()) setSaveState(ok?"saved":"error");
+  }catch(e){ if(stillCurrent()) setSaveState("error"); }
 }
 function setSaveState(s){
   const el=$("#saveState"), tx=$("#saveText");
@@ -9141,8 +9145,12 @@ async function init(){
       const e=rows.find(row=>row.id===saved.duplicateId);
       if(e){ dpOpen(e,await dpDecode(e.proj).catch(()=>null)); restored=true; }
     }
-    if(!restored&&saved&&saved.proj&&saved.proj.objects&&saved.proj.objects.length){
+    if(!restored&&Array.isArray(saved?.proj?.objects)){
       loadProjectData(saved.proj,true);
+      for(const asset of saved.assets||[]){
+        if(asset.blob||asset.frames||(asset.src&&!asset.src.startsWith("blob:"))) dpPutAsset(asset);
+      }
+      renderAll(true);
       restored=true;
     }
   }catch(e){}
