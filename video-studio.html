@@ -7750,7 +7750,7 @@ async function exportOfflineMP4(opts){
      the whole cost (137 ms a frame mid-clip) and it was the decoder hunting through GOPs. Each
      presented frame carries mediaTime, so the timeline time comes from the frame itself and the
      encode timestamp follows it; a hiccup shows up as a counted gap, not as drift. */
-  let seekRetried=0, gaps=0, i=0, hiddenStops=0;
+  let seekRetried=0, gaps=0, i=0, hiddenStops=0, switchedToCounted=false;
   let driveEl=null, lastTL=-1e9, driveToken=0, lastTLwall=performance.now();
   const startDrive=(c,el)=>{
     if(driveEl===el && (performance.now()-lastTLwall)<500) return;
@@ -7767,7 +7767,15 @@ async function exportOfflineMP4(opts){
     while(i<NSTEP && !EXPORT.cancel && !EXPORT.err){
       if(document.hidden){ hiddenStops++; EXPORT.err='التبويب اتخبى أثناء التصدير — سيب الصفحة قدامك لحد ما التصدير يخلص'; break; }
       const t=Math.min(T1-1e-4, T0+i/fps);
-      const c=activeVideo(t);
+      /* If the machine cannot present frames at the rate the timeline needs, every missed slot
+         becomes an exact seek and the export turns into the slow loop anyway. Say so once, and
+         take the exact path deliberately instead of thrashing between the two. */
+      if(!switchedToCounted && i>=30 && gaps/(i+1)>0.2){
+        switchedToCounted=true;
+        console.info('[vs-mp4-stepped] presentation is behind, switching to the exact loop at frame',i,'gaps',gaps);
+        try{ const st=$('#exStage'); if(st) st.textContent='الجهاز بطيء في العرض — التصدير ماشي بالطريقة الدقيقة (أبطأ لكن كل الإطارات موجودة)'; }catch(e){}
+      }
+      const c=switchedToCounted ? null : activeVideo(t);
       let tl=null;
       if(c){
         let el=null; try{ el=ensureEl(c); }catch(e){ el=null; }
