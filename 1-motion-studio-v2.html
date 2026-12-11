@@ -7854,14 +7854,14 @@ function exportAsciiName(ext,suffix=""){
   const stem=String(S.proj.name||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9_-]+/g,"-").replace(/^[-_]+|[-_]+$/g,"").slice(0,64);
   return (stem||"motion-project")+suffix+"."+ext;
 }
-async function exportVideoPlayable(blob){
+async function exportVideoPlayable(blob,minDur){
   if(!blob.size) return false;
   const v=document.createElement("video"), src=URL.createObjectURL(blob);
   v.muted=true; v.preload="auto"; v.playsInline=true;
   return new Promise(resolve=>{
     const done=ok=>{ clearTimeout(timer); v.onloadeddata=v.onerror=null; v.removeAttribute("src"); v.load(); URL.revokeObjectURL(src); resolve(ok); };
     const timer=setTimeout(()=>done(false),5000);
-    v.onloadeddata=()=>done(v.videoWidth>0&&v.videoHeight>0&&v.readyState>=2);
+    v.onloadeddata=()=>done(v.videoWidth>0&&v.videoHeight>0&&v.readyState>=2&&(!(minDur>0)||!isFinite(v.duration)||v.duration<=0||v.duration>=minDur*0.6));
     v.onerror=()=>done(false);
     v.src=src;
   });
@@ -7889,59 +7889,85 @@ async function warmMotionEncoder(mime){
     if(stream) stream.getTracks().forEach(t=>t.stop());
   }
 }
-async function primeMotionTrack(stream,draw){
-  const probe=document.createElement("video");
-  probe.muted=true;probe.playsInline=true;
-  probe.style.cssText="position:fixed;inset:0 auto auto 0;width:8px;height:8px;opacity:.01;pointer-events:none";
-  document.body.appendChild(probe);
-  let timer,interval,cb;
+/* Tracks how many frames the capture track actually delivers, so a browser that paints but
+   never feeds the recorder is detected in one measurement instead of a silent 110 byte file. */
+function recDeliveryProbe(stream){
+  const v=document.createElement("video");
+  v.muted=true;v.playsInline=true;
+  v.style.cssText="position:fixed;left:0;top:0;width:8px;height:8px;opacity:.01;pointer-events:none";
+  document.body.appendChild(v);
+  const st={frames:0,ended:false,muted:false,dead:false};
   try{
-    probe.srcObject=stream;
-    probe.play().catch(()=>{});
-    return await new Promise(resolve=>{
-      if(probe.requestVideoFrameCallback) cb=probe.requestVideoFrameCallback(()=>resolve(true));
-      probe.onloadeddata=()=>resolve(probe.videoWidth>0&&probe.videoHeight>0);
-      timer=setTimeout(()=>resolve(false),1400);
-      const tick=()=>{try{draw();}catch(e){resolve(false);}};
-      interval=setInterval(tick,38); tick();
-    });
-  }finally{
-    clearTimeout(timer);clearInterval(interval);
-    if(cb!=null) probe.cancelVideoFrameCallback(cb);
-    probe.onloadeddata=null;probe.pause();probe.srcObject=null;probe.remove();
-  }
+    v.srcObject=stream;
+    v.play().catch(()=>{});
+    if(v.requestVideoFrameCallback){
+      const tick=()=>{ if(st.dead) return; st.frames++; v.requestVideoFrameCallback(tick); };
+      v.requestVideoFrameCallback(tick);
+    }
+  }catch(e){}
+  stream.getVideoTracks().forEach(tr=>{
+    try{ tr.addEventListener("ended",()=>{st.ended=true;}); tr.addEventListener("mute",()=>{st.muted=true;}); }catch(e){}
+  });
+  st.stop=()=>{ st.dead=true; try{ v.pause(); v.srcObject=null; v.remove(); }catch(e){} };
+  return st;
 }
 async function exportVideoRec2(fmt,size,fps,setProg){
   const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
-  const mime=fmt==="webm"&&MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")?"video/webm;codecs=vp8,opus":pickMime(fmt,hasAudio||fmt==="webm");
-  if(!mime) throw new Error(L2("صيغة الفيديو غير مدعومة في هذا المتصفح","This browser does not support this video format"));
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const webmMime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")?"video/webm;codecs=vp8,opus":
+    (MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":"video/webm");
+  const firstMime=fmt==="webm"?webmMime:pickMime(fmt,hasAudio||fmt==="webm");
+  if(!firstMime) throw new Error(L2("صيغة الفيديو غير مدعومة في هذا المتصفح","This browser does not support this video format"));
   if(document.hidden) throw new Error(L2("افتح التبويب وحاول تاني","Bring this tab to the foreground and retry"));
   const end=exRangeEnd(), dur=Math.max(0.2,end-EXR.from);
   const canvas=makeExportCanvas(size);
-  let stream, srcNode, silence, rec, stopTimer;
-  let exportError=null, videoTrack=null, manual=false;
-  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  /* A canvas outside the document may never be rasterised, and then its capture track delivers
+     nothing. Keep the export canvas rendered but invisible. */
+  canvas.style.cssText="position:fixed;left:-4px;top:0;width:2px;height:2px;opacity:.01;pointer-events:none";
+  canvas.setAttribute("aria-hidden","true");
+  document.body.appendChild(canvas);
   const scene=S.proj.scene, objects=S.proj.objects, time=window.SEQ?.at();
+  const stats={painted:0,delivered:0,mode:"",mime:"",attempts:[]};
+  window.__recStats=stats;
+  let stream=null, probe=null, srcNode=null, silence=null, rec=null, stopTimer=null, exportError=null, videoTrack=null;
   const frame=tt=>{
     if(window.SEQ&&S.proj.scenes?.length){
-      // The sequence renderer chooses the scene from absolute time.
       const from=EXR.from; EXR.from=0;
       try{ drawFrameTo(canvas,from+tt); }finally{ EXR.from=from; }
     }else drawFrameTo(canvas,tt);
-    if(manual) videoTrack.requestFrame();
+    stats.painted++;
+    if(videoTrack&&videoTrack.__manual&&videoTrack.readyState==="live"){ try{ videoTrack.requestFrame(); }catch(e){} }
   };
-  try{
-    drawFrameTo(canvas,0);
-    stream=canvas.captureStream(0);
+  const cleanup=()=>{
+    clearTimeout(stopTimer); stopTimer=null;
+    if(probe){ probe.stop(); probe=null; }
+    if(rec&&rec.state!=="inactive"){ try{ rec.stop(); }catch(e){} }
+    rec=null;
+    if(srcNode){ try{ srcNode.stop(); }catch(e){} srcNode=null; }
+    if(silence){ try{ silence.stop(); }catch(e){} silence=null; }
+    if(stream){ stream.getTracks().forEach(tr=>{ try{ tr.stop(); }catch(e){} }); stream=null; }
+    videoTrack=null; exportError=null;
+  };
+  const noFrames=()=>{ const e=new Error("no-frames"); e.noFrames=true; return e; };
+  const attempt=async(mime,mode)=>{
+    stats.painted=0; stats.delivered=0; stats.mode=mode; stats.mime=mime;
+    frame(0);
+    stream=canvas.captureStream(mode==="manual"?0:fps);
     videoTrack=stream.getVideoTracks()[0];
-    manual=typeof videoTrack?.requestFrame==="function";
-    if(!manual){ stream.getTracks().forEach(tr=>tr.stop()); stream=canvas.captureStream(fps); }
-    videoTrack=stream.getVideoTracks()[0];
+    videoTrack.__manual=mode==="manual"&&typeof videoTrack.requestFrame==="function";
+    if(mode==="manual"&&!videoTrack.__manual){
+      stream.getTracks().forEach(tr=>{ try{ tr.stop(); }catch(e){} });
+      stream=canvas.captureStream(fps);
+      videoTrack=stream.getVideoTracks()[0];
+      videoTrack.__manual=false;
+    }
     if(!videoTrack||videoTrack.readyState!=="live") throw new Error(L2("مسار تصوير الفيديو غير متاح","The video capture track is unavailable"));
-    await warmMotionEncoder(mime);
-    if(EXPORT.abort) return;
-    if(!await primeMotionTrack(new MediaStream([videoTrack]),()=>frame(0))) throw new Error(L2("لم يصل أي إطار إلى مسجل الفيديو","No frame reached the video recorder"));
-    if(EXPORT.abort) return;
+    probe=recDeliveryProbe(stream);
+    const tp=performance.now();
+    while(probe.frames===0&&performance.now()-tp<900&&!EXPORT.abort){ frame(0); await wait(45); }
+    stats.delivered=probe.frames;
+    if(EXPORT.abort) return "aborted";
+    if(probe.frames===0) throw noFrames();
     if(hasAudio){
       const a=S.proj.audio, ctxA=actx();
       if(ctxA.state==="suspended") await ctxA.resume();
@@ -7950,17 +7976,25 @@ async function exportVideoRec2(fmt,size,fps,setProg){
       srcNode.connect(gain); gain.connect(dest);
       dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
     }
-    if(fmt==="webm"){
+    if(mime.indexOf("webm")===0){
       const ac=actx(); if(ac.state==="suspended") await ac.resume();
       const dest=ac.createMediaStreamDestination();
       silence=ac.createConstantSource(); silence.offset.value=0; silence.connect(dest); silence.start();
       dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
     }
     const base=size.h>=2160?24e6:size.h>=1080?10e6:5e6;
-    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(base*(EXR.q||1))});
+    try{
+      rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(base*(EXR.q||1))});
+    }catch(err){
+      const ne=new Error(L2("المتصفح مش قادر يسجل بالصيغة دي","This browser cannot record in this format"));
+      ne.retryable=true; throw ne;
+    }
     const chunks=[];
     rec.ondataavailable=e=>{ if(e.data?.size) chunks.push(e.data); };
-    rec.onerror=e=>{ exportError=e.error||new Error(L2("تعذّر تسجيل الفيديو","The browser could not record the video")); };
+    rec.onerror=e=>{
+      exportError=e.error||new Error(L2("تعذّر تسجيل الفيديو","The browser could not record the video"));
+      exportError.retryable=true;
+    };
     const stopped=new Promise(r=>rec.onstop=r);
     rec.start();
     if(srcNode){
@@ -7974,11 +8008,14 @@ async function exportVideoRec2(fmt,size,fps,setProg){
       if(document.hidden) throw new Error(L2("خلي تبويب التصدير مفتوح قدامك وحاول تاني","Keep the export tab in the foreground and retry"));
       const elapsed=performance.now()-t0, tt=Math.min(dur,elapsed/1000);
       frame(tt);
+      stats.delivered=probe.frames;
       setProg(tt/dur,t("exporting")+" "+Math.round(tt/dur*100)+"%");
       if(tt>=dur) break;
+      if(elapsed>800&&stats.delivered<Math.max(3,Math.floor(stats.painted*0.25))) throw noFrames();
       next=Math.max(next+1,Math.floor(elapsed/interval)+1);
       await wait(Math.max(0,t0+next*interval-performance.now()));
     }
+    if(!EXPORT.abort&&!exportError&&stats.delivered<Math.max(4,Math.floor(stats.painted*0.35))) throw noFrames();
     if(!EXPORT.abort&&!exportError){
       for(let tail=0;tail<3;tail++){
         await wait(interval);
@@ -7988,20 +8025,48 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     }
     if(rec.state!=="inactive") rec.stop();
     await Promise.race([stopped,new Promise(r=>{ stopTimer=setTimeout(r,4000); })]);
-    if(EXPORT.abort){ setProg(0,t("expCancel")); return; }
+    stats.delivered=probe.frames;
+    if(EXPORT.abort){ setProg(0,t("expCancel")); return "aborted"; }
     if(exportError) throw exportError;
     const blob=new Blob(chunks,{type:rec.mimeType||mime});
-    if(!await exportVideoPlayable(blob)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
-    download(blob,exportAsciiName(fmt==="mp4"?"mp4":"webm"));
-    const display=blob.size>=1048576?(blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(blob.size/1024))+" KB";
-    setProg(1,t("expDone")+" · "+display);
-    toast(t("toastExported"));
+    if(!blob.size) throw noFrames();
+    if(!await exportVideoPlayable(blob,dur)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
+    return {blob,mime};
+  };
+  try{
+    await warmMotionEncoder(firstMime);
+    if(webmMime!==firstMime) await warmMotionEncoder(webmMime);
+    if(EXPORT.abort) return;
+    const tries=[{mime:firstMime,mode:"auto"},{mime:firstMime,mode:"manual"}];
+    if(fmt!=="webm"&&webmMime!==firstMime) tries.push({mime:webmMime,mode:"auto"});
+    let last=null;
+    for(const tr of tries){
+      if(EXPORT.abort) return;
+      try{
+        const out=await attempt(tr.mime,tr.mode);
+        if(out==="aborted") return;
+        stats.attempts.push({mode:tr.mode,mime:tr.mime,painted:stats.painted,delivered:stats.delivered,ok:true});
+        console.info("[export] captured", tr.mode, tr.mime, "painted", stats.painted, "delivered", stats.delivered);
+        cleanup();
+        const asMp4=out.mime.indexOf("mp4")>=0;
+        download(out.blob,exportAsciiName(asMp4?"mp4":"webm"));
+        const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
+        const swapped=out.mime!==firstMime;
+        setProg(1,(swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display);
+        toast(t("toastExported"));
+        return;
+      }catch(e){
+        last=e; cleanup();
+        if(EXPORT.abort) return;
+        stats.attempts.push({mode:tr.mode,mime:tr.mime,painted:stats.painted,delivered:stats.delivered,err:String(e&&e.message||e)});
+        if(!e.noFrames&&!e.retryable) throw e;
+      }
+    }
+    console.warn("[export] no frames reached the recorder", JSON.stringify(stats.attempts));
+    throw (last&&!last.noFrames?last:new Error(L2("المتصفح ما وصّلش أي إطار للمسجل — جرّب GIF","This browser delivered no frames to the recorder — try GIF")));
   }finally{
-    clearTimeout(stopTimer);
-    if(rec&&rec.state!=="inactive") try{ rec.stop(); }catch(e){}
-    if(srcNode) try{ srcNode.stop(); }catch(e){}
-    if(silence) try{ silence.stop(); }catch(e){}
-    if(stream) stream.getTracks().forEach(tr=>tr.stop());
+    cleanup();
+    try{ canvas.remove(); }catch(e){}
     S.proj.scene=scene; S.proj.objects=objects;
     if(window.SEQ&&typeof time==="number") window.SEQ.jump(time);
     exBtn(false);
