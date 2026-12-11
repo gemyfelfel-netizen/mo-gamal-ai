@@ -12316,7 +12316,7 @@ async function dpShow(){
       }catch(e){ if(tx) tx.abort(); resolve(false); }
     });
   }
-  const stamp=(entry,label)=>({entry,label,at:Date.now()});
+  const stamp=(entry,label,backup)=>({entry,label,backup,at:Date.now()});
   const date=at=>new Intl.DateTimeFormat(LANG==="ar"?"ar-EG":"en",{dateStyle:"medium",timeStyle:"medium"}).format(at);
   async function show(){
     if(DP.busy) return;
@@ -12327,7 +12327,7 @@ async function dpShow(){
       const modal=$("#modal");
       modal.innerHTML='<h3>'+esc(text("إصدارات المشروع","Project versions"))+'</h3><div class="mb"><div><bdi>'+esc(dpName(project))+'</bdi></div><div class="mini" id="dpVersionHelp">'+esc(text("الإصدارات محفوظة في هذا المتصفح فقط. عند الاسترجاع، هنحفظ شغلك الحالي كإصدار الأول.","Versions stay in this browser. Restoring saves your current work as a version first."))+'</div>'+
         '<label for="dpVersionName">'+esc(text("اسم الإصدار (اختياري)","Version name (optional)"))+'</label><input id="dpVersionName" maxlength="80" autocomplete="off">'+
-        '<div id="dpVersionList">'+(rows.length?rows.map((r,i)=>'<div class="dpRow"><div><bdi>'+esc(r.label||text("إصدار محفوظ","Saved version"))+'</bdi><br><small>'+esc(date(r.at))+'</small></div><button type="button" class="tbtn" data-restore="'+i+'">'+esc(text("استرجاع","Restore"))+'</button></div>').join(""):'<div class="mini">'+esc(text("مفيش إصدارات محفوظة لسه.","No saved versions yet."))+'</div>')+'</div>'+
+        '<div id="dpVersionList">'+(rows.length?rows.map((r,i)=>'<div class="dpRow"><div><bdi>'+esc(r.backup?text("قبل الاسترجاع","Before restore"):r.label||text("إصدار محفوظ","Saved version"))+'</bdi><br><small>'+esc(date(r.at))+'</small></div><button type="button" class="tbtn" data-restore="'+i+'">'+esc(text("استرجاع","Restore"))+'</button></div>').join(""):'<div class="mini">'+esc(text("مفيش إصدارات محفوظة لسه.","No saved versions yet."))+'</div>')+'</div>'+
         '<div id="dpVStatus" role="status"></div></div><div class="mf"><button type="button" class="tbtn primary" id="dpVSave">'+esc(text("حفظ إصدار","Save version"))+'</button><button type="button" class="tbtn" id="dpVBack">'+esc(text("رجوع للمشاريع","Back to projects"))+'</button></div>';
       $("#dpVSave").onclick=()=>run(null,$("#dpVersionName").value.trim());
       $("#dpVBack").onclick=()=>dpShow();
@@ -12345,7 +12345,7 @@ async function dpShow(){
         const id=DP.id||crypto.randomUUID();
         const current=await dpSnapshot(project,id);
         const dest=target?target.entry:current, buf=target?await dpDecode(dest.proj):null;
-        const version=stamp(current,target?text("قبل الاسترجاع","Before restore"):label);
+        const version=stamp(current,label,!!target);
         if(S.proj!==project||!$("#modalWrap.on #dpVSave")) throw Error("project changed");
         if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
         if(!await write([dest],id,version)) throw Error("not saved");
