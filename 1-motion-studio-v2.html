@@ -8927,16 +8927,55 @@ function loadProjectData(data,fromAutosave){
   S.hist=[]; S.histIx=-1; pushHistory();
   renderAll(true); fitZoom();
 }
-function openProjectFile(file){
-  const fr=new FileReader();
-  fr.onload=()=>{
-    try{
-      const data=JSON.parse(String(fr.result));
-      loadProjectData(data,false);
-      toast(t("toastOpened"));
-    }catch(e){ toast(t("openBad")); }
-  };
-  fr.readAsText(file);
+async function openProjectFile(file){
+  if(DP.busy) return;
+  const current=S.proj, currentId=DP.id;
+  let data, assets, buf;
+  try{
+    data=JSON.parse(await file.text());
+    const layers=a=>Array.isArray(a)&&a.every(o=>o&&typeof o.id==="string"&&typeof o.type==="string");
+    if(!layers(data?.objects)||typeof data.name!=="string"||![data.w,data.h,data.duration].every(n=>Number.isFinite(n)&&n>0)||
+       (data.scenes!=null&&(!Array.isArray(data.scenes)||!data.scenes.every(s=>s&&layers(s.objects))))) throw Error("bad project");
+    if(data.assets!=null&&!Array.isArray(data.assets)) throw Error("bad assets");
+    assets=(data.assets||[]).map(a=>{
+      if(!a||typeof a.id!=="string") throw Error("bad asset");
+      const kind=a.kind||"image";
+      if(kind==="seq"&&Array.isArray(a.frames)&&a.frames.length&&a.frames.every(src=>typeof src==="string"&&src.startsWith("data:image/"))) return {...a,kind};
+      if((kind==="image"||kind==="video")&&typeof a.src==="string"&&!a.src.startsWith("blob:")) return {...a,kind};
+      throw Error("bad asset");
+    });
+    const baseline=newProject().bg;
+    const bg=data.bg&&typeof data.bg==="object"?data.bg:baseline;
+    if(!Array.isArray(bg.stops)||!bg.stops.length) bg.stops=[{c:bg.c1||bg.color||"#0b0d12",pos:0},{c:bg.c2||bg.color||"#1b1035",pos:1}];
+    if(bg.type==="gradient") bg.type="linear";
+    data.bg=bg;
+    if(!data.cam) data.cam={x:0,y:0,z:-1200,zoom:1};
+    if(!data.scenes?.length) delete data.scenes;
+    else if(!Number.isInteger(data.scene)||data.scene<0||data.scene>=data.scenes.length) throw Error("bad scene");
+    const chosen=data.scenes?.[data.scene];
+    if(chosen) chosen.objects=data.objects;
+    for(const o of [...data.objects,...(data.scenes||[]).flatMap(scene=>scene.objects)]){
+      if(!o.fx) o.fx=baseObj("x").fx;
+      if(!o.anim) o.anim={inT:"none",outT:"none",unit:"block",dur:0.6,delay:0,stagger:0,ease:"out"};
+    }
+    buf=await dpDecode(data);
+  }catch(e){ toast(t("openBad")); return; }
+  if(S.proj!==current||DP.id!==currentId||DP.busy){ toast(L2("المشروع اتغير. افتح الملف تاني.","The project changed. Open the file again.")); return; }
+  DP.busy=true;
+  try{
+    const keep=!!(currentId||S.hist.length>1||current.objects.length||current.audio||current.scenes?.length>1);
+    const dest={id:crypto.randomUUID(),proj:data,assets};
+    const rows=keep?[await dpSnapshot(current,currentId||crypto.randomUUID(),true),dest]:[dest];
+    if(S.proj!==current||DP.id!==currentId) throw Error("project changed");
+    if(!await dpWrite(rows,dest.id)) throw Error("not saved");
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+    dpOpen(dest,buf);
+    window.SC.ensure(); renderAll(true);
+    toast(t("toastOpened"));
+  }catch(e){
+    toast(L2("تعذر فتح الملف بأمان. شغلك الحالي لم يُستبدل.","Could not open the file safely. Your current project was not replaced."));
+    if(S.proj===current) scheduleSave();
+  }finally{ DP.busy=false; }
 }
 
 /* ============================== LANGUAGE ============================== */
