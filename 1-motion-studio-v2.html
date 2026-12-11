@@ -5276,21 +5276,32 @@ const TEMPLATES=[
    });
  }}
 ];
-function applyTemplate(id){
-  const tp=TEMPLATES.find(x=>x.id===id); if(!tp) return;
-  S.proj=newProject();
-  S.proj.objects=[];
-  S.proj.w=tp.ratio[0]; S.proj.h=tp.ratio[1];
-  S.proj.name=(LANG==="ar"?tp.ar:tp.en);
-  S.proj.duration=Math.max(6,S.proj.duration);
-  S.sel=null;
-  tp.run();
-  S.proj.duration=Math.max(S.proj.duration, ...S.proj.objects.map(o=>o.end+0.5), 6);
-  $("#durIn").value=S.proj.duration;
-  $("#projName").value=S.proj.name;
-  syncRatioSelect();
-  pushHistory(); renderAll(); fitZoom();
-  toast(t("tplApply"));
+async function applyTemplate(id){
+  const tp=TEMPLATES.find(x=>x.id===id);
+  if(!tp||DP.busy) return;
+  const current=S.proj, active=DP.id;
+  const keep=!!(active||S.hist.length>1||current.objects.length||current.audio||current.scenes?.length>1);
+  if(keep&&!confirm(L2("تفتح القالب كمشروع جديد؟ مشروعك الحالي هيفضل موجود في مشاريعي.","Open the template as a new project? Your current project will stay in My projects."))) return;
+  DP.busy=true;
+  try{
+    const next=newProject();
+    [next.w,next.h]=tp.ratio; next.name=L2(tp.ar,tp.en);
+    // Build the template synchronously without editing the active project's history or UI.
+    const add=addObject;
+    try{ S.proj=next; addObject=o=>{ next.objects.push(o); return o; }; tp.run(); }
+    finally{ addObject=add; S.proj=current; }
+    next.duration=Math.max(next.duration,...next.objects.map(o=>o.end+0.5),6);
+    const dest=await dpSnapshot(next,crypto.randomUUID(),true);
+    const rows=keep?[await dpSnapshot(current,active||crypto.randomUUID(),true),dest]:[dest];
+    if(S.proj!==current||DP.id!==active) throw Error("project changed");
+    if(!await dpWrite(rows,dest.id)) throw Error("not saved");
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+    dpOpen(dest,null); window.SC.ensure(); renderAll(true);
+    toast(t("tplApply"));
+  }catch(e){
+    toast(L2("تعذر فتح القالب بأمان. مشروعك الحالي ما زال مفتوح.","Could not open the template safely. Your current project is still open."));
+    if(S.proj===current) scheduleSave();
+  }finally{ DP.busy=false; }
 }
 
 /* ============================== LIBRARY UI ============================== */
@@ -5428,7 +5439,7 @@ function buildLibrary(){
     b.style.padding="10px 6px";
     b.innerHTML='<div style="width:100%;height:42px;border-radius:6px;background:linear-gradient(135deg,#8b5cf6,#22d3ee);opacity:.85"></div>'+
       '<span>'+(LANG==="ar"?tp.ar:tp.en)+'</span><span class="mini">'+tp.ratio[0]+'×'+tp.ratio[1]+'</span>';
-    b.onclick=()=>{ if(confirm(t("tplWarn"))) applyTemplate(tp.id); };
+    b.onclick=()=>applyTemplate(tp.id);
     tg.appendChild(b);
   });
 
@@ -12366,8 +12377,6 @@ async function dpShow(){
   };
   const load=loadProjectData;
   loadProjectData=function(){ DP.id=null; return load.apply(null,arguments); };
-  const template=applyTemplate;
-  applyTemplate=function(){ const p=S.proj; const result=template.apply(null,arguments); if(p!==S.proj) DP.id=null; return result; };
   const l=applyLang;
   applyLang=function(){ const result=l.apply(null,arguments); dpButton(); return result; };
   document.addEventListener("keydown",e=>{
