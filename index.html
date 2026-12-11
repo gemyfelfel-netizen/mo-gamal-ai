@@ -1427,14 +1427,14 @@ if(!i.language||i.language==='auto')set('en');}catch(e){}})();
 <p class="mg-land-lead" lang="en" dir="ltr">Mo Gamal AI turns an idea into a finished video: a full script, one image per scene, voice-over, editing and captions, all inside the browser on phone or desktop.</p>
 <h2>الاستوديوهات اللي جوه الموقع</h2>
 <ul class="mg-land-list">
-<li><a href="#app" data-app="1"><b>استوديو الأفلام</b> · سيناريو كامل ومشاهد وصور وتعليق صوتي</a></li>
-<li><a href="#app" data-app="1"><b>توليد الصور</b> · وصف بالعربي أو الإنجليزي وصورة جاهزة للداونلود</a></li>
-<li><a href="#app" data-app="1"><b>استوديو الصوت</b> · تعليق صوتي بلهجات وملف WAV</a></li>
+<li><a href="#app" data-app="1" data-dest="film"><b>استوديو الأفلام</b> · سيناريو كامل ومشاهد وصور وتعليق صوتي</a></li>
+<li><a href="#app" data-app="1" data-dest="images"><b>توليد الصور</b> · وصف بالعربي أو الإنجليزي وصورة جاهزة للداونلود</a></li>
+<li><a href="#app" data-app="1" data-dest="voice"><b>استوديو الصوت</b> · تعليق صوتي بلهجات وملف WAV</a></li>
 <li><a href="video-studio.html"><b>المونتاج</b> · قص وترتيب وموسيقى وكابشن</a></li>
 <li><a href="captions-studio.html"><b>استوديو الكابشن</b> · كابشن متحرك على الفيديو</a></li>
 <li><a href="thumbnail-studio.html"><b>استوديو الصورة المصغّرة</b> · ثامبنيل <bdi dir="ltr">1280×720</bdi> من صورتك</a></li>
 <li><a href="motion-studio.html"><b>الحركة</b> · حركة على الصور والصوت</a></li>
-<li><a href="#app" data-app="1"><b>الدردشة</b> · اسأل أو حوّل الوضع لمهمة</a></li>
+<li><a href="#app" data-app="1" data-dest="chat"><b>الدردشة</b> · اسأل أو حوّل الوضع لمهمة</a></li>
 </ul>
 <p class="mg-land-note">التطبيق محمي بكلمة سر. اضغط الزرار وهتلاقي شاشة الدخول.</p>
 <a id="mgEnter" class="mg-land-cta" href="#app">ادخل التطبيق</a>
@@ -1451,9 +1451,35 @@ if(!i.language||i.language==='auto')set('en');}catch(e){}})();
   if(unlocked) open();
   var b=document.getElementById('mgEnter');
   if(b) b.addEventListener('click', function(e){ e.preventDefault(); open(); });
+  /* الوجهة المختارة من الكارت: أربع استوديوهات بالاسم بس، وأي حاجة تانية بترجع للرئيسية */
+  var DEST={film:'\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0623\u0641\u0644\u0627\u0645',images:'\u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0635\u0648\u0631',voice:'\u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0635\u0648\u062A',chat:'\u0645\u062D\u0627\u062F\u062B\u0629 AI'};
+  function takeDest(){ try{ return sessionStorage.getItem('mg.dest')||''; }catch(e){ return ''; } }
+  function clearDest(){ try{ sessionStorage.removeItem('mg.dest'); }catch(e){} }
+  function landOnDest(){
+    var key=takeDest();
+    if(!key) return;
+    if(!Object.prototype.hasOwnProperty.call(DEST,key)){ clearDest(); return; }
+    var label=DEST[key], tries=0;
+    var iv=setInterval(function(){
+      tries++;
+      if(document.querySelector('.aist-gate')){ if(tries>240) clearInterval(iv); return; }
+      var side=document.querySelector('.aist-side');
+      if(!side){ if(tries>240) clearInterval(iv); return; }
+      var hit=[].slice.call(side.querySelectorAll('button,a')).filter(function(b){
+        return (b.textContent||'').replace(/\s+/g,' ').trim().indexOf(label)>=0;
+      })[0];
+      if(hit){ hit.click(); clearDest(); clearInterval(iv); }
+      else if(tries>240){ clearInterval(iv); }
+    },250);
+  }
   document.querySelectorAll('#mgLanding .mg-land-list a[data-app]').forEach(function(a){
-    a.addEventListener('click', function(e){ e.preventDefault(); open(); });
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      try{ sessionStorage.setItem('mg.dest', a.getAttribute('data-dest')||''); }catch(err){}
+      open(); landOnDest();
+    });
   });
+  if(unlocked) landOnDest();
 })();
 </script>
 
