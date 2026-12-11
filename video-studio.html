@@ -7417,6 +7417,9 @@ async function exportOfflineMP4(opts){
     const next=(i+1<capTimes.length)?capTimes[i+1]:targetDur;
     vDeltas.push(Math.max(1, Math.round((next-capTimes[i])*TSV)));
   }
+  const DECL=fps;
+  const lastCapT=capTimes.length?capTimes[capTimes.length-1]:targetDur;
+  const capFps=capTimes.length/Math.max(0.001, lastCapT);
   const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples, timescale:TSV, deltas:vDeltas}, audioTrack);
   const blob=new Blob([bytes],{type:'video/mp4'});
   EXPORT.blob=blob;
@@ -7430,7 +7433,10 @@ async function exportOfflineMP4(opts){
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>'+
       '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(en?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
-      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p '+fps+'fps — MP4 (H.264'+(audioTrack?' + Opus':'')+')</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p '+DECL+'fps — MP4 (H.264'+(audioTrack?' + Opus':'')+')</div>'+
+      '<div style="font-size:11.5px;color:'+(capFps<24?'#ffd479':'var(--muted2)')+'">'+(en
+        ? ('Captured '+capTimes.length+' frames in '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' fps on this machine); the file is written at '+DECL+' fps on the same timings'+(capFps<24?'. This machine was slow, so some frames repeat: if the motion looks jumpy, try the download on a faster machine.':'')+'.')
+        : ('التصوير: '+capTimes.length+' إطار في '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' إطار/ث على الجهاز ده)، والملف مكتوب على '+DECL+' إطار/ث بنفس التوقيت'+(capFps<24?'. الجهاز كان بطيء، فبعض الإطارات اتكررت — لو الحركة طلعت متقطعة، جرب الداونلود على جهاز أسرع.':'')+'.'))+'</div>'+
       (audioTrack
         ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file, encoded as Opus.':'الصوت جوه الملف، بترميز Opus.')+'</div>'+
           '<div style="font-size:11.5px;color:var(--muted2)">'+(en?'Opus inside an MP4 plays in Chrome, Firefox, VLC and Android. iPhone and WhatsApp may refuse it; if one of them does, the WebM download keeps the sound.':'Opus جوه MP4 بيشتغل في كروم وفايرفوكس وVLC وأندرويد. الآيفون وواتساب ممكن يرفضوه — ولو رفضوه، داونلود WebM بيحفظ الصوت.')+'</div>'
