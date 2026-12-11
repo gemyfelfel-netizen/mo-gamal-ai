@@ -932,6 +932,8 @@ svg{display:block}
 #dpVStatus:empty{display:none}
 #dpMediaList{display:grid;gap:8px}
 #dpMediaList .dpRow>div{min-width:0;flex:1}
+#dpMediaList .dpRow{flex-wrap:wrap}
+#dpMediaList .dpRow>div{flex-basis:80px}
 #dpMediaStatus:empty{display:none}
 .dpMediaHelp{font-size:12px;line-height:1.5}
 @media(max-width:620px){#btnProjectCopies{order:-1;flex:none;min-width:36px;padding:0 5px;height:34px;font-size:11px}#btnProjectCopies .ico{display:none}}
@@ -12450,7 +12452,7 @@ async function dpShow(){
     }
     function render(status){
       const modal=$("#modal");
-      modal.innerHTML='<h3>'+esc(text("مكتبة الوسائط","Media library"))+'</h3><div class="mb"><div class="dpMediaHelp">'+esc(text("استخدم نفس الصور والفيديو والصوت في أي مشروع موشن في هذا المتصفح. إضافة ملف للمكتبة لا تضيفه للمشروع.","Reuse images, video and audio across Motion Studio projects in this browser. Adding a file to the library does not insert it into the project."))+'</div><input id="dpMediaFiles" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/*" multiple hidden><div id="dpMediaList">'+(rows.length?rows.map((r,i)=>'<div class="dpRow"><div><bdi>'+esc(r.name)+'</bdi><br><small>'+esc(kindLabel(r.kind))+'</small></div><button class="tbtn" type="button" data-media-use="'+i+'">'+esc(text("استخدم","Use"))+'</button><button class="tbtn" type="button" data-media-remove="'+i+'" aria-label="'+esc(text("حذف من المكتبة: ","Remove from library: ")+r.name)+'">'+esc(text("حذف","Remove"))+'</button></div>').join(""):'<div>'+esc(text("المكتبة فاضية. أضف ملفات من جهازك.","No files yet. Add files from your device."))+'</div>')+'</div><div id="dpMediaStatus" role="status"></div></div><div class="mf"><button class="tbtn primary" type="button" id="dpMediaAdd">'+esc(text("إضافة ملفات","Add files"))+'</button><button class="tbtn" type="button" id="dpMediaBack">'+esc(text("رجوع للمشاريع","Back to projects"))+'</button></div>';
+      modal.innerHTML='<h3>'+esc(text("مكتبة الوسائط","Media library"))+'</h3><div class="mb"><div class="dpMediaHelp">'+esc(text("استخدم نفس الصور والفيديو والصوت في أي مشروع موشن في هذا المتصفح. إضافة ملف للمكتبة لا تضيفه للمشروع.","Reuse images, video and audio across Motion Studio projects in this browser. Adding a file to the library does not insert it into the project."))+'</div><input id="dpMediaFiles" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/*" multiple hidden><div id="dpMediaList">'+(rows.length?rows.map((r,i)=>'<div class="dpRow"><div><bdi>'+esc(r.name)+'</bdi><br><small>'+esc(kindLabel(r.kind))+'</small></div><button class="tbtn" type="button" data-media-use="'+i+'">'+esc(text("استخدم","Use"))+'</button><button class="tbtn" type="button" data-media-download="'+i+'" aria-label="'+esc(text("تنزيل: ","Download: ")+r.name)+'">'+esc(text("تنزيل","Download"))+'</button><button class="tbtn" type="button" data-media-remove="'+i+'" aria-label="'+esc(text("حذف من المكتبة: ","Remove from library: ")+r.name)+'">'+esc(text("حذف","Remove"))+'</button></div>').join(""):'<div>'+esc(text("المكتبة فاضية. أضف ملفات من جهازك.","No files yet. Add files from your device."))+'</div>')+'</div><div id="dpMediaStatus" role="status"></div></div><div class="mf"><button class="tbtn primary" type="button" id="dpMediaAdd">'+esc(text("إضافة ملفات","Add files"))+'</button><button class="tbtn" type="button" id="dpMediaBack">'+esc(text("رجوع للمشاريع","Back to projects"))+'</button></div>';
       $("#dpMediaStatus").textContent=status;
       $("#dpMediaBack").onclick=()=>dpShow();
       $("#dpMediaAdd").onclick=()=>$("#dpMediaFiles").click();
@@ -12463,6 +12465,13 @@ async function dpShow(){
         }
         run(async()=>{if(!await store(list=>add.concat(list)))throw Error("storage");rows=await idbGet(libraryKey)||[];},text("اتضافت الملفات للمكتبة.","Files added to the library."),text("تعذر الحفظ في هذا المتصفح.","Could not save to this browser's storage."));
       };
+      $$("[data-media-download]",modal).forEach(b=>b.onclick=()=>{
+        const row=rows[+b.dataset.mediaDownload];
+        const ext=/\.[a-z0-9]{1,12}$/i.exec(row.name)?.[0]||"";
+        const original=ext?row.name.slice(0,-ext.length):row.name;
+        const stem=original.normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^[-_]+|[-_]+$/g,"").slice(0,64);
+        download(row.blob,(stem||"motion-"+row.kind)+ext);
+      });
       $$("[data-media-remove]",modal).forEach(b=>b.onclick=()=>{
         const row=rows[+b.dataset.mediaRemove];
         if(!confirm(text("حذف الملف من المكتبة؟ الملفات المستخدمة في المشاريع مش هتتحذف.","Remove this file from the library? Copies already in projects are not removed."))) return;
