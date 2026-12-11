@@ -1444,7 +1444,7 @@ en:{
  stCopy:"Copy", stPaste:"Paste", stBringF:"Bring front", stSendB:"Send back", stLock:"Lock", stHide:"Hide",
  delConfirm:"Delete this object?"
 }};
-let LANG = (function(){ try{ var v=localStorage.getItem("ais.lang.v1"); return (v==="en"||v==="ar")?v:"en"; }catch(e){ return "en"; } })();
+let LANG = (function(){ try{ var v=localStorage.getItem("ais.lang.v1"); return (v==="en"||v==="ar")?v:"ar"; }catch(e){ return "ar"; } })();
 function t(k){
   const d = STR[LANG] || STR.ar;
   return d[k] !== undefined ? d[k] : (STR.ar[k] !== undefined ? STR.ar[k] : k);
@@ -7646,7 +7646,7 @@ async function exportGIF(size,fps,setProg){
   await new Promise(r=>setTimeout(r,20));
   const bytes=gifBytes({list,paletteSamples:samples.slice(0,60000)},gifW,gifH,Math.round(100/gifFps));
   const blob=new Blob([bytes],{type:"image/gif"});
-  download(blob,(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+".gif");
+  download(blob,exportAsciiName("gif"));
   setProg(1,t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB");
   toast(t("toastExported"));
   exBtn(false);
@@ -7828,64 +7828,86 @@ drawFrameTo=function(canvas,time){ return _rawDrawFrame(canvas,clamp(time+EXR.fr
 })();
 
 /* video: same recorder path, but trimmed and with a bitrate choice */
+function exportAsciiName(ext,suffix=""){
+  const stem=String(S.proj.name||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9_-]+/g,"-").replace(/^[-_]+|[-_]+$/g,"").slice(0,64);
+  return (stem||"motion-project")+suffix+"."+ext;
+}
 async function exportVideoRec2(fmt,size,fps,setProg){
   const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
   const mime=pickMime(fmt,hasAudio);
-  if(!mime) throw new Error("no codec");
-  const dur=exRangeEnd();
+  if(!mime) throw new Error(L2("صيغة الفيديو غير مدعومة في هذا المتصفح","This browser does not support this video format"));
+  if(document.hidden) throw new Error(L2("افتح التبويب وحاول تاني","Bring this tab to the foreground and retry"));
+  const end=exRangeEnd(), dur=Math.max(0.2,end-EXR.from);
   const canvas=makeExportCanvas(size);
-  drawFrameTo(canvas,0);
-  const stream=canvas.captureStream(fps);
-  let audioNode=null, gainNode=null, srcNode=null;
-  const ctxA=actx();
-  if(ctxA.state==="suspended") await ctxA.resume();
-  if(hasAudio){
-    const a=S.proj.audio;
-    const dest=ctxA.createMediaStreamDestination();
-    srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf;
-    gainNode=ctxA.createGain(); gainNode.gain.value=a.vol;
-    srcNode.connect(gainNode); gainNode.connect(dest);
-    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
-  }
-  const base = size.h>=2160? 24e6 : size.h>=1080? 10e6 : 5e6;
-  const bitrate = Math.round(base*(EXR.q||1));
-  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
-  const chunks=[];
-  rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
-  const stopped=new Promise(r=>rec.onstop=r);
-  rec.start(250);
-  const t0=performance.now()/1000;
-  if(hasAudio){
-    const a=S.proj.audio;
-    const audioFrom=a.inPoint+EXR.from;
-    const audioLen=Math.max(0.1,Math.min(a.outPoint,a.inPoint+dur)-audioFrom);
-    try{ srcNode.start(0,audioFrom,audioLen); }catch(e){ try{ srcNode.start(); }catch(e2){} }
-  }
-  await new Promise(resolve=>{
-    const loop=()=>{
-      if(EXPORT.abort){ resolve(); return; }
-      const el=performance.now()/1000-t0;
-      const tt=Math.min(dur,el);
-      drawFrameTo(canvas,tt);
+  let stream, srcNode, rec, stopTimer;
+  let exportError=null, videoTrack=null, manual=false;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const scene=S.proj.scene, objects=S.proj.objects, time=window.SEQ?.at();
+  const frame=tt=>{
+    if(window.SEQ&&S.proj.scenes?.length){
+      // The sequence renderer chooses the scene from absolute time.
+      const from=EXR.from; EXR.from=0;
+      try{ drawFrameTo(canvas,from+tt); }finally{ EXR.from=from; }
+    }else drawFrameTo(canvas,tt);
+    if(manual) videoTrack.requestFrame();
+  };
+  try{
+    drawFrameTo(canvas,0);
+    stream=canvas.captureStream(0);
+    videoTrack=stream.getVideoTracks()[0];
+    manual=typeof videoTrack?.requestFrame==="function";
+    if(!manual){ stream.getTracks().forEach(tr=>tr.stop()); stream=canvas.captureStream(fps); }
+    if(hasAudio){
+      const a=S.proj.audio, ctxA=actx();
+      if(ctxA.state==="suspended") await ctxA.resume();
+      const dest=ctxA.createMediaStreamDestination(), gain=ctxA.createGain();
+      srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf; gain.gain.value=a.vol;
+      srcNode.connect(gain); gain.connect(dest);
+      dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+    }
+    const base=size.h>=2160?24e6:size.h>=1080?10e6:5e6;
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(base*(EXR.q||1))});
+    const chunks=[];
+    rec.ondataavailable=e=>{ if(e.data?.size) chunks.push(e.data); };
+    rec.onerror=e=>{ exportError=e.error||new Error(L2("تعذّر تسجيل الفيديو","The browser could not record the video")); };
+    const stopped=new Promise(r=>rec.onstop=r);
+    rec.start();
+    if(srcNode){
+      const a=S.proj.audio, offset=a.inPoint+Math.max(0,EXR.from-a.start), delay=Math.max(0,a.start-EXR.from);
+      const len=Math.min(a.outPoint-offset,dur-delay);
+      if(len>0) srcNode.start(actx().currentTime+delay,offset,len);
+    }
+    const t0=performance.now(), interval=1000/fps;
+    let next=0;
+    while(!EXPORT.abort&&!exportError){
+      if(document.hidden) throw new Error(L2("خلي تبويب التصدير مفتوح قدامك وحاول تاني","Keep the export tab in the foreground and retry"));
+      const elapsed=performance.now()-t0, tt=Math.min(dur,elapsed/1000);
+      frame(tt);
       setProg(tt/dur,t("exporting")+" "+Math.round(tt/dur*100)+"%");
-      if(tt>=dur){ resolve(); return; }
-      requestAnimationFrame(loop);
-    };
-    loop();
-  });
-  await new Promise(r=>setTimeout(r,320));
-  try{ rec.stop(); }catch(e){}
-  await stopped;
-  if(srcNode){ try{srcNode.stop();}catch(e){} }
-  stream.getTracks().forEach(tr=>tr.stop());
-  if(EXPORT.abort){ setProg(0,t("expCancel")); exBtn(false); return; }
-  const blob=new Blob(chunks,{type:rec.mimeType||mime});
-  const ext=fmt==="mp4"?"mp4":"webm";
-  const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"."+ext;
-  download(blob,name);
-  setProg(1,t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB");
-  toast(t("toastExported"));
-  exBtn(false);
+      if(tt>=dur) break;
+      next=Math.max(next+1,Math.floor(elapsed/interval)+1);
+      await wait(Math.max(0,t0+next*interval-performance.now()));
+    }
+    if(!EXPORT.abort&&!exportError) await wait(120);
+    if(rec.state!=="inactive") rec.stop();
+    await Promise.race([stopped,new Promise(r=>{ stopTimer=setTimeout(r,4000); })]);
+    if(EXPORT.abort){ setProg(0,t("expCancel")); return; }
+    if(exportError) throw exportError;
+    const blob=new Blob(chunks,{type:rec.mimeType||mime});
+    if(!blob.size) throw new Error(L2("المتصفح لم ينتج ملف فيديو. حاول تاني والتبويب مفتوح قدامك.","The browser produced no video. Keep this tab open and try again."));
+    download(blob,exportAsciiName(fmt==="mp4"?"mp4":"webm"));
+    const display=blob.size>=1048576?(blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(blob.size/1024))+" KB";
+    setProg(1,t("expDone")+" · "+display);
+    toast(t("toastExported"));
+  }finally{
+    clearTimeout(stopTimer);
+    if(rec&&rec.state!=="inactive") try{ rec.stop(); }catch(e){}
+    if(srcNode) try{ srcNode.stop(); }catch(e){}
+    if(stream) stream.getTracks().forEach(tr=>tr.stop());
+    S.proj.scene=scene; S.proj.objects=objects;
+    if(window.SEQ&&typeof time==="number") window.SEQ.jump(time);
+    exBtn(false);
+  }
 }
 
 /* one still frame, project resolution at 1080 by default */
@@ -7895,7 +7917,7 @@ function exportFramePNG(){
   const c=document.createElement("canvas");
   c.width=pick.w; c.height=pick.h;
   _rawDrawFrame(c,S.time);
-  const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"-"+Math.round(S.time*100)/100+"s.png";
+  const name=exportAsciiName("png","-"+Math.round(S.time*100)/100+"s");
   c.toBlob(b=>{ if(b) download(b,name); toast(L2("اتصدّر الإطار","Frame exported")); },"image/png");
 }
 
@@ -8893,7 +8915,6 @@ function openProjectFile(file){
 /* ============================== LANGUAGE ============================== */
 function applyLang(lang){
   LANG=lang; S.lang=lang;
-  try{ localStorage.setItem("ais.lang.v1",lang); }catch(e){}
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   $$("[data-i18n]").forEach(el=>{ el.textContent=t(el.dataset.i18n); });
@@ -8941,7 +8962,10 @@ function wireEvents(){
   $("#fileImg").onchange=e=>{ Array.from(e.target.files).forEach(importImageFile); e.target.value=""; };
   $("#fileSvg").onchange=e=>{ Array.from(e.target.files).forEach(importSvgFile); e.target.value=""; };
   $("#fileAudio").onchange=e=>{ const f=e.target.files[0]; if(f) importAudioFile(f); e.target.value=""; };
-  $$("#langBtn button").forEach(b=>b.onclick=()=>applyLang(b.dataset.lang));
+  $$("#langBtn button").forEach(b=>b.onclick=()=>{
+    try{ localStorage.setItem("ais.lang.v1",b.dataset.lang); }catch(e){}
+    applyLang(b.dataset.lang);
+  });
 
   /* stage bar */
   $("#btnZoomIn").onclick=()=>setZoom(S.zoom*1.2);
