@@ -6947,11 +6947,11 @@ function encLineHTML(fmtId, mode, aMime){
     return '<div style="margin-top:6px;font-weight:600">'+lead+(mp4?'MP4 (AAC)':'WebM (Opus)')+(en?' - audio only.':' — صوت فقط.')+'</div>';
   }
   const isMp4=(fmtId==='mp4'), isMp4opus=(fmtId==='mp4opus');
-  let s='<div style="margin-top:6px;font-weight:600">'+lead+(isMp4?'MP4 (H.264 + AAC)':(isMp4opus?'MP4 (H.264 + Opus)':'WebM (VP9 + Opus)'))+'</div>';
+  let s='<div style="margin-top:6px;font-weight:600">'+lead+((isMp4||isMp4opus)?'MP4 (H.264 + AAC)':'WebM (VP9 + Opus)')+'</div>';
   s+='<div style="color:var(--muted2);margin-top:2px">'+(isMp4
       ? (en?'YouTube and WhatsApp both take it as it is.':'يوتيوب وواتساب بيقبلوه زي ما هو.')
       : (isMp4opus
-        ? (en?'A real MP4 with sound, written in the page: an MP4 for editors and players that take H.264 (Chrome, Firefox, VLC, Android). It is not the sharing format: iPhone and WhatsApp may refuse Opus audio.':'MP4 حقيقي وفيه صوت، بيتكتب جوه الصفحة: مناسب للمونتاج والمشغلات اللي بتقرا H.264 (كروم وفايرفوكس وVLC وأندرويد). مش صيغة المشاركة: الآيفون وواتساب ممكن يرفضوا صوت Opus.')
+        ? (en?'A real MP4 with AAC sound, written in the page: phones and WhatsApp take it as it is. If this browser has no AAC encoder the sound comes out Opus and the file says so.':'MP4 حقيقي بصوت AAC، بيتكتب جوه الصفحة: الموبايلات وواتساب بيقبلوه زي ما هو. ولو المتصفح ما بيعملش ترميز AAC، الصوت هيطلع Opus والملف بيقول كده.')
         : (en?'YouTube takes it as it is. WhatsApp needs MP4.':'يوتيوب بيقبله زي ما هو. واتساب محتاج MP4.')))+'</div>';
   if(isMp4opus){
     s+='<div style="color:var(--muted2);margin-top:2px">'+(en?'Takes about as long as the clip: the picture is captured while the timeline plays at normal speed. A five-minute video takes roughly five minutes.':'بياخد وقت زي طول المقطع تقريبًا: الصورة بتتسجل والتايم لاين شغال بالسرعة العادية، فمقطع ٥ دقايق ياخد حوالي ٥ دقايق.')+'</div>';
@@ -6965,7 +6965,7 @@ function encLineHTML(fmtId, mode, aMime){
    on top of what MediaRecorder offers, and both places have to count it the same way. */
 function exportFormatList(){
   const list=exportFormats().slice();
-  if(AIS_ENC.h264enc) list.push({id:'mp4opus', label:'MP4 (H.264 + Opus)', mime:'video/mp4', offline:true});
+  if(AIS_ENC.h264enc) list.push({id:'mp4opus', label:'MP4 (H.264 + AAC)', mime:'video/mp4', offline:true});
   return list;
 }
 function refreshEncLine(){
@@ -7433,7 +7433,7 @@ async function exportOfflineMP4(opts){
         if(st) st.textContent='تشفير الصوت (Opus)…';
         audioTrack=await VS_MP4AUDIO.encode(mix, opts.audioBitrate||128000);
       }
-      if(!audioTrack) audioNote='لم أضف الصوت: المتصفح ده ما بيعملش ترميز Opus.';
+      if(!audioTrack) audioNote='لم أضف الصوت: المتصفح ده ما بيعملش ترميز صوت (AAC ولا Opus).';
     }catch(e){ audioTrack=null; audioNote='تعذر تجهيز الصوت: '+((e&&e.message)||e); }
   }
   /* real per-frame durations; the last frame is held to the end of the range so the picture
@@ -7459,13 +7459,15 @@ async function exportOfflineMP4(opts){
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>'+
       '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(en?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
-      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p — MP4 (H.264'+(audioTrack?' + Opus':'')+')</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p — MP4 (H.264'+(audioTrack?(' + '+(audioTrack.codec==='aac'?'AAC':'Opus')):'')+')</div>'+
       '<div style="font-size:11.5px;color:'+(capFps<24?'#ffd479':'var(--muted2)')+'">'+(en
         ? ('Captured '+capTimes.length+' frames in '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' fps on this machine); every frame keeps its own timing in the file.'+(capFps<24?' This machine was slow, so the motion will look jumpy: try the download on a faster machine if it does.':''))
         : ('التصوير: '+capTimes.length+' إطار في '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' إطار/ث على الجهاز ده)، وكل إطار محتفظ بتوقيته جوه الملف.'+(capFps<24?' الجهاز كان بطيء، فالحركة هتبان متقطعة — جرّب الداونلود على جهاز أسرع لو حصل كده.':'')))+'</div>'+
       (audioTrack
-        ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file, encoded as Opus.':'الصوت جوه الملف، بترميز Opus.')+'</div>'+
-          '<div style="font-size:11.5px;color:var(--muted2)">'+(en?'Opus inside an MP4 plays in Chrome, Firefox, VLC and Android. iPhone and WhatsApp may refuse it; if one of them does, the WebM download keeps the sound.':'Opus جوه MP4 بيشتغل في كروم وفايرفوكس وVLC وأندرويد. الآيفون وواتساب ممكن يرفضوه — ولو رفضوه، داونلود WebM بيحفظ الصوت.')+'</div>'
+        ? ((audioTrack.codec==='aac'
+            ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file as AAC: phones and WhatsApp play it as it is.':'الصوت جوه الملف بترميز AAC: الموبايلات وواتساب بيشغلوه زي ما هو.')+'</div>'
+            : '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file, encoded as Opus.':'الصوت جوه الملف، بترميز Opus.')+'</div>'+
+              '<div style="font-size:11.5px;color:var(--muted2)">'+(en?'This browser has no AAC encoder, so the sound is Opus. Opus inside an MP4 plays in Chrome, Firefox, VLC and Android; iPhone and WhatsApp may refuse it.':'المتصفح ده ما بيعملش ترميز AAC، فالصوت طلع Opus. Opus جوه MP4 بيشتغل في كروم وفايرفوكس وVLC وأندرويد، والآيفون وواتساب ممكن يرفضوه.')+'</div>'))
         : '<div style="font-size:11.5px;color:#ffd479">'+(en?'This file has NO SOUND. Use the WebM download to keep the audio.':'الملف ده من غير صوت. استخدم داونلود WebM لو عايز الصوت مع الفيديو.')+(audioNote?' '+esc(audioNote):'')+'</div>')+
     '</div>',
     footer:[
@@ -7602,7 +7604,65 @@ try{ window.__offlineExport=exportOfflineMP4; }catch(e){}
     return {codec:'opus', samples:samples, sampleRate:sr, channels:ch, bitrate:cfg.bitrate};
   }
 
-  window.VS_MP4AUDIO = {capable:mp4AudioCapable, mix:mp4MixBuffer, encode:encodeOpusBuffer};
+  /* AAC-LC from the browser's own encoder. MP4 is the format people share, and a share file
+     whose sound half the phones refuse is a trap: iPhone and WhatsApp play AAC, not Opus.
+     Nothing is bundled here, it is the same built-in encoder that makes the H.264 picture. */
+  var CAPA=null;
+  function aacCapable(){
+    if(CAPA) return CAPA;
+    CAPA=(async function(){
+      if(!window.AudioEncoder || !AudioEncoder.isConfigSupported) return false;
+      try{
+        var r=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2', sampleRate:48000, numberOfChannels:2, bitrate:160000});
+        return !!r.supported;
+      }catch(e){ return false; }
+    })();
+    return CAPA;
+  }
+  var ASC_IDX={96000:0,88200:1,64000:2,48000:3,44100:4,32000:5,24000:6,22050:7,16000:8,12000:9,11025:10,8000:11};
+  function aacASC(sr, ch){
+    var i=ASC_IDX[sr]; if(i==null) i=3;
+    var v=((2<<11)|(i<<7)|((ch&7)<<3)) & 0xFFFF;      // AAC-LC, this rate, this many channels
+    return new Uint8Array([(v>>8)&0xFF, v&0xFF]);
+  }
+  async function encodeAacBuffer(buf, bitrate){
+    if(!buf) return null;
+    if(!(await aacCapable())) return null;
+    var sr=buf.sampleRate, ch=Math.min(2, buf.numberOfChannels||1);
+    var cfg={codec:'mp4a.40.2', sampleRate:sr, numberOfChannels:ch, bitrate:Math.max(96000, bitrate||160000)};
+    var samples=[], asc=null;
+    var enc=new AudioEncoder({
+      output:function(chunk, meta){
+        var d=new Uint8Array(chunk.byteLength); chunk.copyTo(d); samples.push({data:d});
+        if(!asc && meta && meta.decoderConfig && meta.decoderConfig.description){
+          try{ asc=new Uint8Array(meta.decoderConfig.description); }catch(e){}
+        }
+      },
+      error:function(){}
+    });
+    enc.configure(cfg);
+    var frame=1024, chans=[];
+    for(var k=0;k<ch;k++) chans.push(buf.getChannelData(k));
+    for(var off=0; off<buf.length; off+=frame){
+      var n=Math.min(frame, buf.length-off);
+      var planar=new Float32Array(n*ch);
+      for(var k2=0;k2<ch;k2++){ planar.set(chans[k2].subarray(off, off+n), k2*n); }
+      var ad=new AudioData({format:'f32-planar', sampleRate:sr, numberOfFrames:n, numberOfChannels:ch,
+                            timestamp:Math.round(off/sr*1e6), data:planar});
+      enc.encode(ad); try{ ad.close(); }catch(e){}
+    }
+    await enc.flush(); try{ enc.close(); }catch(e){}
+    if(!samples.length) return null;
+    if(!asc) asc=aacASC(sr,ch);
+    return {codec:'aac', samples:samples, sampleRate:sr, channels:ch, bitrate:cfg.bitrate, asc:asc};
+  }
+  /* AAC first; Opus only when this browser has no AAC encoder, and the file then says so. */
+  async function encodeBuffer(buf, bitrate){
+    var a=null; try{ a=await encodeAacBuffer(buf, bitrate); }catch(e){ a=null; }
+    if(a) return a;
+    return await encodeOpusBuffer(buf, bitrate);
+  }
+  window.VS_MP4AUDIO = {capable:mp4AudioCapable, mix:mp4MixBuffer, encode:encodeBuffer, aac:aacCapable};
 })();
 
 /* probe used by the harness only: runs the exporter's own steps and reports what the
