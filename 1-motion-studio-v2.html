@@ -1922,7 +1922,28 @@ function layoutText(ctx,o){
 function fitTextHeight(ctx,o){
   const L=layoutText(ctx,o);
   o.h=Math.max(20,Math.round(L.blockH));
+  if(o.text) TXT_SIG.set(o,textSigOf(o));
   return o;
+}
+/* Everything about a text object that changes its layout. The layout cache and the object height
+   are keyed to this, so a change from any path - the field, a preset, undo, or a project loaded
+   from a file - re-measures instead of drawing with the previous word's metrics. */
+function textSigOf(o){
+  const t=o.text||{};
+  return [t.content,t.font,t.size,t.weight,t.ls,t.lh,Math.round(o.w),t.align,t.dir].join("|");
+}
+const TXT_SIG=new WeakMap();
+function syncTextLayout(ctx,o){
+  if(!o||o.type!=="text"||!o.text) return null;
+  const sig=textSigOf(o);
+  if(TXT_SIG.get(o)!==sig){
+    TXT_CACHE.clear();
+    const L=layoutText(ctx,o);
+    o.h=Math.max(20,Math.round(L.blockH));
+    TXT_SIG.set(o,sig);
+    return L;
+  }
+  return layoutText(ctx,o);
 }
 function lineLeft(o,L,lineW){
   const al=o.text.align||"center";
@@ -1973,7 +1994,7 @@ function textUnits(o,L){
   return units;
 }
 function drawText(ctx,o,st,time){
-  const L=layoutText(ctx,o);
+  const L=syncTextLayout(ctx,o)||layoutText(ctx,o);
   const tx=o.text;
   const anim=o.anim||{};
   const inT=anim.inT||"none", outT=anim.outT||"none";
