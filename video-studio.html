@@ -7396,6 +7396,32 @@ async function exportOfflineMP4(opts){
     toast(EXPORT.err?('تعذر التشفير: '+EXPORT.err):'تم إلغاء الداونلود','err');
     return null;
   }
+  /* A machine that could not draw frames did not make a file. Below 60 percent of the frames the
+     range needs, the picture is missing most of its motion, so the download is refused outright
+     instead of printing the number and offering the button: a file that looks broken on a
+     customer's phone is worse than no file. */
+  const expectedFrames=Math.max(1, Math.round(targetDur*fps));
+  const capRatio=capTimes.length/expectedFrames;
+  if(capTimes.length && capRatio<0.6){
+    EXPORT.blob=null;
+    if(EXPORT.url){ try{ URL.revokeObjectURL(EXPORT.url); }catch(e){} EXPORT.url=null; }
+    const enR=AISEN();
+    const pct=Math.round(capRatio*100);
+    openModal({title: enR?'The file is not usable':'الملف مش صالح', wide:false, body:
+      '<div style="display:flex;flex-direction:column;gap:10px">'+
+        '<div style="font-size:13px;font-weight:600;color:#ffd479">'+(enR
+          ? ('This machine drew only '+capTimes.length+' frames where the range needs about '+expectedFrames+' ('+pct+'%). The file would be missing most of its motion, so I am not offering it.')
+          : ('الجهاز ده رسم '+capTimes.length+' إطار بس، والمقطع محتاج حوالي '+expectedFrames+' ('+pct+'%). الملف كان هيطلع ناقص حركة، فمش هعرضه عليك.'))+'</div>'+
+        '<div style="font-size:12px;color:var(--muted)">'+(enR
+          ? 'Close other tabs, shorten the range, or try the download on a faster machine, then run it again.'
+          : 'اقفل التابات التانية، أو قصّر المدى، أو جرب الداونلود على جهاز أسرع، وبعدين جرّب تاني.')+'</div>'+
+      '</div>',
+      footer:[
+        {label: enR?'Try again':'حاول تاني', primary:true, onClick:c=>{ c(); exportDialog(); }},
+        {label: enR?'Close':'إغلاق', onClick:c=>c()}
+      ]});
+    return null;
+  }
   /* sound: render the project's audio offline and encode it with Opus, unless he asked for
      picture only. If the browser has no Opus encoder the file stays silent and says so. */
   let audioTrack=null, audioNote='';
@@ -7433,10 +7459,10 @@ async function exportOfflineMP4(opts){
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>'+
       '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(en?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
-      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p '+DECL+'fps — MP4 (H.264'+(audioTrack?' + Opus':'')+')</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p — MP4 (H.264'+(audioTrack?' + Opus':'')+')</div>'+
       '<div style="font-size:11.5px;color:'+(capFps<24?'#ffd479':'var(--muted2)')+'">'+(en
-        ? ('Captured '+capTimes.length+' frames in '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' fps on this machine); the file is written at '+DECL+' fps on the same timings'+(capFps<24?'. This machine was slow, so some frames repeat: if the motion looks jumpy, try the download on a faster machine.':'')+'.')
-        : ('التصوير: '+capTimes.length+' إطار في '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' إطار/ث على الجهاز ده)، والملف مكتوب على '+DECL+' إطار/ث بنفس التوقيت'+(capFps<24?'. الجهاز كان بطيء، فبعض الإطارات اتكررت — لو الحركة طلعت متقطعة، جرب الداونلود على جهاز أسرع.':'')+'.'))+'</div>'+
+        ? ('Captured '+capTimes.length+' frames in '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' fps on this machine); every frame keeps its own timing in the file.'+(capFps<24?' This machine was slow, so the motion will look jumpy: try the download on a faster machine if it does.':''))
+        : ('التصوير: '+capTimes.length+' إطار في '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' إطار/ث على الجهاز ده)، وكل إطار محتفظ بتوقيته جوه الملف.'+(capFps<24?' الجهاز كان بطيء، فالحركة هتبان متقطعة — جرّب الداونلود على جهاز أسرع لو حصل كده.':'')))+'</div>'+
       (audioTrack
         ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file, encoded as Opus.':'الصوت جوه الملف، بترميز Opus.')+'</div>'+
           '<div style="font-size:11.5px;color:var(--muted2)">'+(en?'Opus inside an MP4 plays in Chrome, Firefox, VLC and Android. iPhone and WhatsApp may refuse it; if one of them does, the WebM download keeps the sound.':'Opus جوه MP4 بيشتغل في كروم وفايرفوكس وVLC وأندرويد. الآيفون وواتساب ممكن يرفضوه — ولو رفضوه، داونلود WebM بيحفظ الصوت.')+'</div>'
