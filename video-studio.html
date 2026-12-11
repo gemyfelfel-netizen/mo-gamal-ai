@@ -7171,7 +7171,12 @@ function exportDialog(){
                    name: ($('#exName')||{}).value||exportBaseName() };
       if(!opts.mime){ toast('هذه الصيغة غير مدعومة في متصفحك','err'); return; }
       c();
-      if(opts.offline){ opts.audio = (mode!=='video'); setTimeout(()=>exportOfflineMP4(opts),30); return; }
+      if(opts.offline){ opts.audio = (mode!=='video'); setTimeout(()=>{
+        Promise.resolve(exportOfflineMP4(opts)).catch(e=>{
+          EXPORT.running=false;
+          vsFailModal('حصل خطأ أثناء التصدير: '+((e&&e.message)||e));
+        });
+      },30); return; }
       setTimeout(()=>runExport(opts),30);
     }}
   ], onOpen:()=>{
@@ -7634,11 +7639,48 @@ async function exportSteppedWebM(opts){
 }
 
 /* opts: {from,to,h,fps,bitrate,name}  -> video-only MP4 (audio needs an AAC encoder) */
+function vsKillModal(){
+  try{ const r=document.getElementById('modalRoot'); if(r) r.classList.remove('on'); const b=document.getElementById('modalBox'); if(b) b.innerHTML=''; }catch(e){}
+}
+/* One failure shape for the whole MP4 export: the progress dialog goes away and a real modal says
+   what happened, with the two things he can do about it. A toast behind a modal is silence. */
+function vsFailModal(msg){
+  vsKillModal();
+  const enR=(typeof AISEN==='function')?AISEN():false;
+  const m=String(msg||'');
+  openModal({title: enR?'The export stopped':'التصدير وقف', wide:false, body:
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+      '<div style="font-size:13px;font-weight:600;color:#ffd479">'+esc(m)+'</div>'+
+      '<div style="font-size:12px;color:var(--muted)">'+(enR
+        ? 'Try again, or use WebM: same picture and same quality, and it does not depend on the H.264 encoder.'
+        : 'جرّب تاني، أو استخدم WebM — نفس الفيديو ونفس الجودة، ومش بيعتمد على مشفّر H.264.')+'</div>'+
+    '</div>',
+    footer:[
+      {label: enR?'Try again':'جرّب تاني', primary:true, onClick:c=>{ c(); try{ exportDialog(); }catch(e){} }},
+      {label: enR?'Open WebM settings':'افتح إعدادات WebM', onClick:c=>{ c(); try{ openExportAsWebM(); }catch(e){} }},
+      {label: enR?'Close':'إغلاق', onClick:c=>c()}
+    ]});
+}
 function openExportAsWebM(){
   try{ const b=document.getElementById('btnExport'); if(b) b.click(); }catch(e){}
   setTimeout(()=>{ try{ const s=document.getElementById('exFmt'); if(s){ s.value='2'; s.dispatchEvent(new Event('change')); } }catch(e){} },300);
 }
 async function exportOfflineMP4(opts){
+  try{
+    return await exportOfflineMP4Inner(opts);
+  }catch(e){
+    /* Any throw in the export used to reject a promise nobody caught, and the progress dialog
+       stayed open with a frozen countdown and no message. Now it restores the preview, stops the
+       export and says what broke. */
+    try{ clearInterval(window.__vsStallW); }catch(_){}
+    EXPORT.running=false; EXPORT.silent=false;
+    try{ for(const [,el] of pool){ if(el && el.dataset && el.dataset.vsWasUnmuted){ el.muted=false; delete el.dataset.vsWasUnmuted; } } }catch(_){}
+    try{ syncAll(cur,false); renderFrame(cur); }catch(_){}
+    vsFailModal('حصل خطأ أثناء التصدير: '+((e&&e.message)||e));
+    return null;
+  }
+}
+async function exportOfflineMP4Inner(opts){
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return null; }
   if(!P.clips.length){ toast('لا يوجد شيء للداونلود','err'); return null; }
   if(!offlineReady()){ toast('المتصفح ده ما يقدرش يشفر H.264','err'); return null; }
@@ -7667,7 +7709,7 @@ async function exportOfflineMP4(opts){
     EXPORT.cancel=true; EXPORT.running=false;
     try{ clearInterval(stallW); }catch(e){}
     try{ if(encRef && encRef.state!=='closed') encRef.close(); }catch(e){}
-    try{ toast('وقفت التصدير. الخطوة اللي وقفت هي «'+name+'». جرّب تاني، ولو حصل تاني اقفل التابات التانية.','err'); }catch(e){}
+    try{ vsFailModal('التصدير وقف عند خطوة: '+name+'. جرّب تاني، ولو حصل تاني اقفل التابات التانية.'); }catch(e){}
     return '__STEP_FAIL__';
   };
   const stepAwait=async(p,name,ms)=>{
@@ -7683,12 +7725,14 @@ async function exportOfflineMP4(opts){
     }finally{ if(to) clearTimeout(to); }
   };
   EXPORT.lastStep='بداية التصدير'; EXPORT.lastProgressAt=performance.now();
+  window.__vsStallW=null;
   const stallW=setInterval(()=>{
     if(!EXPORT.running) return;
     if(performance.now()-(EXPORT.lastProgressAt||0)<10000) return;
     clearInterval(stallW);
     stepFail(EXPORT.lastStep||'خطوة مش معروفة');
   },500);
+  window.__vsStallW=stallW;
   /* Pre-flight.
      A software H.264 encoder can accept frames and then stop emitting, and no loop we write can
      tell that apart from a slow machine until it has wasted his time. So before the export starts
@@ -7864,7 +7908,12 @@ async function exportOfflineMP4(opts){
   console.info('[vs-mp4-stepped] frames',capTimes.length,'of',NSTEP,'seekRetried',seekRetried,'ms',Math.round(performance.now()-wall0));
   clearInterval(stallW);
   try{ pause(); }catch(e){}
-  { const fl=await stepAwait(enc.flush(),'إنهاء تشفير الفيديو'); if(fl==='__STEP_FAIL__') return null; }
+  /* Flushing an encoder that has already stopped taking frames is itself the hang: the flush
+     never resolves, the dialog sits on "إنهاء تشفير الفيديو", and the deadline only fires twelve
+     seconds later. If the export has already failed there is nothing to flush. */
+  if(!EXPORT.err && !EXPORT.cancel){
+    const fl=await stepAwait(enc.flush(),'إنهاء تشفير الفيديو'); if(fl==='__STEP_FAIL__') return null;
+  }
   try{ enc.close(); }catch(e){}
   /* put the source elements back the way the preview expects them */
   EXPORT.silent=false;
@@ -7872,7 +7921,8 @@ async function exportOfflineMP4(opts){
   try{ syncAll(cur,false); renderFrame(cur); }catch(e){}
   EXPORT.running=false;
   if(EXPORT.cancel || EXPORT.err || !vSamples.length || !desc){
-    toast(EXPORT.err?('تعذر التشفير: '+EXPORT.err):'تم إلغاء الداونلود','err');
+    if(EXPORT.err) vsFailModal(EXPORT.err);
+    else vsKillModal();
     return null;
   }
   /* A machine that could not draw frames did not make a file. A file missing frames plays fine and
