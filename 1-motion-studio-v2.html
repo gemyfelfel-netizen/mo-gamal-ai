@@ -7854,6 +7854,18 @@ function exportAsciiName(ext,suffix=""){
   const stem=String(S.proj.name||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9_-]+/g,"-").replace(/^[-_]+|[-_]+$/g,"").slice(0,64);
   return (stem||"motion-project")+suffix+"."+ext;
 }
+async function exportVideoPlayable(blob){
+  if(!blob.size) return false;
+  const v=document.createElement("video"), src=URL.createObjectURL(blob);
+  v.muted=true; v.preload="auto"; v.playsInline=true;
+  return new Promise(resolve=>{
+    const done=ok=>{ clearTimeout(timer); v.onloadeddata=v.onerror=null; v.removeAttribute("src"); v.load(); URL.revokeObjectURL(src); resolve(ok); };
+    const timer=setTimeout(()=>done(false),5000);
+    v.onloadeddata=()=>done(v.videoWidth>0&&v.videoHeight>0&&v.readyState>=2);
+    v.onerror=()=>done(false);
+    v.src=src;
+  });
+}
 async function exportVideoRec2(fmt,size,fps,setProg){
   const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
   const mime=pickMime(fmt,hasAudio);
@@ -7916,7 +7928,7 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     if(EXPORT.abort){ setProg(0,t("expCancel")); return; }
     if(exportError) throw exportError;
     const blob=new Blob(chunks,{type:rec.mimeType||mime});
-    if(!blob.size) throw new Error(L2("المتصفح لم ينتج ملف فيديو. حاول تاني والتبويب مفتوح قدامك.","The browser produced no video. Keep this tab open and try again."));
+    if(!await exportVideoPlayable(blob)) throw new Error(L2("تعذر إنتاج فيديو قابل للتشغيل.","The browser did not produce a playable video."));
     download(blob,exportAsciiName(fmt==="mp4"?"mp4":"webm"));
     const display=blob.size>=1048576?(blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(blob.size/1024))+" KB";
     setProg(1,t("expDone")+" · "+display);
@@ -8022,6 +8034,13 @@ async function startExport(){
   }catch(e){
     console.error(e);
     setProg(0,t("expFail")+": "+(e&&e.message||e));
+    if(fmt!=="gif"){
+      const stat=$("#exStat"), pick=document.createElement("button");
+      pick.type="button"; pick.className="sbtn"; pick.id="exGifFallback";
+      pick.textContent=L2("جرّب تصدير GIF", "Try GIF export");
+      pick.onclick=()=>{ const f=$("#exFmt"); f.value="gif"; f.dispatchEvent(new Event("change")); $("#exGo").click(); };
+      stat.append(" ",pick);
+    }
     exBtn(false);
   }
   EXPORT.active=false;
