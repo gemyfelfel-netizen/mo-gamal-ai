@@ -7914,6 +7914,7 @@ async function exportOfflineMP4Inner(opts){
     return bad;
   };
   let seekRetried=0;
+  let qStuck=false, qWait=0;
   for(let i=0;i<NSTEP && !EXPORT.cancel && !EXPORT.err;i++){
     const t=Math.min(T1-1e-4, T0+i/fps);
     let bad=await stepAwait(settle(t),'قراءة إطار من المصدر');
@@ -7937,15 +7938,28 @@ async function exportOfflineMP4Inner(opts){
        encode on a slow machine can sit at a high queue while still draining. If the queue has not
        moved at all for three seconds the encoder has stopped taking frames, and the export stops
        with a legible message instead of a dialog that counts down forever. */
-    let qSeen=enc.encodeQueueSize, qSince=performance.now();
-    while(enc.encodeQueueSize>6 && !EXPORT.cancel){
-      await new Promise(r=>setTimeout(r,50));
-      const qNow=enc.encodeQueueSize;
-      if(qNow!==qSeen){ qSeen=qNow; qSince=performance.now(); }
-      else if(performance.now()-qSince>3000){
-        EXPORT.err='المشفّر وقف ومش بياخد إطارات — أوقفت التصدير بدل ما يفضل معلق. جرّب تاني، ولو حصل تاني اقفل التابات التانية.';
-        break;
+    /* The queue wait is a throttle, never a verdict. A slow software encoder can sit above six
+       for seconds while it grinds through one frame, and that used to be read as a dead encoder:
+       the export was aborted while it was still working. Now the wait only ever ends early, and a
+       long wait is a reason to stop waiting for this frame and keep going, not a reason to fail.
+       The last frame is not waited for at all: flush drains the queue anyway. */
+    if(!qStuck && i<NSTEP-1 && enc.encodeQueueSize>6){
+      const w0=performance.now();
+      let qSeen=enc.encodeQueueSize, qSince=w0;
+      while(enc.encodeQueueSize>6 && !EXPORT.cancel){
+        await new Promise(r=>setTimeout(r,50));
+        stepTick();                       // a slow but live encoder must not trip the watchdog
+        const qNow=enc.encodeQueueSize;
+        if(qNow!==qSeen){ qSeen=qNow; qSince=performance.now(); }
+        if(performance.now()-w0>2500){
+          try{ const st=document.getElementById('exStage');
+               if(st && EXPORT.lastStep==='تشفير الإطارات') st.textContent='المشفّر بطيء، بس لسه شغال…'; }catch(e){}
+        }
+        if(performance.now()-qSince>6000) break;   // no movement for six seconds: stop waiting, keep going
+        if(performance.now()-w0>15000) break;      // waited long enough for this frame
       }
+      qWait+=performance.now()-w0;
+      if(qWait>45000) qStuck=true;
     }
     if(EXPORT.err) break;
     stepTick();
@@ -7958,7 +7972,7 @@ async function exportOfflineMP4Inner(opts){
      never resolves, the dialog sits on "إنهاء تشفير الفيديو", and the deadline only fires twelve
      seconds later. If the export has already failed there is nothing to flush. */
   if(!EXPORT.err && !EXPORT.cancel){
-    const fl=await stepAwait(enc.flush(),'إنهاء تشفير الفيديو'); if(fl==='__STEP_FAIL__') return null;
+    const fl=await stepAwait(enc.flush(),'إنهاء تشفير الفيديو',30000); if(fl==='__STEP_FAIL__') return null;
   }
   try{ enc.close(); }catch(e){}
   /* put the source elements back the way the preview expects them */
@@ -8012,7 +8026,7 @@ async function exportOfflineMP4Inner(opts){
         audioTrack=await stepAwait(VS_MP4AUDIO.encode(mix, opts.audioBitrate||128000),'تشفير الصوت AAC');
         if(audioTrack==='__STEP_FAIL__') return null;
       }
-      if(!audioTrack) audioNote='لم أضف الصوت: المتصفح ده ما بيعملش ترميز صوت (AAC ولا Opus).';
+      if(!audioTrack) audioNote='كروم ما بيحطّش صوت جوه MP4 على الجهاز ده.';
     }catch(e){ audioTrack=null; audioNote='تعذر تجهيز الصوت: '+((e&&e.message)||e); }
   }
   /* real per-frame durations; the last frame is held to the end of the range so the picture
