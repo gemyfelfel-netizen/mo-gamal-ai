@@ -1238,7 +1238,10 @@ function syncMediaElement(c, t, isPlaying, asIncoming){
   const trackVol = (tr && tr.volume!=null) ? tr.volume : 1;
   const duck = (tr && tr.duck) ? duckFactor(tr, t, isPlaying) : 1;
   const gain = audible ? clamp(baseVol,0,1) * clamp(trackVol,0,1) * fadeGain(c, local) * duck : 0;
-  try{ el.volume = gain; el.muted = gain <= 0.001; }catch(e){}
+  /* During an offline MP4 download the timeline has to play (a paused element stops decoding),
+     but the page must stay quiet: EXPORT.silent keeps every element muted for that window. */
+  const silent = (typeof EXPORT!=='undefined' && EXPORT && EXPORT.silent);
+  try{ el.volume = silent ? 0 : gain; el.muted = silent ? true : (gain <= 0.001); }catch(e){}
   return el;
 }
 function syncAll(t, isPlaying){
@@ -3621,6 +3624,8 @@ function exportFail(title, detail){
   toast(title,'err');
 }
 async function runExport(opts, retry){
+  /* the offline MP4 writer is a different engine: hand it the same options */
+  if(opts && opts.offline && typeof exportOfflineMP4==='function') return exportOfflineMP4(opts);
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
   if(!P.clips.length){ toast('لا يوجد شيء للداونلود','err'); return; }
   if(!opts.mime){ toast('الصيغة غير مدعومة في هذا المتصفح','err'); return; }
@@ -6901,24 +6906,38 @@ function encLineHTML(fmtId, mode, aMime){
     const mp4=/mp4/i.test(aMime||'');
     return '<div style="margin-top:6px;font-weight:600">'+lead+(mp4?'MP4 (AAC)':'WebM (Opus)')+(en?' - audio only.':' — صوت فقط.')+'</div>';
   }
-  const isMp4=(fmtId==='mp4');
-  let s='<div style="margin-top:6px;font-weight:600">'+lead+(isMp4?'MP4 (H.264 + AAC)':'WebM (VP9 + Opus)')+'</div>';
+  const isMp4=(fmtId==='mp4'), isMp4opus=(fmtId==='mp4opus');
+  let s='<div style="margin-top:6px;font-weight:600">'+lead+(isMp4?'MP4 (H.264 + AAC)':(isMp4opus?'MP4 (H.264 + Opus)':'WebM (VP9 + Opus)'))+'</div>';
   s+='<div style="color:var(--muted2);margin-top:2px">'+(isMp4
       ? (en?'YouTube and WhatsApp both take it as it is.':'يوتيوب وواتساب بيقبلوه زي ما هو.')
-      : (en?'YouTube takes it as it is. WhatsApp needs MP4.':'يوتيوب بيقبله زي ما هو. واتساب محتاج MP4.'))+'</div>';
-  if(!isMp4 && !AIS_ENC.mp4rec){
+      : (isMp4opus
+        ? (en?'A real MP4 with sound, written in the page: an MP4 for editors and players that take H.264 (Chrome, Firefox, VLC, Android). It is not the sharing format: iPhone and WhatsApp may refuse Opus audio.':'MP4 حقيقي وفيه صوت، بيتكتب جوه الصفحة: مناسب للمونتاج والمشغلات اللي بتقرا H.264 (كروم وفايرفوكس وVLC وأندرويد). مش صيغة المشاركة: الآيفون وواتساب ممكن يرفضوا صوت Opus.')
+        : (en?'YouTube takes it as it is. WhatsApp needs MP4.':'يوتيوب بيقبله زي ما هو. واتساب محتاج MP4.')))+'</div>';
+  if(isMp4opus){
+    s+='<div style="color:var(--muted2);margin-top:2px">'+(en?'Takes about as long as the clip: the picture is captured while the timeline plays at normal speed. A five-minute video takes roughly five minutes.':'بياخد وقت زي طول المقطع تقريبًا: الصورة بتتسجل والتايم لاين شغال بالسرعة العادية، فمقطع ٥ دقايق ياخد حوالي ٥ دقايق.')+'</div>';
+  }
+  if(!isMp4 && !isMp4opus && !AIS_ENC.mp4rec){
     s+='<div style="color:var(--muted2);margin-top:2px">'+(en?'This browser cannot record MP4, so the file comes out WebM.':'المتصفح ده ما بيسجّلش MP4، فالملف هيطلع WebM.')+'</div>';
   }
   return s;
 }
+/* one list for the dialog and for the line under it: the offline MP4 writer is an extra choice
+   on top of what MediaRecorder offers, and both places have to count it the same way. */
+function exportFormatList(){
+  const list=exportFormats().slice();
+  if(AIS_ENC.h264enc) list.push({id:'mp4opus', label:'MP4 (H.264 + Opus)', mime:'video/mp4', offline:true});
+  return list;
+}
 function refreshEncLine(){
   const host=$('#exEncLine'); if(!host) return;
-  const fmts=exportFormats(); const sel=$('#exFmt');
+  const fmts=exportFormatList(); const sel=$('#exFmt');
   const f=fmts[(sel?parseInt(sel.value,10):0)||0]||fmts[0];
   host.innerHTML=encLineHTML(f?f.id:'webm', window.__EXMODE||'av', audioExportMime());
 }
 function exportDialog(){
-  const fmts=exportFormats();
+  /* The offline writer makes a real MP4 with Opus sound in a browser that encodes H.264 but
+     cannot record MP4 (Chrome). It is an extra choice; the WebM entries stay exactly as they are. */
+  const fmts=exportFormatList();
   const aMime=audioExportMime();
   if(!fmts.length && !aMime){
     openModal({title:'داونلود الفيديو', body:'<div style="line-height:2">هذا المتصفح لا يدعم تسجيل الفيديو (MediaRecorder). استخدم Chrome أو Edge حديثًا لداونلود ملف فيديو حقيقي.</div>',
@@ -6972,6 +6991,7 @@ function exportDialog(){
       from=clamp(from,0,Math.max(0,dur-0.2));
       to=clamp(to,from+0.2,Math.max(from+0.2,dur));
       const opts={ format: mode==='audio'?'audio':f.id,
+                   offline: !!f.offline,
                    mime: mode==='audio'? aMime : f.mime,
                    h:parseInt(($('#exRes')||{}).value,10)||1080,
                    fps:parseInt(($('#exFps')||{}).value,10)||30,
@@ -6983,6 +7003,7 @@ function exportDialog(){
                    name: ($('#exName')||{}).value||exportBaseName() };
       if(!opts.mime){ toast('هذه الصيغة غير مدعومة في متصفحك','err'); return; }
       c();
+      if(opts.offline){ opts.audio = (mode!=='video'); setTimeout(()=>exportOfflineMP4(opts),30); return; }
       setTimeout(()=>runExport(opts),30);
     }}
   ], onOpen:()=>{
@@ -7096,6 +7117,17 @@ function exportDialog(){
       u32(sampleRate*65536),
       esds(asc, bitrate));
   }
+  /* Opus inside an MP4 sample entry (the encapsulation Chrome, Firefox, VLC and Android read).
+     dOps carries the pre-skip the decoder must drop, the input rate and the channel mapping. */
+  function opusEntry(sampleRate, channels){
+    const dOps=box('dOps', u8(0), u8(channels||2), u16(312), u32(sampleRate||48000), u16(0), u8(0));
+    return box('Opus',
+      new Uint8Array(6), u16(1),
+      u16(0), u16(0), u32(0),
+      u16(channels||2), u16(16), u16(0), u16(0),
+      u32((sampleRate||48000)*65536),
+      dOps);
+  }
   function trak(kind, opts, samples, timescale, duration, delta, entry, syncIdx, chunkOffset){
     const isAudio=kind==='soun';
     const mdia=box('mdia',
@@ -7125,10 +7157,14 @@ function exportDialog(){
       entry:vEntry, sync:sync, opts:{trackId:trackId++, width:video.width, height:video.height}, offsetRef:vOffsetRef});
     if(audio && audio.samples && audio.samples.length){
       const aTS=audio.sampleRate;
-      const aDelta=1024; // one AAC frame per sample, in the audio timescale
+      // one packet per sample: 960 Opus samples at 48 kHz, 1024 for AAC
+      const aDelta=(audio.codec==='opus')?960:1024;
       const aDur=audio.samples.length*aDelta;
+      const aEntry=(audio.codec==='opus')
+        ? opusEntry(audio.sampleRate, audio.channels||2)
+        : mp4aEntry(audio.sampleRate, audio.channels||2, audio.asc, audio.bitrate||128000);
       tracks.push({kind:'soun', samples:audio.samples, timescale:aTS, duration:aDur, delta:aDelta,
-        entry:mp4aEntry(audio.sampleRate, audio.channels||2, audio.asc, audio.bitrate||128000),
+        entry:aEntry,
         sync:null, opts:{trackId:trackId++, width:0, height:0}, offsetRef:{}});
     }
     const ftyp=box('ftyp', te.encode('isom'), u32(512), te.encode('isom'), te.encode('iso2'), te.encode('avc1'), te.encode('mp41'));
@@ -7173,18 +7209,36 @@ async function offlineSeek(t){
     const local=t-c.start;
     let srcT=(c.inPoint||0);
     try{ srcT += srcOffset(c, local); }catch(e){ srcT += local; }
-    jobs.push(new Promise(res=>{
-      let done=false;
-      const fin=()=>{ if(done) return; done=true; try{ el.removeEventListener('seeked',fin); }catch(e){} res(); };
-      try{ el.addEventListener('seeked',fin); }catch(e){}
-      setTimeout(fin, 900);
+    jobs.push((async()=>{
+      const waitSeeked=(ms)=>new Promise(res=>{
+        let done=false;
+        const fin=()=>{ if(done) return; done=true; try{ el.removeEventListener('seeked',fin); }catch(e){} res(); };
+        try{ el.addEventListener('seeked',fin); }catch(e){}
+        setTimeout(fin, ms||1200);
+      });
+      const presented=()=>new Promise(res=>{
+        let done=false;
+        const fin=()=>{ if(done) return; done=true; res(); };
+        try{
+          if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(fin);
+          else requestAnimationFrame(fin);
+        }catch(e){ fin(); }
+        setTimeout(fin, 400);
+      });
       try{
-        // a paused element with preload=metadata may never fetch enough to seek; nudge it to
-        // fetch and decode, then park it again once the seek lands.
-        try{ if(el.paused) el.play().catch(()=>{}); }catch(e){}
-        if(Math.abs(el.currentTime-srcT)>0.0005) el.currentTime=srcT; else fin();
-      }catch(e){ fin(); }
-    }));
+        /* A paused element stops fetching, so a seek can hang at readyState 1 and the canvas
+           then draws an empty frame: that is what made the MP4s black after the first frames.
+           Keep the element playing (it is the only state where Chrome keeps decoding) and park
+           it on the exact time, then wait for a frame to be presented before drawing. */
+        /* Chrome only lets a video element decode while it plays, and it only lets it play
+           without a user gesture when it is muted. So mute it for the length of the download
+           (the sound comes from the offline mix, not from these elements) and restore it after. */
+        if(!el.muted){ el.dataset.vsWasUnmuted='1'; el.muted=true; }
+        if(el.paused){ try{ el.play().catch(()=>{}); }catch(e){} await new Promise(r=>setTimeout(r,30)); }
+        if(Math.abs(el.currentTime-srcT)>0.0005){ el.currentTime=srcT; await waitSeeked(1200); }
+        await presented();
+      }catch(e){}
+    })());
   }
   if(jobs.length) await Promise.all(jobs);
 }
@@ -7237,12 +7291,30 @@ async function exportOfflineMP4(opts){
   enc.configure(cfg);
   const N=Math.max(1, Math.round(targetDur*fps));
   const stepUs=Math.round(1e6/fps);
+  /* Playback-driven capture.
+     A paused <video> element stops fetching, so seeking a paused element frame by frame left it at
+     readyState 1 with the seek never settling, and the canvas was drawn empty: that is why 88 of
+     90 frames came out black. Chrome keeps decoding only while the element plays, so the download
+     now lets the timeline play at normal speed and takes each frame as the page draws it. That
+     means the download takes about as long as the clip, and the dialog says so. */
+  for(const [,el] of pool){ if(el && el.tagName!=='IMG' && !el.muted){ el.dataset.vsWasUnmuted='1'; el.muted=true; } }
+  /* syncMediaElement recomputes muted from the clip gain on every frame, so muting the element
+     here is not enough: the flag makes the sync keep them silent while the download plays. */
+  EXPORT.silent=true;
+  seek(T0);
+  await new Promise(r=>requestAnimationFrame(r));
+  play();
+  const wall0=performance.now();
   for(let i=0;i<N;i++){
     if(EXPORT.cancel || EXPORT.err) break;
-    const t=T0+i/fps;
-    await offlineSeek(t);
-    syncAll(t,false);
-    renderFrame(t);
+    const want=T0+i/fps;
+    const deadline=wall0+((i+1)/fps)*1000+5000;
+    while(cur < want-1e-3 && performance.now()<deadline && !EXPORT.cancel && !EXPORT.err){
+      await new Promise(r=>requestAnimationFrame(r));
+    }
+    if(EXPORT.cancel || EXPORT.err) break;
+    /* one more frame, so the page has drawn the canvas for this instant before it is copied */
+    await new Promise(r=>requestAnimationFrame(r));
     try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
     try{
       const vf=new VideoFrame(EXPORT.canvas,{timestamp:i*stepUs, duration:stepUs});
@@ -7253,14 +7325,33 @@ async function exportOfflineMP4(opts){
     while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
     if(i%5===0) offlineProgUI((i+1)/N, (i+1)/fps, targetDur);
   }
+  try{ pause(); }catch(e){}
   try{ await enc.flush(); }catch(e){}
   try{ enc.close(); }catch(e){}
+  /* put the source elements back the way the preview expects them */
+  EXPORT.silent=false;
+  try{ for(const [,el] of pool){ if(el && el.dataset && el.dataset.vsWasUnmuted){ el.muted=false; delete el.dataset.vsWasUnmuted; } } }catch(e){}
+  try{ syncAll(cur,false); renderFrame(cur); }catch(e){}
   EXPORT.running=false;
   if(EXPORT.cancel || EXPORT.err || !vSamples.length || !desc){
     toast(EXPORT.err?('تعذر التشفير: '+EXPORT.err):'تم إلغاء الداونلود','err');
     return null;
   }
-  const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples}, null);
+  /* sound: render the project's audio offline and encode it with Opus, unless he asked for
+     picture only. If the browser has no Opus encoder the file stays silent and says so. */
+  let audioTrack=null, audioNote='';
+  if(opts.audio!==false && window.VS_MP4AUDIO){
+    try{
+      const st=$('#exStage'); if(st) st.textContent='تجهيز الصوت…';
+      const mix=await VS_MP4AUDIO.mix(T0, T1, 48000);
+      if(mix){
+        if(st) st.textContent='تشفير الصوت (Opus)…';
+        audioTrack=await VS_MP4AUDIO.encode(mix, opts.audioBitrate||128000);
+      }
+      if(!audioTrack) audioNote='لم أضف الصوت: المتصفح ده ما بيعملش ترميز Opus.';
+    }catch(e){ audioTrack=null; audioNote='تعذر تجهيز الصوت: '+((e&&e.message)||e); }
+  }
+  const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples}, audioTrack);
   const blob=new Blob([bytes],{type:'video/mp4'});
   EXPORT.blob=blob;
   if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
@@ -7273,8 +7364,11 @@ async function exportOfflineMP4(opts){
     '<div style="display:flex;flex-direction:column;gap:10px">'+
       '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>'+
       '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(en?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
-      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p '+fps+'fps — MP4 (H.264)</div>'+
-      '<div style="font-size:11.5px;color:#ffd479">'+(en?'This file has NO SOUND: this browser has no AAC encoder. Use the WebM download to keep the audio.':'الملف ده من غير صوت: المتصفح ما بيعملش ترميز AAC. استخدم داونلود WebM لو عايز الصوت مع الفيديو.')+'</div>'+
+      '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p '+fps+'fps — MP4 (H.264'+(audioTrack?' + Opus':'')+')</div>'+
+      (audioTrack
+        ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file, encoded as Opus.':'الصوت جوه الملف، بترميز Opus.')+'</div>'+
+          '<div style="font-size:11.5px;color:var(--muted2)">'+(en?'Opus inside an MP4 plays in Chrome, Firefox, VLC and Android. iPhone and WhatsApp may refuse it; if one of them does, the WebM download keeps the sound.':'Opus جوه MP4 بيشتغل في كروم وفايرفوكس وVLC وأندرويد. الآيفون وواتساب ممكن يرفضوه — ولو رفضوه، داونلود WebM بيحفظ الصوت.')+'</div>'
+        : '<div style="font-size:11.5px;color:#ffd479">'+(en?'This file has NO SOUND. Use the WebM download to keep the audio.':'الملف ده من غير صوت. استخدم داونلود WebM لو عايز الصوت مع الفيديو.')+(audioNote?' '+esc(audioNote):'')+'</div>')+
     '</div>',
     footer:[
       {label:'داونلود', primary:true, onClick:()=>downloadExport()},
@@ -7292,6 +7386,282 @@ try{ window.__offlineDebug=async function(t){
   return {t, hash, els};
 }; }catch(e){}
 try{ window.__offlineExport=exportOfflineMP4; }catch(e){}
+/* ================= MP4 AUDIO (Opus inside the MP4) =================
+     The WebM download records the live audio graph while the timeline plays, so it needs no
+     mixing code. The MP4 path writes the file from samples instead, so it has to build the
+     project's sound offline: decode every audible clip, apply its volume, mute, fades, speed and
+     the simple EQ moves, and render the export range into one buffer. That buffer is encoded with
+     the browser's own Opus encoder and muxed into the MP4 next to the H.264 video.
+   Nothing here touches the WebM path or the recorder. */
+(function(){
+  var CAP=null;
+  /* Opus in WebCodecs wants 48 kHz, stereo. Ask once and remember the answer. */
+  function mp4AudioCapable(){
+    if(CAP) return CAP;
+    CAP=(async function(){
+      if(!window.AudioEncoder || !AudioEncoder.isConfigSupported) return false;
+      try{
+        var r=await AudioEncoder.isConfigSupported({codec:'opus', sampleRate:48000, numberOfChannels:2, bitrate:128000});
+        return !!r.supported;
+      }catch(e){ return false; }
+    })();
+    return CAP;
+  }
+
+  function clipAfxChain(ac, c){
+    /* the inspector's sound moves, in the order they are drawn: cuts, shelves, makeup. */
+    var a=c.afx||{}; var nodes=[]; var head=null, tail=null;
+    function add(n){ if(tail){ tail.connect(n); } else { head=n; } tail=n; nodes.push(n); return n; }
+    if(a.on){
+      if(a.lowCut>0){ var hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=a.lowCut; hp.Q.value=0.7; add(hp); }
+      if(a.highCut>0 && a.highCut<20000){ var lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=a.highCut; lp.Q.value=0.7; add(lp); }
+      if(a.bass){ var ls=ac.createBiquadFilter(); ls.type='lowshelf'; ls.frequency.value=160; ls.gain.value=a.bass; add(ls); }
+      if(a.treble){ var hs=ac.createBiquadFilter(); hs.type='highshelf'; hs.frequency.value=3200; hs.gain.value=a.treble; add(hs); }
+      if(a.presence){ var pr=ac.createBiquadFilter(); pr.type='peaking'; pr.frequency.value=2800; pr.Q.value=1.1; pr.gain.value=a.presence; add(pr); }
+    }
+    if(a.makeup && a.makeup!==1){ var mg=ac.createGain(); mg.gain.value=a.makeup; add(mg); }
+    return {head:head, tail:tail};
+  }
+
+  /* Render the project's sound between T0 and T1 into one stereo buffer at 48 kHz. */
+  async function mp4MixBuffer(T0, T1, sr){
+    sr = sr || 48000;
+    var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if(!AC) return null;
+    var dur = Math.max(0.05, T1 - T0);
+    var ac = new AC(2, Math.ceil(sr * dur) + 1, sr);
+    var master = ac.createGain(); master.gain.value = 1; master.connect(ac.destination);
+    var any = false;
+    var clips = (P.clips||[]).slice();
+    for(var i=0;i<clips.length;i++){
+      var c = clips[i];
+      if(c.muted) continue;
+      var tr = (P.tracks||[]).filter(function(t){ return t.id===c.trackId; })[0];
+      if(tr && tr.muted) continue;
+      var m = mediaById(c.mediaId);
+      if(!m) continue;
+      if(m.kind!=='video' && m.kind!=='audio') continue;
+      var cs = Math.max(c.start, T0), ce = Math.min(c.start + (c.duration||0), T1);
+      if(ce <= cs + 0.01) continue;
+      var blob = await blobForMedia(m);
+      if(!blob) continue;
+      var buf = null;
+      try{ var ab = await blob.arrayBuffer(); buf = await ac.decodeAudioData(ab.slice(0)); }catch(e){ buf = null; }
+      if(!buf || !buf.length) continue;
+      var speed = Math.max(0.05, c.speed || 1);
+      var src = ac.createBufferSource(); src.buffer = buf; src.playbackRate.value = speed;
+      var gain = ac.createGain();
+      var vol = (c.volume == null ? 1 : c.volume);
+      var at = cs - T0, len = ce - cs;
+      var fIn = Math.max(0, c.fadeIn||0), fOut = Math.max(0, c.fadeOut||0);
+      var v0 = (fIn>0 && at < fIn) ? vol * Math.max(0.0001, at/fIn) : vol;
+      gain.gain.setValueAtTime(Math.max(0.0001, v0), at);
+      if(fIn>0 && at+fIn <= at+len) gain.gain.linearRampToValueAtTime(vol, at + Math.min(fIn, len));
+      if(fOut>0 && len > fOut) gain.gain.setValueAtTime(vol, at + Math.max(0, len - fOut));
+      if(fOut>0) gain.gain.linearRampToValueAtTime(0.0001, at + len);
+      var chain = clipAfxChain(ac, c);
+      if(chain.head){ src.connect(chain.head); chain.tail.connect(gain); }
+      else src.connect(gain);
+      gain.connect(master);
+      /* offset into the source, in source seconds: where the visible part of the clip starts */
+      var off = Math.max(0, (c.inPoint||0) + (cs - c.start) * speed);
+      try{ src.start(at, off, len * speed + 0.02); }catch(e){ try{ src.start(at, off); }catch(e2){} }
+      any = true;
+    }
+    if(!any) return null;
+    var out = await ac.startRendering();
+    return out;
+  }
+
+  /* Encode the mix with the browser's Opus encoder, one 20 ms packet at a time. */
+  async function encodeOpusBuffer(buf, bitrate){
+    if(!buf) return null;
+    var ok = await mp4AudioCapable();
+    if(!ok) return null;
+    var sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels||1);
+    var cfg = {codec:'opus', sampleRate:sr, numberOfChannels:ch, bitrate:Math.max(32000, bitrate||128000)};
+    var samples = [];
+    var enc = new AudioEncoder({
+      output:function(chunk){ var d=new Uint8Array(chunk.byteLength); chunk.copyTo(d); samples.push({data:d}); },
+      error:function(){}
+    });
+    enc.configure(cfg);
+    var frame = Math.round(sr * 0.02);
+    var chans = [];
+    for(var k=0;k<ch;k++) chans.push(buf.getChannelData(k));
+    for(var off=0; off<buf.length; off+=frame){
+      var n = Math.min(frame, buf.length - off);
+      var planar = new Float32Array(n * ch);
+      for(var k2=0;k2<ch;k2++){ planar.set(chans[k2].subarray(off, off+n), k2*n); }
+      var ad = new AudioData({format:'f32-planar', sampleRate:sr, numberOfFrames:n, numberOfChannels:ch,
+                              timestamp: Math.round(off / sr * 1e6), data:planar});
+      enc.encode(ad);
+      try{ ad.close(); }catch(e){}
+    }
+    await enc.flush();
+    try{ enc.close(); }catch(e){}
+    if(!samples.length) return null;
+    return {codec:'opus', samples:samples, sampleRate:sr, channels:ch, bitrate:cfg.bitrate};
+  }
+
+  window.VS_MP4AUDIO = {capable:mp4AudioCapable, mix:mp4MixBuffer, encode:encodeOpusBuffer};
+})();
+
+/* probe used by the harness only: runs the exporter's own steps and reports what the
+   canvas holds at that moment, so a black file can be traced to the draw or to the encode. */
+try{
+  window.__offlineProbe=async function(t){
+    var avg=function(cv){ var c=document.createElement('canvas'); c.width=64; c.height=36;
+      var g=c.getContext('2d'); g.drawImage(cv,0,0,64,36);
+      var d=g.getImageData(0,0,64,36).data; var r=0,gg=0,b=0,n=0;
+      for(var i=0;i<d.length;i+=4){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; n++; }
+      return [Math.round(r/n),Math.round(gg/n),Math.round(b/n)]; };
+    await offlineSeek(t);
+    syncAll(t,false);
+    renderFrame(t);
+    var out={t:t, preview:avg(canvas)};
+    var c2=document.createElement('canvas'); c2.width=1280; c2.height=720;
+    var x2=c2.getContext('2d',{alpha:false});
+    x2.drawImage(canvas,0,0,1280,720);
+    out.copy=avg(c2);
+    try{
+      var vf=new VideoFrame(c2,{timestamp:0,duration:33333});
+      var buf=new Uint8Array(vf.allocationSize()); await vf.copyTo(buf);
+      var s=0; for(var i=1000;i<2000;i++) s+=buf[i];
+      out.frameByteAvg=Math.round(s/1000); vf.close();
+    }catch(e){ out.vfErr=String(e&&e.message||e); }
+    return out;
+  };
+}catch(e){}
+
+/* probe 2: the exporter's loop, step for step, with a decode round trip at the end. */
+try{
+  window.__offlineProbe2=async function(t, W, H){
+    W=W||1280; H=H||720;
+    var avg=function(cv){ var c=document.createElement('canvas'); c.width=64; c.height=36;
+      var g=c.getContext('2d'); g.drawImage(cv,0,0,64,36);
+      var d=g.getImageData(0,0,64,36).data; var r=0,gg=0,b=0,n=0;
+      for(var i=0;i<d.length;i+=4){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; n++; }
+      return [Math.round(r/n),Math.round(gg/n),Math.round(b/n)]; };
+    var out={};
+    var ec=document.createElement('canvas'); ec.width=W; ec.height=H;
+    var ex=ec.getContext('2d',{alpha:false});
+    await offlineSeek(t);
+    syncAll(t,false);
+    renderFrame(t);
+    out.preview=avg(canvas);
+    try{ ex.drawImage(canvas,0,0,W,H); out.drawOk=true; }
+    catch(e){ out.drawErr=String(e&&e.message||e); }
+    out.exportCanvas=avg(ec);
+    /* encode the drawn frame and decode it back, the same trip the file makes */
+    try{
+      var chunks=[];
+      var enc=new VideoEncoder({output:function(c){chunks.push(c);},error:function(e){out.encErr=String(e.message||e);}});
+      var cfg={codec:(AIS_ENC&&AIS_ENC.h264codec)||'avc1.640028',width:W,height:H,bitrate:6000000,framerate:30,avc:{format:'avc'}};
+      enc.configure(cfg);
+      var vf=new VideoFrame(ec,{timestamp:0,duration:33333});
+      enc.encode(vf,{keyFrame:true}); vf.close();
+      await enc.flush(); enc.close();
+      out.chunks=chunks.length;
+      if(chunks.length && window.VideoDecoder){
+        var dc=document.createElement('canvas'); dc.width=W; dc.height=H;
+        var dx=dc.getContext('2d',{alpha:false});
+        var dec=new VideoDecoder({output:function(frame){ try{ dx.drawImage(frame,0,0,W,H); }catch(e){} frame.close(); }, error:function(e){out.decErr=String(e.message||e);}});
+        dec.configure({codec:cfg.codec, description:(function(){ var m=chunks[0]; return undefined; })(), codedWidth:W, codedHeight:H});
+        /* the description is required for avc1; grab it from the encoder metadata instead */
+        dec.close();
+        out.decNote='needs avcC; skipped';
+      }
+    }catch(e){ out.encErr2=String(e&&e.message||e); }
+    return out;
+  };
+}catch(e){}
+
+/* probe 3: same steps, but with EXPORT.running set, exactly like the real download loop. */
+try{
+  window.__offlineProbe3=async function(t, W, H){
+    W=W||1280; H=H||720;
+    var avg=function(cv){ var c=document.createElement('canvas'); c.width=64; c.height=36;
+      var g=c.getContext('2d'); g.drawImage(cv,0,0,64,36);
+      var d=g.getImageData(0,0,64,36).data; var r=0,gg=0,b=0,n=0;
+      for(var i=0;i<d.length;i+=4){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; n++; }
+      return [Math.round(r/n),Math.round(gg/n),Math.round(b/n)]; };
+    var out={};
+    var wasRunning=EXPORT.running;
+    EXPORT.running=true;
+    var ec=document.createElement('canvas'); ec.width=W; ec.height=H;
+    var ex=ec.getContext('2d',{alpha:false});
+    try{
+      await offlineSeek(t);
+      syncAll(t,false);
+      renderFrame(t);
+      out.preview=avg(canvas);
+      out.previewSize=[canvas.width,canvas.height];
+      try{ ex.drawImage(canvas,0,0,W,H); out.drawOk=true; }catch(e){ out.drawErr=String(e&&e.message||e); }
+      out.exportCanvas=avg(ec);
+    }catch(e){ out.err=String(e&&e.message||e); }
+    EXPORT.running=wasRunning;
+    return out;
+  };
+}catch(e){}
+
+/* probe 4: walk the export timeline without encoding, so a black frame can be blamed on the
+   source decode instead of the encoder. Returns the luma of each frame plus the element state. */
+try{
+  window.__offlineProbe4=async function(T0,T1,fps){
+    var avg=function(cv){ var c=document.createElement('canvas'); c.width=64; c.height=36;
+      var g=c.getContext('2d'); g.drawImage(cv,0,0,64,36);
+      var d=g.getImageData(0,0,64,36).data; var r=0,n=0;
+      for(var i=0;i<d.length;i+=4){ r+=d[i]; n++; }
+      return Math.round(r/n); };
+    var lumas=[], states=[];
+    var clip=P.clips[0];
+    for(var t=T0; t<T1-1e-6; t+=1/fps){
+      await offlineSeek(t);
+      syncAll(t,false);
+      renderFrame(t);
+      lumas.push(avg(canvas));
+      if(states.length<6){
+        var el=null; try{ el=ensureEl(clip); }catch(e){}
+        if(el) states.push({t:+t.toFixed(2), rs:el.readyState, ct:+el.currentTime.toFixed(2), seeking:el.seeking, paused:el.paused, vw:el.videoWidth});
+      }
+    }
+    return {lumas:lumas.slice(0,24), good:lumas.filter(function(x){return x>5;}).length, total:lumas.length, states:states};
+  };
+}catch(e){}
+
+/* probe 5: the state of every pooled media element, so a check can see whether the download
+   left one muted, paused, or parked on the wrong time. */
+try{
+  window.__vsEls=function(){
+    var out=[];
+    try{ for(var kv of pool){ var el=kv[1]; if(!el||el.tagName==='IMG') continue;
+      out.push({k:kv[0], muted:!!el.muted, paused:!!el.paused, rs:el.readyState, ct:+(el.currentTime||0).toFixed(2),
+                seeking:!!el.seeking, rate:el.playbackRate, flag:el.dataset?el.dataset.vsWasUnmuted:null}); } }catch(e){ out.push({err:String(e&&e.message||e)}); }
+    return {n:out.length, items:out, playing:(typeof playing!=='undefined')?playing:null, cur:(typeof cur!=='undefined')?+cur.toFixed(2):null};
+  };
+}catch(e){}
+
+/* probe 6: what the preview canvas shows over time while the timeline plays, so "the preview
+   still works after a download" is a measurement and not an assumption. */
+try{
+  window.__vsPlayProbe=async function(ms){
+    var avg=function(){ var c=document.createElement('canvas'); c.width=64; c.height=36;
+      var g=c.getContext('2d'); g.drawImage(canvas,0,0,64,36);
+      var d=g.getImageData(0,0,64,36).data; var r=0,n=0;
+      for(var i=0;i<d.length;i+=4){ r+=d[i]; n++; }
+      return Math.round(r/n); };
+    var samples=[];
+    play();
+    var t0=performance.now();
+    while(performance.now()-t0 < (ms||2000)){
+      await new Promise(function(r){ requestAnimationFrame(r); });
+      if(samples.length===0 || performance.now()-t0 > samples.length*200){ samples.push({ms:Math.round(performance.now()-t0), lum:avg(), cur:+(typeof cur!=='undefined'?cur:0).toFixed(2)}); }
+    }
+    pause();
+    return samples;
+  };
+}catch(e){}
 /* ============================================================
    COLOUR GRADING — spec §14
    Lift / Gamma / Gain wheels + RGB curves, applied as a real
@@ -7903,7 +8273,10 @@ function syncMediaElement(c, t, isPlaying){
   const duck = (tr && tr.duck) ? duckFactor(tr, t, isPlaying) : 1;
   if(c.afx && c.afx.on && typeof afxApplyTo==='function'){ try{ afxApplyTo(el,c); }catch(e){} }
   const gain = audible ? clamp(baseVol,0,1) * clamp(trackVol,0,1) * fadeGain(c, local) * duck : 0;
-  try{ el.volume = gain; el.muted = gain <= 0.001; }catch(e){}
+  /* During an offline MP4 download the timeline has to play (a paused element stops decoding),
+     but the page must stay quiet: EXPORT.silent keeps every element muted for that window. */
+  const silent = (typeof EXPORT!=='undefined' && EXPORT && EXPORT.silent);
+  try{ el.volume = silent ? 0 : gain; el.muted = silent ? true : (gain <= 0.001); }catch(e){}
   return el;
 }
 /* ============================================================
