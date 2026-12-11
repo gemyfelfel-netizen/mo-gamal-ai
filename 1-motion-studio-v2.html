@@ -9540,10 +9540,28 @@ function wireEvents(){
   if(tzs){ tzs.oninput=()=>setTpps(20+(+tzs.value)/100*400); }
   $("#durIn").onchange=e=>{
     const v=clamp(+e.target.value||10,1,300);
-    S.proj.duration=v; $("#durIn").value=v;
+    /* The project length is the sum of the scenes, and every render recomputes it from them
+       (seqSync), so writing S.proj.duration on its own was undone on the next frame: the field
+       showed the typed number while the project stayed at its old length, and the export followed
+       the project. Write the value into the scene the timeline is showing, then let the render
+       work the total out, then show the total that actually took. */
+    const scenes=(S.proj.scenes&&S.proj.scenes.length)?S.proj.scenes:null;
+    if(scenes){
+      const i=clamp(S.proj.scene|0,0,scenes.length-1);
+      if(scenes[i]) scenes[i].duration_sec=v;
+    }
+    S.proj.duration=v;
     S.proj.objects.forEach(o=>{ if(o.end>v) o.end=v; });
     if(S.time>v) S.time=v;
     pushHistory(); renderAll();
+    const real=S.proj.duration;
+    const di=$("#durIn"); if(di) di.value=real;
+    const tl=$("#timeLbl"); if(tl) tl.innerHTML="<b>"+fmtT(S.time)+"</b> / "+fmtT(real);
+    const exd=$("#exDur"); if(exd) exd.textContent=fmtT(real);
+    if(scenes && scenes.length>1 && Math.abs(real-v)>1e-6){
+      toast(L2("المدة بقت "+fmtT(real)+" لأن المشروع فيه "+scenes.length+" مشاهد.",
+               "The length is now "+fmtT(real)+" because the project has "+scenes.length+" scenes."),"err");
+    }
   };
   $("#btnSnap").onclick=()=>{ S.snapping=!S.snapping; $("#btnSnap").classList.toggle("on",S.snapping); };
   $("#btnSnap").classList.toggle("on",S.snapping);
