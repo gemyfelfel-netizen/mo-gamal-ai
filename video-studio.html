@@ -7812,10 +7812,10 @@ async function exportOfflineMP4Inner(opts){
       return 'STOP';
     }
     if(powerEfficient===false){
-      openModal({title:'تصدير MP4 مش موثوق على الجهاز ده', wide:false, body:
+      openModal({title:'تصدير MP4 ما بدأش', wide:false, body:
         '<div style="display:flex;flex-direction:column;gap:10px">'+
-          '<div style="font-size:13px;font-weight:600;color:#ffd479">الجهاز ده بيشفّر H.264 برمجياً بس، من غير تسريع عتاد. التشفير البرمجي ده بيسيب الإطارات ومش بيرجّع مخرَج، والتصدير بيقف في النص. فمش هبدأ وأخليك تستنى.</div>'+
-          '<div style="font-size:12px;color:var(--muted)">استخدم WebM — بيطلع نفس الفيديو بنفس الجودة، ومش بيعتمد على تشفير H.264.</div>'+
+          '<div style="font-size:13px;font-weight:600;color:#ffd479">سألنا المتصفح عن تشفير H.264 بنفس حجم الفيديو اللي طلبته، فردّ إن التشفير ده مش موفّر للطاقة. ده رد المتصفح نفسه، ومش بيقول إن التصدير هيفشل — بس إحنا مش بنقدر نتأكد إنه هيكمل، فمش هبدأ وأسيبك مستني.</div>'+
+          '<div style="font-size:12px;color:var(--muted)">WebM بيعمل نفس الفيديو من غير تشفير H.264 — دوس «افتح إعدادات WebM» وجرّب.</div>'+
         '</div>',
         footer:[{label:'افتح إعدادات WebM', onClick:(c)=>{ c(); openExportAsWebM(); }},
                 {label:'إغلاق', onClick:(c)=>c()}]});
@@ -8046,6 +8046,10 @@ async function exportOfflineMP4Inner(opts){
   const DECL=fps;
   const lastCapT=capTimes.length?capTimes[capTimes.length-1]:targetDur;
   const capFps=capTimes.length/Math.max(0.001, lastCapT);
+  /* what this range asked for, so the note under the file can say how much arrived instead of
+     saying why it did not */
+  const wantFrames=Math.max(1, Math.round(targetDur*(parseFloat(fps)||24)));
+  const shortCap=(capTimes.length < wantFrames*0.85);
   stepTo('تجميع الملف');
   const bytes=buildMP4({width:W, height:H, fps:fps, avcC:desc, samples:vSamples, timescale:TSV, deltas:vDeltas}, audioTrack);
   const blob=new Blob([bytes],{type:'video/mp4'});
@@ -8061,9 +8065,9 @@ async function exportOfflineMP4Inner(opts){
       '<video src="'+EXPORT.url+'" controls style="width:100%;max-height:52vh;background:#000;border-radius:8px"></video>'+
       '<div style="font-size:12.5px;font-weight:600;color:#ffd479">'+(en?'Not saved yet - press Download below to put the file on your device.':'الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.')+'</div>'+
       '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(targetDur)+' — '+H+'p — MP4 (H.264'+(audioTrack?(' + '+(audioTrack.codec==='aac'?'AAC':'Opus')):'')+')</div>'+
-      '<div style="font-size:11.5px;color:'+(capFps<24?'#ffd479':'var(--muted2)')+'">'+(en
-        ? ('Captured '+capTimes.length+' frames in '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' fps on this machine); every frame keeps its own timing in the file.'+(capFps<24?' This machine was slow, so the motion will look jumpy: try the download on a faster machine if it does.':''))
-        : ('التصوير: '+capTimes.length+' إطار في '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' إطار/ث على الجهاز ده)، وكل إطار محتفظ بتوقيته جوه الملف.'+(capFps<24?' الجهاز كان بطيء، فالحركة هتبان متقطعة — جرّب الداونلود على جهاز أسرع لو حصل كده.':'')))+'</div>'+
+      '<div style="font-size:11.5px;color:'+(shortCap?'#ffd479':'var(--muted2)')+'">'+(en
+        ? ('Captured '+capTimes.length+' frames in '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' fps); every frame keeps its own timing in the file.'+(shortCap?' This range wanted '+wantFrames+' frames and the file got '+capTimes.length+', so the motion will look jumpy. If it does, try the download again on a faster machine.':''))
+        : ('التصوير: '+capTimes.length+' إطار في '+fmtShort(targetDur)+' ('+capFps.toFixed(1)+' إطار/ث)، وكل إطار محتفظ بتوقيته جوه الملف.'+(shortCap?' المدى ده كان محتاج '+wantFrames+' إطار، ودخل الملف '+capTimes.length+'، فالحركة هتبان متقطعة. لو حصل كده جرّب الداونلود تاني على جهاز أسرع.':'')))+'</div>'+
       (audioTrack
         ? ((audioTrack.codec==='aac'
             ? '<div style="font-size:11.5px;color:#7ee0a1">'+(en?'The sound is inside the file as AAC: phones and WhatsApp play it as it is.':'الصوت جوه الملف بترميز AAC: الموبايلات وواتساب بيشغلوه زي ما هو.')+'</div>'
