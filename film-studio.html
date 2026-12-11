@@ -290,7 +290,7 @@
 
   async function keep(name, bytes, saveAs){
     if (!bytes) return;
-    if (bytes.byteLength > CAP) { download(name, bytes); say('الملف أكبر من ٢٥٦ ميجا، نزّلناه على جهازك على طول'); return; }
+    if (bytes.byteLength > CAP) { download(name, bytes); say('الملف أكبر من ميتين وستة وخمسين ميجا، نزّلناه على جهازك على طول'); return; }
     var rec = {id: Date.now() + '-' + Math.random().toString(36).slice(2,7), name: name, size: bytes.byteLength, at: Date.now(), bytes: bytes, doc: !!saveAs};
     try { await put(rec); } catch(e) { download(name, bytes); say('مقدرناش نخزنه هنا، نزّلناه على جهازك'); return; }
     try {
