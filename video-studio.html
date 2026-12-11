@@ -3670,6 +3670,7 @@ function claimRestore(okMsg, failMsg){
 async function runExport(opts, retry){
   const miss=missingClipMedia();
   if(miss.length){ exportRefused(miss); return; }
+
   /* the offline MP4 writer is a different engine: hand it the same options */
   if(opts && opts.offline && typeof exportOfflineMP4==='function') return exportOfflineMP4(opts);
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
@@ -3692,15 +3693,55 @@ async function runExport(opts, retry){
   EXPORT.canvas.width=W; EXPORT.canvas.height=H;
   EXPORT.ctx=EXPORT.canvas.getContext('2d',{alpha:false});
 
+  /* Every run gets an id. A run that was parked on a promise nobody ever settles must not wake up
+     later and take the page over: when a new run starts, the parked one sees a different id and
+     stops where it is. */
+  EXPORT.audioBlocked=false;
+  EXPORT.stage='start';
+  EXPORT.runId=(EXPORT.runId||0)+1;
+  const myRun=EXPORT.runId;
+  const stale=()=> (myRun!==EXPORT.runId || EXPORT.cancel);
+  /* The download must never sit silent again. If no recorder exists after five seconds, say it in
+     his words and hand him the retry. Decoding the sources can honestly take up to twelve seconds
+     on a slow machine, so while that is really happening the watch waits one more round instead of
+     telling him something untrue. */
+  let watchdog=null, watchdogGrace=0;
+  const armWatchdog=()=>{
+    clearTimeout(watchdog);
+    watchdog=setTimeout(()=>{
+      if(myRun!==EXPORT.runId || EXPORT.rec) return;
+      if((EXPORT.stage==='warm'||EXPORT.stage==='prime') && !watchdogGrace){
+        watchdogGrace=1; armWatchdog(); return;
+      }
+      EXPORT.cancel=true; EXPORT.running=false;
+      if(EXPORT.closeProg){ try{ EXPORT.closeProg(); }catch(e){} EXPORT.closeProg=null; }
+      expLog({ev:'stall', stage:EXPORT.stage||''});
+      openModal({title:'الداونلود ما بدأش', wide:false, body:
+        '<div style="display:flex;flex-direction:column;gap:10px">'+
+          '<div style="font-size:13px;font-weight:600;color:#ffd479">التسجيل ما بدأش، فمفيش ملف اتكتب ومفيش حاجة اتحفظت على جهازك.</div>'+
+          '<div style="font-size:12px;color:var(--muted);line-height:1.9">الصفحة لسه شغالة، بس التسجيل ما بدأش خلال خمس ثواني. جرّب تاني، ولو وقف تاني اقفل الصفحة وافتحها من جديد وجرّب.</div>'+
+        '</div>',
+        footer:[
+          {label:'جرّب الداونلود تاني', primary:true, onClick:c=>{ c(); setTimeout(()=>runExport(EXPORT.opts),60); }},
+          {label:'إغلاق', onClick:c=>c()}
+        ]});
+    }, 5000);
+  };
+  armWatchdog();
+
   // fonts must be ready before the first recorded frame
   try{ await ensureAllFonts(); }catch(e){}
   // make sure every clip has a media element AND a decoded frame before recording
   seek(T0);
   toast('تجهيز المصادر…');
+  EXPORT.stage='warm';
   const warm=await warmSources(12000);
+  if(stale()){ EXPORT.running=false; clearTimeout(watchdog); return; }
   if(!warm){ EXPORT.running=false; toast('تعذر تجهيز بعض المقاطع — لن أُصدّر فيديو أسود. تأكد أن المقاطع تظهر في المعاينة ثم أعد المحاولة.','err'); return; }
   syncAll(0, false);
   await new Promise(r=>setTimeout(r,150));
+  EXPORT.stage='prime';
+  if(stale()){ EXPORT.running=false; clearTimeout(watchdog); return; }
 
   const capFn=EXPORT.canvas.captureStream||EXPORT.canvas.mozCaptureStream;
   const stream=new MediaStream();
@@ -3716,7 +3757,36 @@ async function runExport(opts, retry){
   if(opts.audio){
     const ac=audioGraph();
     if(ac){
-      if(ac.state==='suspended'){ try{ await ac.resume(); }catch(e){} }
+      /* Chrome will not start an AudioContext without a gesture. This used to be one bare
+         `await ac.resume()`, and when the browser was holding the context that promise never
+         settled: the dialog had already closed, no progress screen opened, nothing was written to
+         the console, and the page simply sat there looking idle. Ask, give it a moment, and if the
+         browser still refuses, go on and say so in the file's own dialog. */
+      EXPORT.stage='audio';
+      if(ac.state!=='running'){
+        try{ await Promise.race([ac.resume().catch(()=>{}), new Promise(r=>setTimeout(r,1500))]); }catch(e){}
+      }
+      const blocked=(ac.state!=='running');
+      if(blocked){
+        EXPORT.audioBlocked=true;
+        if(opts.mode==='audio'){
+          /* an audio-only file has nothing to be made of without a running graph */
+          clearTimeout(watchdog);
+          EXPORT.running=false;
+          expLog({ev:'audio-blocked'});
+          openModal({title:'الصوت مش مسموح لسه', wide:false, body:
+            '<div style="display:flex;flex-direction:column;gap:10px">'+
+              '<div style="font-size:13px;font-weight:600;color:#ffd479">المتصفح لسه ما سمحش بالصوت، وملف الصوت مش بيتعمل من غير مسار صوت شغال.</div>'+
+              '<div style="font-size:12px;color:var(--muted);line-height:1.9">دوس «جرّب تاني»، والضغطة نفسها بتسمح بالصوت، والملف هيتعمل تاني من الأول.</div>'+
+            '</div>',
+            footer:[
+              {label:'جرّب تاني', primary:true, onClick:c=>{ c(); setTimeout(()=>runExport(EXPORT.opts),60); }},
+              {label:'إغلاق', onClick:c=>c()}
+            ]});
+          return;
+        }
+      }
+      if(!blocked){
       let routed=0;
       for(const [cid, el] of pool){
         if(!el || (el.tagName!=='VIDEO' && el.tagName!=='AUDIO')) continue;
@@ -3732,8 +3802,10 @@ async function runExport(opts, retry){
         try{ const cs=ac.createConstantSource(); cs.offset.value=0; cs.connect(AUDIO.dest); cs.start(); EXPORT.silentSrc=cs; }catch(e){}
       }
       AUDIO.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+      }
     }
   }
+  if(stale()){ EXPORT.running=false; clearTimeout(watchdog); return; }
   /* First-instance warm-up. On some machines (server Chrome with a hardware encoder, seen on
      Chrome 158 / ANGLE) the FIRST MediaRecorder created after a page load initialises its encoder
      and writes zero bytes, while every later instance writes a normal file. So the export recorder
@@ -3746,7 +3818,8 @@ async function runExport(opts, retry){
     toast('تعذر بدء التسجيل: '+(e.message||''),'err');
     unrouteAudio(); EXPORT.running=false; return;
   }
-  EXPORT.rec=rec; EXPORT.stream=stream;
+  EXPORT.rec=rec; EXPORT.stream=stream; EXPORT.stage='rec';
+  clearTimeout(watchdog);
   rec.ondataavailable=(ev)=>{ if(ev.data && ev.data.size) EXPORT.chunks.push(ev.data); };
   rec.onstop=()=>{ EXPORT.done=true; clearStopWatch();
     EXPORT.recMs=Math.max(0, performance.now()-EXPORT.t0); finishExport(opts.mime); };
@@ -4010,8 +4083,12 @@ async function finishExport(mime, partial){
   EXPORT.url=URL.createObjectURL(blob);
   EXPORT.name=(EXPORT.opts&&EXPORT.opts.name)?sanitizeFileName(EXPORT.opts.name, mime):exportFileName(mime);
   EXPORT.closeProg=null;
-  const closeReady=openModal({title:'الملف جاهز', wide:true, body:
+  const noSound=!!EXPORT.audioBlocked;
+  const closeReady=openModal({title:(noSound?'الملف جاهز، بس من غير صوت':'الملف جاهز'), wide:true, body:
     '<div style="display:flex;flex-direction:column;gap:10px">'+
+      (noSound
+        ? '<div style="border:1px solid #b45309;background:rgba(180,83,9,.18);color:#fed7aa;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.9">المتصفح لسه ما سمحش بالصوت، فالملف اللي تحت ده من غير صوت. دوس «داونلود بصوت» تحت، والملف هيتعمل تاني من الأول بالصوت كامل.</div>'
+        : '')+
       (EXPORT.stopTimedOut
         ? '<div style="border:1px solid #b45309;background:rgba(180,83,9,.16);color:#fed7aa;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.9">مسجل الفيديو ما بعتش إشارة الوقوف في وقتها، فالملف ده اتعمل من اللي اتسجل لحد آخر لحظة ('+fmtTC((EXPORT.recMs>0?EXPORT.recMs:(EXPORT.lastFrameAt||0))/1000)+'). شغّله واتأكد إن آخره سليم قبل ما تستخدمه.</div>'
         : '')+
@@ -4022,13 +4099,19 @@ async function finishExport(mime, partial){
       '<div style="font-size:11.5px;color:var(--muted)">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+fmtTC(EXPORT.recMs>0?EXPORT.recMs/1000:(EXPORT.opts&&EXPORT.opts.to!=null?(EXPORT.opts.to-(EXPORT.opts.from||0)):duration()))+' — '+(EXPORT.opts.mode==='audio'?'صوت فقط':(EXPORT.opts.h+'p '+EXPORT.opts.fps+'fps'))+'</div>'+
       fpsLineHTML()+
     '</div>',
-    footer:[
-      {label:'داونلود', primary:true, onClick:()=>downloadExport()},
-      {label:'داونلود من جديد', onClick:(c)=>{ c(); exportDialog(); }},
-      {label:'إغلاق', onClick:c=>c()}
-    ].concat(fpsSlow()?[{label:'أعد الداونلود بدقة '+lowerResLabel(), onClick:(c)=>{ c(); runExport(Object.assign({},EXPORT.opts,{h:lowerResH()})); }}]:[])});
-  toast('جاهز للداونلود: '+fmtSize(blob.size),'ok');
-  audioCheckAfterExport(blob, closeReady);
+    footer:(noSound
+      ? [
+          {label:'داونلود بصوت', primary:true, onClick:(c)=>{ c(); setTimeout(()=>runExport(Object.assign({},EXPORT.opts,{audio:true, mode:'av'})),60); }},
+          {label:'داونلود من غير صوت', onClick:()=>downloadExport()},
+          {label:'إغلاق', onClick:c=>c()}
+        ]
+      : [
+          {label:'داونلود', primary:true, onClick:()=>downloadExport()},
+          {label:'داونلود من جديد', onClick:(c)=>{ c(); exportDialog(); }},
+          {label:'إغلاق', onClick:c=>c()}
+        ].concat(fpsSlow()?[{label:'أعد الداونلود بدقة '+lowerResLabel(), onClick:(c)=>{ c(); runExport(Object.assign({},EXPORT.opts,{h:lowerResH()})); }}]:[]))});
+  toast((noSound?'جاهز من غير صوت: ':'جاهز للداونلود: ')+fmtSize(blob.size), noSound?'err':'ok');
+  if(!noSound) audioCheckAfterExport(blob, closeReady);
 }
 /* How many frames actually went into the file, against how many seconds of timeline.
    The recorder is paced at the target rate, so a machine that cannot draw and encode in time
