@@ -7349,15 +7349,20 @@ function exportDialog(){
     }
     const ftyp=box('ftyp', te.encode('isom'), u32(512), te.encode('isom'), te.encode('iso2'), te.encode('avc1'), te.encode('mp41'));
     // mdat holds every sample of every track, in track order
-    const allData=cat(tracks.flatMap(t=>t.samples.map(s=>s.data)));
-    const mdat=cat([u32(allData.length+8), te.encode('mdat'), allData]);
-    // offsets: mdat payload begins after ftyp + 8
+    /* Streaming mux: samples arrive as Blobs, so nothing is concatenated into one giant array.
+       Only sizes are needed for the sample tables and the offsets, and the mdat box is composed
+       from the Blob parts, which the browser can spill to disk instead of holding in the heap. */
+    const sizeOf=s=>(s.size!=null?s.size:((s.data&&s.data.length)||0));
+    const viewOf=t=>t.samples.map(s=>({key:s.key, data:{length:sizeOf(s)}}));
+    const mdatParts=tracks.flatMap(t=>t.samples.map(s=>(s.data instanceof Blob)?s.data:new Blob([s.data])));
+    const mdatSize=mdatParts.reduce((a,b)=>a+b.size,0)+8;
+    const mdat=new Blob([u32(mdatSize), te.encode('mdat'), ...mdatParts]);
     let cursor=ftyp.length+8;
-    for(const t of tracks){ t.offsetRef.value=cursor; cursor+=t.samples.reduce((a,s)=>a+s.data.length,0); }
+    for(const t of tracks){ t.offsetRef.value=cursor; cursor+=t.samples.reduce((a,s)=>a+sizeOf(s),0); }
     const maxDur=Math.max(...tracks.map(t=>Math.round(t.duration*TS/t.timescale)));
-    const traks=tracks.map(t=>trak(t.kind, t.opts, t.samples, t.timescale, Math.round(t.duration), t.delta, t.entry, t.sync, t.offsetRef.value, t.deltas));
+    const traks=tracks.map(t=>trak(t.kind, t.opts, viewOf(t), t.timescale, Math.round(t.duration), t.delta, t.entry, t.sync, t.offsetRef.value, t.deltas));
     const moov=box('moov', mvhd(TS, maxDur, trackId), ...traks);
-    return cat([ftyp, mdat, moov]);
+    return new Blob([ftyp, mdat, moov]);
   }
   root.buildMP4=buildMP4;
 })(typeof window!=='undefined'?window:globalThis);
@@ -7668,7 +7673,7 @@ async function exportOfflineMP4(opts){
           desc=new Uint8Array(meta.decoderConfig.description);
         }
         const buf=new Uint8Array(chunk.byteLength); chunk.copyTo(buf);
-        vSamples.push({data:buf, key:chunk.type==='key'});
+        vSamples.push({data:new Blob([buf]), size:buf.length, key:chunk.type==='key'});
       }catch(e){ EXPORT.err=String(e&&e.message||e); }
     },
     error:e=>{ EXPORT.err=String(e&&e.message||e); }
@@ -7687,36 +7692,68 @@ async function exportOfflineMP4(opts){
      here is not enough: the flag makes the sync keep them silent while the download plays. */
   EXPORT.silent=true;
   seek(T0);
-  await new Promise(r=>requestAnimationFrame(r));
-  play();
   const wall0=performance.now();
   /* Variable-rate capture on the real clock. Encoding one frame costs more than a frame period,
      so a fixed frame counter fell behind the playhead: in a 16 s ad the last caption sat 2.4 s
      early in the file while the preview showed it in place. Every frame is now taken as the page
      draws it and stamped with the moment it was taken, and the muxer writes those real durations.
      The picture therefore stays on the timeline; under load it drops frames instead of drifting. */
-  const capTimes=[];              // seconds from T0, one per captured frame
+  /* Deterministic capture. The old loop sampled the live playhead on requestAnimationFrame, so a
+     page that could not play in real time produced almost no frames - three of sixty on the QA
+     machine. This steps the clock itself: park the timeline on the frame time, let syncAll
+     position the source element, wait until it reports that exact time with a decoded frame, draw
+     it and encode it at that timestamp. A frame that never arrives is retried once, then the
+     export stops with an Arabic refusal rather than repeating the previous picture. */
+  const capTimes=[];
   const keyEvery=Math.max(1, Math.round(fps*2));
-  const hardStop=wall0+(targetDur*1000*3+30000);
-  let lastCap=-1;
-  while(!EXPORT.cancel && !EXPORT.err && performance.now()<hardStop){
-    await new Promise(r=>requestAnimationFrame(r));
-    const t=cur;
-    if(t>=T1-1e-4) break;
-    if(t<T0-1e-3) continue;
-    if(lastCap>=0 && t-lastCap<1/240) continue;
+  const NSTEP=Math.max(1, Math.round(targetDur*fps));
+  const srcTFor=(c,t)=>{
+    const local=t-c.start;
+    let srcT=(c.inPoint||0); try{ srcT+=srcOffset(c,local); }catch(e){ srcT+=local; }
+    return srcT;
+  };
+  const settle=async(t)=>{
+    cur=t;
+    syncAll(t,false);
+    const t0s=performance.now();
+    let bad=1;
+    while(performance.now()-t0s<1500){
+      bad=0;
+      for(const c of P.clips){
+        const m=mediaById(c.mediaId); if(!m||m.kind!=='video') continue;
+        if(!(t>=c.start-1e-4 && t<c.start+c.duration-1e-4)) continue;
+        let el=null; try{ el=ensureEl(c); }catch(e){ el=null; }
+        if(!el){ bad++; continue; }
+        if(el.readyState<2 || Math.abs(el.currentTime-srcTFor(c,t))>0.06) bad++;
+      }
+      if(!bad) return 0;
+      await new Promise(r=>setTimeout(r,25));
+    }
+    return bad;
+  };
+  let seekRetried=0;
+  for(let i=0;i<NSTEP && !EXPORT.cancel && !EXPORT.err;i++){
+    const t=Math.min(T1-1e-4, T0+i/fps);
+    let bad=await settle(t);
+    if(bad){ seekRetried++; bad=await settle(t); }
+    if(bad){
+      EXPORT.err='الإطار عند الثانية '+t.toFixed(2)+' مش جاهز بعد المحاولة التانية — وقفت التصدير بدل ما أكرر صورة غلط';
+      break;
+    }
+    renderFrame(t);
     try{ EXPORT.ctx.drawImage(canvas,0,0,W,H); }catch(e){}
-    const tsUs=Math.round((t-T0)*1e6);
+    const tsUs=Math.round(i*1e6/fps);
     try{
       const vf=new VideoFrame(EXPORT.canvas,{timestamp:tsUs, duration:Math.round(1e6/fps)});
       enc.encode(vf,{keyFrame:(capTimes.length % keyEvery === 0)});
       vf.close();
     }catch(e){ EXPORT.err=String(e&&e.message||e); break; }
-    capTimes.push(t-T0); lastCap=t;
+    capTimes.push(i/fps);
     EXPORT.n=capTimes.length;
     while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
-    offlineProgUI(Math.min(1,(t-T0)/targetDur), t-T0, targetDur);
+    offlineProgUI(Math.min(1,(i+1)/NSTEP), i/fps, targetDur);
   }
+  console.info('[vs-mp4-stepped] frames',capTimes.length,'of',NSTEP,'seekRetried',seekRetried,'ms',Math.round(performance.now()-wall0));
   try{ pause(); }catch(e){}
   try{ await enc.flush(); }catch(e){}
   try{ enc.close(); }catch(e){}
@@ -7729,13 +7766,14 @@ async function exportOfflineMP4(opts){
     toast(EXPORT.err?('تعذر التشفير: '+EXPORT.err):'تم إلغاء الداونلود','err');
     return null;
   }
-  /* A machine that could not draw frames did not make a file. Below 60 percent of the frames the
-     range needs, the picture is missing most of its motion, so the download is refused outright
-     instead of printing the number and offering the button: a file that looks broken on a
-     customer's phone is worse than no file. */
+  /* A machine that could not draw frames did not make a file. A file missing frames plays fine and
+     is wrong, which is the worst outcome: 44 of 60 frames was handed over once because the old
+     threshold allowed anything above 60 percent. Now the only tolerance is the two frames a range
+     edge can legitimately lose to rounding; anything else refuses. */
   const expectedFrames=Math.max(1, Math.round(targetDur*fps));
   const capRatio=capTimes.length/expectedFrames;
-  if(capTimes.length && capRatio<0.6){
+  const framesMissing=expectedFrames-capTimes.length;
+  if(capTimes.length && framesMissing>2){
     EXPORT.blob=null;
     if(EXPORT.url){ try{ URL.revokeObjectURL(EXPORT.url); }catch(e){} EXPORT.url=null; }
     const enR=AISEN();
@@ -7743,8 +7781,8 @@ async function exportOfflineMP4(opts){
     openModal({title: enR?'The file is not usable':'الملف مش صالح', wide:false, body:
       '<div style="display:flex;flex-direction:column;gap:10px">'+
         '<div style="font-size:13px;font-weight:600;color:#ffd479">'+(enR
-          ? ('This machine drew only '+capTimes.length+' frames where the range needs about '+expectedFrames+' ('+pct+'%). The file would be missing most of its motion, so I am not offering it.')
-          : ('الجهاز ده رسم '+capTimes.length+' إطار بس، والمقطع محتاج حوالي '+expectedFrames+' ('+pct+'%). الملف كان هيطلع ناقص حركة، فمش هعرضه عليك.'))+'</div>'+
+          ? ('This machine drew '+capTimes.length+' of the '+expectedFrames+' frames this range needs ('+pct+'%), so the file would be missing '+framesMissing+' frames of motion. I am not offering it.')
+          : ('الجهاز ده رسم '+capTimes.length+' إطار من '+expectedFrames+' والمقطع محتاجهم كلهم ('+pct+'%)، يعني الملف كان هينقصه '+framesMissing+' إطار حركة. فمش هعرضه عليك.'))+'</div>'+
         '<div style="font-size:12px;color:var(--muted)">'+(enR
           ? 'Close other tabs, shorten the range, or try the download on a faster machine, then run it again.'
           : 'اقفل التابات التانية، أو قصّر المدى، أو جرب الداونلود على جهاز أسرع، وبعدين جرّب تاني.')+'</div>'+
