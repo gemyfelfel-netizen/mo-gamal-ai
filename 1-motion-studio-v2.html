@@ -12260,6 +12260,7 @@ async function dpShow(){
   const other=rows.filter(e=>e.id!==id);
   modal.innerHTML='<h3>'+esc(dpText("مشاريعي","My projects"))+'</h3><div class="mb"><div><small>'+label+'</small><div><bdi>'+esc(dpName(orig))+'</bdi></div></div>'+
     other.map((e,i)=>'<div class="dpRow"><bdi>'+esc(dpName(e.proj))+'</bdi><button type="button" class="tbtn" data-dp="'+i+'">'+esc(dpText("فتح","Open"))+'</button></div>').join("")+
+    '<div class="dpRow" id="dpFileActions"><button type="button" class="tbtn" id="dpFileSave">'+esc(dpText("حفظ ملف المشروع","Save project file"))+'</button><button type="button" class="tbtn" id="dpFileOpen">'+esc(dpText("فتح ملف مشروع","Open project file"))+'</button></div>'+
     '<div id="dpStatus" role="status"></div></div><div class="mf"><button type="button" class="tbtn primary" id="dpGo">'+esc(dpText("نسخ المشروع وفتح النسخة","Duplicate project and open copy"))+'</button><button type="button" class="tbtn" id="dpClose">'+esc(dpText("إغلاق","Close"))+'</button></div>';
   $("#modalWrap").classList.add("on");
   $("#dpGo").focus({preventScroll:true});
@@ -12295,6 +12296,8 @@ async function dpShow(){
       btns.forEach(b=>{b.disabled=false;});
     }finally{ DP.busy=false; }
   };
+  $("#dpFileSave").onclick=()=>{ done(); $("#btnSave").click(); };
+  $("#dpFileOpen").onclick=()=>{ done(); $("#btnOpen").click(); };
   $("#dpGo").onclick=()=>go(null); $("#dpClose").onclick=done;
   $$("#modal [data-dp]").forEach(b=>b.onclick=()=>go(other[+b.dataset.dp]));
 }
