@@ -926,6 +926,7 @@ svg{display:block}
 .dpRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dpRow bdi{overflow-wrap:anywhere;min-width:0}
 #dpStatus:empty{display:none}
+#dpFileActions{justify-content:flex-start;flex-wrap:wrap}
 #dpVersionHelp{color:var(--text);font-size:12px;line-height:1.5}
 #dpVersionList{display:grid;gap:8px}
 #dpVersionList .dpRow>div{min-width:0}
@@ -9002,15 +9003,24 @@ function helpModal(){
   $("#modalWrap").classList.add("on");
   $("#mOk").onclick=closeModal;
 }
-function newProjectFlow(){
-  if(S.proj.objects.length && !confirm(t("newConfirm"))) return;
-  S.proj=newProject(); S.sel=null; S.time=0; S.expanded.clear(); S.selKf=null;
-  TXT_CACHE.clear(); AUD.buf=null; AUD.frames=null; AUD.ready=false; AUD.peaks=null;
-  $("#projName").value=S.proj.name; $("#durIn").value=S.proj.duration;
-  syncRatioSelect();
-  S.hist=[]; S.histIx=-1; pushHistory();
-  buildAudioPane(); renderAll(true); fitZoom();
-  toast(t("toastNew"));
+async function newProjectFlow(){
+  if(DP.busy) return;
+  const current=S.proj, id=DP.id;
+  const keep=!!(id||S.hist.length>1||current.objects.length||current.audio||current.scenes?.length>1);
+  if(keep&&!confirm(L2("تبدأ مشروع جديد؟ مشروعك الحالي هيفضل موجود في مشاريعي.","Start a new project? Your current project will stay in My projects."))) return;
+  DP.busy=true;
+  try{
+    const next={id:crypto.randomUUID(),proj:newProject(),assets:[]};
+    const rows=keep?[await dpSnapshot(current,id||crypto.randomUUID(),true),next]:[next];
+    if(S.proj!==current||DP.id!==id) throw Error("project changed");
+    if(!await dpWrite(rows,next.id)) throw Error("not saved");
+    if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+    dpOpen(next,null); window.SC.ensure(); renderAll(true);
+    toast(t("toastNew"));
+  }catch(e){
+    toast(L2("تعذر بدء مشروع جديد بأمان. مشروعك الحالي ما زال مفتوح.","Could not start a new project safely. Your current project is still open."));
+    if(S.proj===current) scheduleSave();
+  }finally{ DP.busy=false; }
 }
 
 /* ============================== EVENTS ============================== */
@@ -12299,7 +12309,7 @@ async function dpShow(){
   const other=rows.filter(e=>e.id!==id);
   modal.innerHTML='<h3>'+esc(dpText("مشاريعي","My projects"))+'</h3><div class="mb"><div><small>'+label+'</small><div><bdi>'+esc(dpName(orig))+'</bdi></div></div>'+
     other.map((e,i)=>'<div class="dpRow"><bdi>'+esc(dpName(e.proj))+'</bdi><button type="button" class="tbtn" data-dp="'+i+'">'+esc(dpText("فتح","Open"))+'</button></div>').join("")+
-    '<div class="dpRow" id="dpFileActions"><button type="button" class="tbtn" id="dpFileSave">'+esc(dpText("حفظ ملف المشروع","Save project file"))+'</button><button type="button" class="tbtn" id="dpFileOpen">'+esc(dpText("فتح ملف مشروع","Open project file"))+'</button></div>'+
+    '<div class="dpRow" id="dpFileActions"><button type="button" class="tbtn" id="dpFileNew">'+esc(dpText("مشروع جديد","New project"))+'</button><button type="button" class="tbtn" id="dpFileSave">'+esc(dpText("حفظ ملف المشروع","Save project file"))+'</button><button type="button" class="tbtn" id="dpFileOpen">'+esc(dpText("فتح ملف مشروع","Open project file"))+'</button></div>'+
     '<div id="dpStatus" role="status"></div></div><div class="mf"><button type="button" class="tbtn primary" id="dpGo">'+esc(dpText("نسخ المشروع وفتح النسخة","Duplicate project and open copy"))+'</button><button type="button" class="tbtn" id="dpClose">'+esc(dpText("إغلاق","Close"))+'</button></div>';
   $("#modalWrap").classList.add("on");
   $("#dpGo").focus({preventScroll:true});
@@ -12335,6 +12345,7 @@ async function dpShow(){
       btns.forEach(b=>{b.disabled=false;});
     }finally{ DP.busy=false; }
   };
+  $("#dpFileNew").onclick=()=>{ done(); $("#btnNew").click(); };
   $("#dpFileSave").onclick=()=>{ done(); $("#btnSave").click(); };
   $("#dpFileOpen").onclick=()=>{ done(); $("#btnOpen").click(); };
   $("#dpGo").onclick=()=>go(null); $("#dpClose").onclick=done;
@@ -12355,8 +12366,6 @@ async function dpShow(){
   };
   const load=loadProjectData;
   loadProjectData=function(){ DP.id=null; return load.apply(null,arguments); };
-  const np=newProjectFlow;
-  newProjectFlow=function(){ const p=S.proj; np(); if(p!==S.proj) DP.id=null; };
   const template=applyTemplate;
   applyTemplate=function(){ const p=S.proj; const result=template.apply(null,arguments); if(p!==S.proj) DP.id=null; return result; };
   const l=applyLang;
