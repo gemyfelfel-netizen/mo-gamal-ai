@@ -7750,7 +7750,21 @@ async function exportOfflineMP4(opts){
     }catch(e){ EXPORT.err=String(e&&e.message||e); break; }
     capTimes.push(i/fps);
     EXPORT.n=capTimes.length;
-    while(enc.encodeQueueSize>6 && !EXPORT.cancel){ await new Promise(r=>setTimeout(r,2)); }
+    /* Wait for the encoder to catch up, but watch it for progress rather than size: a healthy
+       encode on a slow machine can sit at a high queue while still draining. If the queue has not
+       moved at all for three seconds the encoder has stopped taking frames, and the export stops
+       with a legible message instead of a dialog that counts down forever. */
+    let qSeen=enc.encodeQueueSize, qSince=performance.now();
+    while(enc.encodeQueueSize>6 && !EXPORT.cancel){
+      await new Promise(r=>setTimeout(r,50));
+      const qNow=enc.encodeQueueSize;
+      if(qNow!==qSeen){ qSeen=qNow; qSince=performance.now(); }
+      else if(performance.now()-qSince>3000){
+        EXPORT.err='المشفّر وقف ومش بياخد إطارات — أوقفت التصدير بدل ما يفضل معلق. جرّب تاني، ولو حصل تاني اقفل التابات التانية.';
+        break;
+      }
+    }
+    if(EXPORT.err) break;
     offlineProgUI(Math.min(1,(i+1)/NSTEP), i/fps, targetDur);
   }
   console.info('[vs-mp4-stepped] frames',capTimes.length,'of',NSTEP,'seekRetried',seekRetried,'ms',Math.round(performance.now()-wall0));
