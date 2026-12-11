@@ -1448,5 +1448,219 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
 })();
 </script>
 
+<script>
+/* Arabic tools layer.
+   The editor draws its whole interface into a canvas, so its own labels cannot be relabelled from
+   here. This gives him the jobs he actually does in Arabic, in the wrapper's own HTML: two of them
+   are real buttons (open, save) and the rest name the tool and say where it lives. Nothing inside
+   the editor is touched, and every step fails silently if the page is not what we expect. */
+(function () {
+  'use strict';
+
+  var STR = {
+    ar: {
+      btn: 'الأدوات',
+      title: 'الأدوات',
+      lead: 'القوايم فوق بقت عربي. وكل سطر تحت بيقول لك الأداة فين.',
+      open: 'افتح صورة',
+      save: 'احفظ الشغل',
+      saved: 'اتحفظ',
+      nothing: 'افتح صورة الأول، وبعدين احفظ.',
+      rows: [
+        ['قص الصورة', 'أداة Crop في أول عمود على شمال المحرر.'],
+        ['تعديل الألوان والإضاءة', 'من قايمة صورة ← تعديلات.'],
+        ['إضافة نص', 'أداة Type في نفس العمود اللي فيه Crop.'],
+        ['تصدير الصورة', 'ملف ← تصدير ← تصدير سريع بتنسيق PNG.']
+      ],
+      note: 'النوافذ اللي بتفتح جوّه المحرر نفسه (زي نافذة التصدير والإعدادات) لسه إنجليزي، لأنها من جوّه المحرر ومش من عندنا.'
+    },
+    en: {
+      btn: 'Tools',
+      title: 'Tools',
+      lead: 'The menus are Arabic now. Each line below says where the tool lives.',
+      open: 'Open a photo',
+      save: 'Save',
+      saved: 'Saved',
+      nothing: 'Open a photo first, then save.',
+      rows: [
+        ['Crop', 'the Crop tool, first column on the editor\'s left.'],
+        ['Colour and light', 'Image menu, then Adjustments.'],
+        ['Add text', 'the Type tool, same column as Crop.'],
+        ['Export the image', 'File, then Export, then Quick Export as PNG.']
+      ],
+      note: 'Dialogs that open inside the editor itself (export, settings) are still English: they belong to the editor, not to this page.'
+    }
+  };
+
+  var CSS =
+    '#mg-toolsbtn{position:fixed;left:12px;bottom:92px;z-index:25;display:flex;align-items:center;gap:8px;'
+    + 'border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;line-height:1;cursor:pointer;color:#f5f6f8;'
+    + 'background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.06));'
+    + 'backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);'
+    + 'box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.28)}'
+    + '#mg-tools{position:fixed;right:12px;bottom:136px;z-index:26;width:min(360px,calc(100vw - 24px));max-height:min(70vh,520px);overflow:auto;'
+    + 'box-sizing:border-box;padding:14px 16px 16px;border-radius:14px;color:#eef0f3;'
+    + 'background:linear-gradient(180deg,rgba(34,36,43,.95),rgba(18,19,23,.97));border:1px solid rgba(255,255,255,.17);'
+    + 'box-shadow:0 18px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);'
+    + 'font-family:"CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13.5px;line-height:1.7}'
+    + '#mg-tools[hidden]{display:none}'
+    + '.mg-toolshead{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}'
+    + '.mg-toolshead b{font-size:15px}'
+    + '.mg-toolsx{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#f4f5f7;border-radius:8px;width:26px;height:26px;font:inherit;cursor:pointer}'
+    + '.mg-toolslead{margin:0 0 10px;color:#c9ced6;font-size:12.5px}'
+    + '.mg-toolsrow{margin:0 0 8px}'
+    + '.mg-toolsrow b{color:#fff;font-weight:700}'
+    + '.mg-toolsrow span{display:block;color:#c9ced6;font-size:12.5px}'
+    + '.mg-toolsact{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}'
+    + '.mg-toolsact button{border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.22)}'
+    + '.mg-toolsopen{background:#2f6bff;color:#fff}'
+    + '.mg-toolssave{background:rgba(255,255,255,.12);color:#f2f3f5}'
+    + '.mg-toolsnote{margin:12px 0 0;color:#bcc1c9;font-size:12px;line-height:1.6}';
+
+  var box = null, btn = null, els = null;
+
+  function lang() {
+    try {
+      if (window.parent && window.parent !== window) {
+        var a = window.parent.document.documentElement.lang;
+        if (a === 'en') return 'en';
+        if (a === 'ar') return 'ar';
+      }
+    } catch (e) {}
+    try { var own = localStorage.getItem('mogamal.lang.v1'); if (own === 'ar' || own === 'en') return own; } catch (e) {}
+    return 'ar';
+  }
+  function s(k) { var t = STR[lang()]; return (t && t[k]) || STR.ar[k]; }
+
+  function paint() {
+    if (!els) return;
+    box.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+    els.title.textContent = s('title');
+    els.lead.textContent = s('lead');
+    els.open.textContent = s('open');
+    els.save.textContent = s('save');
+    els.note.textContent = s('note');
+    var rows = s('rows');
+    els.rows.innerHTML = '';
+    for (var i = 0; i < rows.length; i++) {
+      var p = document.createElement('p');
+      p.className = 'mg-toolsrow';
+      var b = document.createElement('b');
+      b.textContent = rows[i][0];
+      var sp = document.createElement('span');
+      sp.textContent = rows[i][1];
+      p.appendChild(b);
+      p.appendChild(sp);
+      els.rows.appendChild(p);
+    }
+    if (btn) btn.textContent = s('btn');
+  }
+
+  function toast(msg) {
+    try {
+      var t = document.getElementById('mg-toast');
+      if (!t) return;
+      t.textContent = msg;
+      t.hidden = false;
+      clearTimeout(toast._t);
+      toast._t = setTimeout(function () { t.hidden = true; }, 3200);
+    } catch (e) {}
+  }
+
+  // the editor's own save shortcut, sent to the canvas the same way the editor's Ctrl+S is
+  function saveNow() {
+    try {
+      var cv = document.getElementById('photocraft_canvas');
+      if (!cv) { toast(s('nothing')); return; }
+      try { cv.focus(); } catch (e) {}
+      cv.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 's', code: 'KeyS', keyCode: 83, which: 83,
+        ctrlKey: true, bubbles: true, cancelable: true, composed: true
+      }));
+      toast(s('saved'));
+    } catch (e) {}
+  }
+
+  // the file input lives in the projects panel: reveal that panel first, then ask the input for a
+  // file, so he lands on the Open control even if the browser blocks a hidden input's dialog
+  function openNow() {
+    try {
+      var panel = document.getElementById('mg-panel');
+      var btn = document.getElementById('mg-btn');
+      if (panel && panel.hidden && btn) btn.click();
+      setTimeout(function () {
+        try { var f = document.getElementById('mg-file'); if (f) f.click(); } catch (e) {}
+      }, 60);
+    } catch (e) {}
+  }
+
+  function build() {
+    if (box) return;
+    var st = document.createElement('style');
+    st.id = 'mg-tools-style';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+
+    btn = document.createElement('button');
+    btn.id = 'mg-toolsbtn';
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      box.hidden = !box.hidden;
+      if (!box.hidden) paint();
+    });
+    document.body.appendChild(btn);
+
+    box = document.createElement('div');
+    box.id = 'mg-tools';
+    box.hidden = true;
+    box.setAttribute('role', 'dialog');
+
+    var head = document.createElement('div');
+    head.className = 'mg-toolshead';
+    var title = document.createElement('b');
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'mg-toolsx'; x.textContent = '\u00d7';
+    x.addEventListener('click', function () { box.hidden = true; });
+    head.appendChild(title); head.appendChild(x);
+
+    var lead = document.createElement('p');
+    lead.className = 'mg-toolslead';
+    var rows = document.createElement('div');
+    var act = document.createElement('div');
+    act.className = 'mg-toolsact';
+    var open = document.createElement('button');
+    open.type = 'button'; open.className = 'mg-toolsopen';
+    open.addEventListener('click', openNow);
+    var save = document.createElement('button');
+    save.type = 'button'; save.className = 'mg-toolssave';
+    save.addEventListener('click', saveNow);
+    act.appendChild(open); act.appendChild(save);
+    var note = document.createElement('p');
+    note.className = 'mg-toolsnote';
+
+    box.appendChild(head); box.appendChild(lead); box.appendChild(rows); box.appendChild(act); box.appendChild(note);
+    document.body.appendChild(box);
+    els = { title: title, lead: lead, rows: rows, open: open, save: save, note: note };
+
+    try {
+      new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    } catch (e) {}
+    paint();
+  }
+
+  function ready() {
+    var tries = 0;
+    (function look() {
+      tries += 1;
+      if (document.getElementById('mg-file') || tries > 60) { build(); return; }
+      setTimeout(look, 200);
+    })();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+})();
+</script>
+
 </body>
 </html>
