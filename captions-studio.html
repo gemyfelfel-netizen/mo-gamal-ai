@@ -413,6 +413,7 @@ function authHeaders(extra) {
 }
 class NeedAuth extends Error {}
 class Quota extends Error {}
+class EmptyAnswer extends Error {}
 async function api(path, body, opts) {
   const r = await fetch(workerUrl() + path, {
     method: "POST",
@@ -432,6 +433,13 @@ async function api(path, body, opts) {
 }
 
 /* ---------- small ui helpers ---------- */
+/* Visitor-facing text is Arabic only. A raw browser string is a developer's business:
+   it goes to the console, and the visitor gets the page's own Arabic sentence. */
+function arabicOnly(err, key) {
+  try { console.error("[captions] " + key + ":", err); } catch {}
+  const raw = String((err && err.message) || "").trim();
+  return /[\u0600-\u06FF]/.test(raw) ? raw : t(key);
+}
 let toastTimer = 0;
 function toast(msg, ms) {
   msg = t(msg);
@@ -1313,7 +1321,7 @@ async function transcribe() {
       const got = parseSegments(res && res.text, s);
       for (const g of got) segs.push(g);
     }
-    if (!segs.length) throw new Error("مفيش كلام اتسمع في الفيديو ده. اتأكد إن فيه كلام واضح وجرّب تاني.");
+    if (!segs.length) throw new EmptyAnswer("empty");
     job("برتّب الكابشن على الفيديو…", 94);
     pushUndo();
     const caps = splitLong(segs.sort((a, b) => a.start - b.start), state.duration);
@@ -1333,7 +1341,11 @@ async function transcribe() {
       state.caps = old;
       toast("خلصت حصة الكتابة التلقائية النهاردة. تقدر تكتب الكابشن بإيدك من تحت.", 6000);
     } else if (err instanceof NeedAuth) { state.caps = old; openGate("انتهت الجلسة. اكتب كلمة السر تاني."); }
-    else { state.caps = old; toast(tp("autoFailed", { err: err.message || t("خطأ") }), 6000); }
+    else if (err instanceof EmptyAnswer) { state.caps = old; toast(t("autoEmpty"), 7000); }
+    else {
+      state.caps = old;
+      toast(tp("autoFailed", { err: arabicOnly(err, err instanceof TypeError ? "autoNoAnswer" : "autoFailedNoDetail") }), 7000);
+    }
     renderChips();
   } finally {
     state.busy = false; state.cancel = false;
@@ -1425,7 +1437,7 @@ async function exportVideo() {
     toast(tp("exported", { ext: ext }), 5000);
   } catch (err) {
     job(null);
-    toast(tp("recFailed", { err: err.message || t("خطأ") }));
+    toast(tp("recFailed", { err: arabicOnly(err, "recFailedNoDetail") }));
   } finally {
     state.busy = false;
     vid.muted = wasMuted;
@@ -1453,9 +1465,13 @@ const STR = {
     capsWritten: "كتبت {n} كابشن على الفيديو. عدّل أي واحد من تحت.",
     capsWritten1: "كتبت كابشن واحد على الفيديو. عدّله من تحت.",
     autoFailed: "الكتابة التلقائية وقفت: {err} — تقدر تكتب بإيدك من تحت.",
+    autoEmpty: "الكتابة التلقائية وقفت: الخدمة رجعت من غير كلام. يمكن مفيش كلام واضح في الفيديو، ويمكن الخدمة مشغولة. جرّب تاني، ولو اتكرر اكتب الكابشن بإيدك من تحت.",
+    autoNoAnswer: "مفيش رد رجع من الخدمة، جرّب تاني.",
+    autoFailedNoDetail: "الخدمة ردت بخطأ، جرّب تاني.",
     recording: "بسجّل الفيديو… {p}%",
     exported: "الفيديو نزل {ext}. يوتيوب بيقبله زي ما هو. واتساب مش هيقبله.",
     recFailed: "التسجيل وقف: {err}",
+    recFailedNoDetail: "حصل خطأ في المتصفح، جرّب تاني.",
     restored: "رجّعت شغلك اللي قبل كده ({n} كابشن). ارفع نفس الفيديو."
   },
   en: {
@@ -1501,9 +1517,13 @@ const STR = {
     capsWritten: "Wrote {n} captions onto the video. Edit any of them below.",
     capsWritten1: "Wrote 1 caption onto the video. Edit it below.",
     autoFailed: "Auto captions stopped: {err} - you can still type them below.",
+    autoEmpty: "Auto captions stopped: the service came back empty. Either there was no clear speech in the video, or the service is busy. Try again, and if it repeats, type the captions yourself below.",
+    autoNoAnswer: "No answer came back from the service. Try again.",
+    autoFailedNoDetail: "The service answered with an error. Try again.",
     recording: "Recording the video… {p}%",
     exported: "Video downloaded with the captions ({ext}). YouTube accepts it as it is. WhatsApp will not.",
     recFailed: "Recording stopped: {err}",
+    recFailedNoDetail: "Something went wrong in the browser. Try again.",
     restored: "Brought back your earlier work ({n} captions). Upload the same video.",
     "مفيش خطوة ترجع لها.": "Nothing to undo.",
     "رجعت خطوة لورا.": "Undid one step.",
