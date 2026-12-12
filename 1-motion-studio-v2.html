@@ -2331,13 +2331,29 @@ function capSampleCues(){
 /* الكابشن والبلاكة بيقعدوا في نفس الشريط تحت. أول ما الاتنين يتواجدوا بنرفع الكابشن فوق البلاكة،
    مرة واحدة وقت الإضافة، وبعد كده المستخدم يحرّك أي واحد فيهم زي ما يحب.
    الحساب بالبكسل على مقاس المشروع، فبيشتغل على البورتريه زي اللاندسكيب. */
+let CAP_MC=null;
+/* the caption's real block height. o.h is a 200 px placeholder until the layer is first
+   drawn, so a lift that read o.h landed at a different distance depending on which of the
+   two layers was added first. Measured from the cues instead, so both orders agree. */
+function capBlockH(o){
+  const cues=capCues(o);
+  if(!cues.length) return Math.max(20,Math.round(o.h||20));
+  try{
+    if(!CAP_MC) CAP_MC=document.createElement("canvas").getContext("2d");
+    let mx=20;
+    cues.forEach(function(q){ const L=layoutText(CAP_MC,capTextView(o,q)); if(L&&L.blockH>mx) mx=L.blockH; });
+    return Math.max(20,Math.round(mx));
+  }catch(e){ return Math.max(20,Math.round(o.h||20)); }
+}
 function capPlateLift(c,p){
   if(!c||!p||c.type!=="caption"||p.type!=="lowerthird") return false;
   const gap=Math.round(Math.min(S.proj.w,S.proj.h)*0.02);
+  const h=capBlockH(c);
   const hitX=(c.x+c.w/2)>(p.x-p.w/2) && (c.x-c.w/2)<(p.x+p.w/2);
-  const hitY=(c.y+c.h/2)>(p.y-p.h/2) && (c.y-c.h/2)<(p.y+p.h/2);
+  const hitY=(c.y+h/2)>(p.y-p.h/2) && (c.y-h/2)<(p.y+p.h/2);
   if(!(hitX&&hitY)) return false;
-  c.y=Math.max(Math.round(c.h/2+gap), Math.round(p.y-p.h/2-gap-c.h/2));
+  c.h=h;
+  c.y=Math.max(Math.round(h/2+gap), Math.round(p.y-p.h/2-gap-h/2));
   return true;
 }
 function addCaptionObj(opts){
