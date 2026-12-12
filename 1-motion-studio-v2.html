@@ -7740,6 +7740,9 @@ function actx(){ if(!AC){ const C=window.AudioContext||window.webkitAudioContext
 const REC={take:null,phase:"idle",status:"",statusUntil:0,level:0,project:null,statusTimer:0};
 const REC_DONE_MS=4000;   /* how long "the take was added" holds the card */
 const REC_ERR_MS=6000;    /* how long a failed take's reason holds it */
+/* Every status write goes through here, including the two that mean "a take is running":
+   they pass ms=0, which still clears any deadline and any armed timer, so a receipt left over
+   from the previous take can never fire in the middle of the next one. */
 function recStatus(s,ms){
   REC.status=s||"";
   REC.statusUntil=(s&&ms)?performance.now()+ms:0;
@@ -7784,7 +7787,7 @@ function cancelMicTake(take,status){
 }
 async function startMicTake(){
   const take={project:S.proj,chunks:[],length:0,peak:0};
-  REC.take=take; REC.project=take.project; REC.phase="waiting"; REC.status="recWaiting"; REC.level=0;
+  REC.take=take; REC.project=take.project; REC.phase="waiting"; recStatus("recWaiting",0); REC.level=0;
   paintMicCard();
   if(!navigator.mediaDevices?.getUserMedia||!(window.AudioContext||window.webkitAudioContext)){
     cancelMicTake(take,"recUnsupported"); return;
@@ -7817,7 +7820,7 @@ async function startMicTake(){
       paintMicLevel();
     };
     take.source.connect(take.node); take.node.connect(take.silent); take.silent.connect(ac.destination);
-    REC.phase="recording"; REC.status="recActive"; paintMicCard();
+    REC.phase="recording"; recStatus("recActive",0); paintMicCard();
     take.firstSample=setTimeout(()=>{ if(!take.length) cancelMicTake(take,"recEmpty"); },3000);
     if(!await running) cancelMicTake(take,"recFail");
   }catch(e){
