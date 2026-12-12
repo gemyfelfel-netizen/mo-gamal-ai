@@ -454,10 +454,14 @@ const S = { items:[], wires:[], sel:null, pendPort:null, selWire:null, running:f
 
 const stageEl = document.getElementById("stage");
 const canvas  = document.getElementById("c");
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
-window.__robotLabRendererReady = true;
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio||1));
-renderer.setClearColor(0x070b13, 1);
+let renderer = null;
+try{ renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false}); }
+catch(e){ console.error("Robot Lab: WebGL renderer could not be created:", e); }
+window.__robotLabRendererReady = !!renderer;
+if(renderer){
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio||1));
+  renderer.setClearColor(0x070b13, 1);
+}
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x070b13, 950, 1900);
 const camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
@@ -884,13 +888,13 @@ function tick(t){
     if(it){ selBox.setFromObject(it.group); selBox.visible = true; }
     else selBox.visible = false;
   } else selBox.visible = false;
-  renderer.render(scene, camera);
+  if(renderer) renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
 
 function resize(){
   const w = stageEl.clientWidth || 1, h = stageEl.clientHeight || 1;
-  renderer.setSize(w, h, false);
+  if(renderer) renderer.setSize(w, h, false);
   camera.aspect = w/h; camera.updateProjectionMatrix();
   if(autoFit) fitView();
 }
@@ -1498,6 +1502,16 @@ function boot(){
   resize(); updateCam();
   const restored = load2();
   if(!restored) buildRover(); else { refresh(); autoFit = true; fitView(); }
+  /* No 3D context on this browser: the scene, the parts table and the prices are all
+     ordinary DOM and maths, so they still build. Only the canvas is missing - say so in
+     the stage and on the status chip instead of claiming the page is ready. */
+  if(!renderer){
+    if(stageEl) stageEl.classList.add("webgl-error");
+    const v = $("verdict"), t = $("vTitle"), sub = $("vSub");
+    if(v) v.className = "bad";
+    if(t) t.textContent = "عرض 3D مش متاح";
+    if(sub) sub.textContent = "";
+  }
   requestAnimationFrame(tick);
 
   $("bPreset").onclick = ()=>{ buildRover(); };
