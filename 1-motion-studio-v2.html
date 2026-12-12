@@ -6490,7 +6490,7 @@ function rigSolveIK(tx,ty,silent){
   const a2=Math.acos(clamp((L1*L1+L2*L2-d*d)/(2*L1*L2),-1,1));
   const sgn=RIG.ikSign||1;
   const wA=base+sgn*a1;
-  const wB=wA+sgn*(Math.PI-a2);
+  const wB=wA-sgn*(Math.PI-a2);
   const parentW=(A.parent>=0)?rigWorldAng(A.parent,S.time):0;
   /* A joint angle is a rotation, so 340 is the same pose as -20. Wrapped into the range the
      slider can show and written as whole degrees, the keyframe, the slider and the number
