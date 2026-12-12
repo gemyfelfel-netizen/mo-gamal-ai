@@ -77,6 +77,8 @@
   #webglError{display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--text);font-size:14px;background:rgba(8,11,20,.82)}
   #stage.webgl-error #c{display:none}
   #stage.webgl-error #webglError{display:flex}
+  /* no 3D view: the part labels would float across the message and make it hard to read */
+  #stage.webgl-error .plabel{display:none!important}
   #hint{position:absolute;inset-inline-start:10px;bottom:10px;font-size:11px;color:#7f8ba3;background:rgba(8,11,20,.72);
     border:1px solid var(--line);border-radius:8px;padding:4px 8px;pointer-events:none;max-width:calc(100% - 20px)}
   #toast{position:absolute;top:10px;inset-inline-start:50%;transform:translateX(-50%);background:rgba(15,23,39,.97);
