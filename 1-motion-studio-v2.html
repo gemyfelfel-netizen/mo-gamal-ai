@@ -2328,6 +2328,18 @@ function capSampleCues(){
     {t0:5.60,t1:8.20,text:a?"الرحمن الرحيم · مالك يوم الدين":"The Most Merciful, Master of the Day of Judgement"}
   ];
 }
+/* الكابشن والبلاكة بيقعدوا في نفس الشريط تحت. أول ما الاتنين يتواجدوا بنرفع الكابشن فوق البلاكة،
+   مرة واحدة وقت الإضافة، وبعد كده المستخدم يحرّك أي واحد فيهم زي ما يحب.
+   الحساب بالبكسل على مقاس المشروع، فبيشتغل على البورتريه زي اللاندسكيب. */
+function capPlateLift(c,p){
+  if(!c||!p||c.type!=="caption"||p.type!=="lowerthird") return false;
+  const gap=Math.round(Math.min(S.proj.w,S.proj.h)*0.02);
+  const hitX=(c.x+c.w/2)>(p.x-p.w/2) && (c.x-c.w/2)<(p.x+p.w/2);
+  const hitY=(c.y+c.h/2)>(p.y-p.h/2) && (c.y-c.h/2)<(p.y+p.h/2);
+  if(!(hitX&&hitY)) return false;
+  c.y=Math.max(Math.round(c.h/2+gap), Math.round(p.y-p.h/2-gap-c.h/2));
+  return true;
+}
 function addCaptionObj(opts){
   opts=opts||{};
   const base=Math.round(Math.min(S.proj.w,S.proj.h));
@@ -2341,6 +2353,8 @@ function addCaptionObj(opts){
   },opts));
   if(!opts.cap) o.cap.size=Math.round(base*0.052);
   capExtendRange(o);
+  /* لو في بلاكة اسم موجودة، منزّلش الكابشن عليها */
+  S.proj.objects.forEach(function(x){ if(x.type==="lowerthird") capPlateLift(o,x); });
   /* land the playhead inside the first cue, so a new caption layer is visibly there the moment it
      is added instead of showing an empty stage the way a fade entrance once did */
   const first=cues[0];
@@ -7912,7 +7926,7 @@ function openExportModal(){
        '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
-       sizes.map(s=>'<option value="'+s.k+'"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
+       sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
        '<option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></div>'+
      '<div class="row"><span class="lbl">'+esc(t("dur"))+'</span><span class="mini" id="exDur">'+fmtT(S.proj.duration)+'</span></div>'+
@@ -9185,7 +9199,7 @@ function openExportModal(){
        '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
-       sizes.map(s=>'<option value="'+s.k+'"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
+       sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
        '<option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></div>'+
      '<div class="row"><span class="lbl">'+L2("النطاق","Range")+'</span>'+
@@ -14142,6 +14156,8 @@ async function dpShow(){
       }
     },opts||{}));
     ltSeed(o);
+    /* ولو في كابشن موجود، نرفعه فوق البلاكة الجديدة */
+    S.proj.objects.forEach(function(x){ if(x.type==="caption") capPlateLift(x,o); });
     return addObject(o);
   };
 
