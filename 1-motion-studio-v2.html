@@ -9200,7 +9200,7 @@ function exportFramePNG(){
   const pick=(sizes.find(s=>s.k==="native")||sizes[0]);
   const c=document.createElement("canvas");
   c.width=pick.w; c.height=pick.h;
-  _rawDrawFrame(c,S.time);
+  msStillDraw(()=>_rawDrawFrame(c,S.time));
   const name=exportAsciiName("png","-"+Math.round(S.time*100)/100+"s");
   c.toBlob(b=>{ if(b) download(b,name); toast(L2("اتصدّر الإطار","Frame exported")); },"image/png");
 }
@@ -10015,7 +10015,7 @@ async function hoRenderVideo(fmt,size,fps,onProg){
 }
 function hoStillBlob(size){
   const canvas=makeExportCanvas(size);
-  drawFrameTo(canvas,S.time||0);
+  msStillDraw(()=>drawFrameTo(canvas,S.time||0));
   return new Promise(res=>canvas.toBlob(b=>res(b),"image/png"));
 }
 
@@ -10722,16 +10722,21 @@ function msNoise(x,seed){
 /* ---------------- light motion blur (scene level) ---------------- */
 (function(){
   const _ds=drawScene;
+  /* a still frame has no motion to blur. The pass below draws the whole scene a second
+     time on the same canvas, 33 ms earlier, with no clear in between - right for a video
+     frame, a doubled image for a PNG. msStillDraw() turns it off for still exports only. */
+  let stillFrame=false;
   drawScene=function(ctx,W,H,time){
     const sc=msShake();
     const bl=sc.on?(sc.blur||0):0;
-    if(bl<=0.001) return _ds.apply(null,arguments);
+    if(bl<=0.001||stillFrame) return _ds.apply(null,arguments);
     const g=ctx.globalAlpha;
     ctx.globalAlpha=g*(0.30+0.35*bl);
     _ds(ctx,W,H,Math.max(0,time-0.033));
     ctx.globalAlpha=g;
     return _ds(ctx,W,H,time);
   };
+  window.msStillDraw=function(fn){ const p=stillFrame; stillFrame=true; try{ return fn(); } finally { stillFrame=p; } };
 })();
 
 /* ---------------- overlay / blend layers ---------------- */
