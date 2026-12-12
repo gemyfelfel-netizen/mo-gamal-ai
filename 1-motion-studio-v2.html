@@ -6497,8 +6497,11 @@ function rigSolveIK(tx,ty,silent){
      beside it are the same number - a drag can no longer leave the control clamped at its end
      while the pose sits far outside it. */
   const jointDeg=v=>{ const d=((v*180/Math.PI+180)%360+360)%360-180; return Math.round(d); };
-  addKf(oA,"rigAng",S.time,jointDeg(wA-parentW));
-  addKf(oB,"rigAng",S.time,jointDeg(wB-wA));
+  const rest1=Math.atan2(B.joint.y-A.joint.y, B.joint.x-A.joint.x);
+  const rest2=Math.atan2(B.center.y-B.joint.y, B.center.x-B.joint.x);
+  const rotA=wA-rest1, rotB=wB-rest2;
+  addKf(oA,"rigAng",S.time,jointDeg(rotA-parentW));
+  addKf(oB,"rigAng",S.time,jointDeg(rotB-rotA));
   RIG.target={x:tx,y:ty};
   return true;
 }
