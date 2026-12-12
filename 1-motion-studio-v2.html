@@ -6492,8 +6492,13 @@ function rigSolveIK(tx,ty,silent){
   const wA=base+sgn*a1;
   const wB=wA+sgn*(Math.PI-a2);
   const parentW=(A.parent>=0)?rigWorldAng(A.parent,S.time):0;
-  addKf(oA,"rigAng",S.time,Math.round((wA-parentW)*180/Math.PI*10)/10);
-  addKf(oB,"rigAng",S.time,Math.round((wB-wA)*180/Math.PI*10)/10);
+  /* A joint angle is a rotation, so 340 is the same pose as -20. Wrapped into the range the
+     slider can show and written as whole degrees, the keyframe, the slider and the number
+     beside it are the same number - a drag can no longer leave the control clamped at its end
+     while the pose sits far outside it. */
+  const jointDeg=v=>{ const d=((v*180/Math.PI+180)%360+360)%360-180; return Math.round(d); };
+  addKf(oA,"rigAng",S.time,jointDeg(wA-parentW));
+  addKf(oB,"rigAng",S.time,jointDeg(wB-wA));
   RIG.target={x:tx,y:ty};
   return true;
 }
@@ -11960,7 +11965,7 @@ rigDockHTML=function(){
       h+='<div class="rigrow"><span class="nm" title="'+esc(b.name)+'">'+esc(b.name)+'</span>'+
         '<select class="rigk" data-k="'+i+'" style="flex:0 0 62px;height:22px;font-size:10px">'+
           KIND_OPTS.map(k=>'<option value="'+k[0]+'"'+(b.kind===k[0]?" selected":"")+'>'+esc(k[1])+'</option>').join("")+'</select>'+
-        '<input type="range" class="rigsl" data-i="'+i+'" min="-90" max="90" step="1" value="'+v+'">'+
+        '<input type="range" class="rigsl" data-i="'+i+'" min="-180" max="180" step="1" value="'+v+'">'+
         '<span class="val rigv" dir="ltr" data-i="'+i+'">'+v+'°</span>'+
         '<button class="kob'+(b.flip?" on":"")+'" data-flip="'+i+'" title="'+MS_AR("اعكس اتجاه الجزء","Flip this part")+'">⇄</button>'+
         '<button class="kob'+(koOn(b)?" on":"")+'" data-ko="'+i+'" title="'+MS_AR("حماية الجسم","Keep outside body")+'">◍</button>'+
@@ -12912,6 +12917,11 @@ document.addEventListener("click",(e)=>{
     const kfGroup=hasKeys?groups.find(function(g){ return /Keyframes|المفاتيح/.test(titleOf(g)); }):null;
     groups.forEach(g=>{
       if(g===kfGroup){ g.open=true; return; }
+      /* The rig panel is docked on purpose: its own copy promises it stays open beside the
+         stage and its markup ships with `open`. Collapsing it here is what made a built rig
+         look broken - the IK pad was in the DOM but not visible, so a pointer where the handle
+         appeared to be landed on the inspector body instead. Leave it as it was rendered. */
+      if(g.id==="rigDock"||(g.classList&&g.classList.contains("rigdock"))) return;
       g.open=false;
       const s=g.querySelector("summary");
       if(s&&!s.dataset.msPop){
