@@ -7906,12 +7906,17 @@ function pickMime(fmt,hasAudio){
   return "";
 }
 function exportSizes(){
+  /* المقاس الأصلي للمشروع هو الأول والافتراضي، وبعده التصغيرات، وبعدها التكبير.
+     كده مشروع 1080×1920 بيتصدّر بمقاسه، مش 608×1080. */
   const ar=S.proj.w/S.proj.h;
-  return [
-    {k:"720",h:720,w:Math.round(720*ar/2)*2},
-    {k:"1080",h:1080,w:Math.round(1080*ar/2)*2},
-    {k:"2160",h:2160,w:Math.round(2160*ar/2)*2}
-  ];
+  const nat={k:"native", w:S.proj.w, h:S.proj.h};
+  const ladder=[720,1080,2160].map(function(h){ return {k:String(h), h:h, w:Math.round(h*ar/2)*2}; });
+  const out=[nat];
+  ladder.filter(function(x){ return x.w<nat.w; }).sort(function(a,b){ return b.w-a.w; })
+        .forEach(function(x){ out.push(x); });
+  ladder.filter(function(x){ return x.w>nat.w; }).sort(function(a,b){ return a.w-b.w; })
+        .forEach(function(x){ out.push(x); });
+  return out;
 }
 let EXPORT={active:false,abort:false};
 function openExportModal(){
@@ -7926,7 +7931,7 @@ function openExportModal(){
        '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
-       sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
+       sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="native"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
        '<option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></div>'+
      '<div class="row"><span class="lbl">'+esc(t("dur"))+'</span><span class="mini" id="exDur">'+fmtT(S.proj.duration)+'</span></div>'+
@@ -7952,7 +7957,7 @@ function exBtn(v){ const b=$("#exGo"); if(b) b.disabled=v; }
 async function startExport(){
   const fmt=$("#exFmt").value;
   const resK=$("#exRes").value, fps=+$("#exFps").value;
-  const size=exportSizes().find(s=>s.k===resK)||exportSizes()[1];
+  const size=exportSizes().find(s=>s.k===resK)||exportSizes()[0];
   exBtn(true);
   $("#exCancel").textContent=t("close");
   $("#exCancel").onclick=()=>{ EXPORT.abort=true; };
@@ -9173,10 +9178,10 @@ async function exportVideoRec2(fmt,size,fps,setProg){
   }
 }
 
-/* one still frame, project resolution at 1080 by default */
+/* one still frame, at the project's own resolution */
 function exportFramePNG(){
   const sizes=exportSizes();
-  const pick=(sizes.find(s=>s.k==="1080")||sizes[sizes.length-1]);
+  const pick=(sizes.find(s=>s.k==="native")||sizes[0]);
   const c=document.createElement("canvas");
   c.width=pick.w; c.height=pick.h;
   _rawDrawFrame(c,S.time);
@@ -9199,7 +9204,7 @@ function openExportModal(){
        '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
-       sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="1080"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
+       sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="native"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
        '<option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></div>'+
      '<div class="row"><span class="lbl">'+L2("النطاق","Range")+'</span>'+
@@ -9246,7 +9251,7 @@ function openExportModal(){
 async function startExport(){
   const fmt=$("#exFmt").value;
   const resK=$("#exRes").value, fps=+$("#exFps").value;
-  const size=exportSizes().find(s=>s.k===resK)||exportSizes()[1];
+  const size=exportSizes().find(s=>s.k===resK)||exportSizes()[0];
   const f=clamp(parseFloat($("#exFrom").value)||0,0,S.proj.duration);
   let to=clamp(parseFloat($("#exTo").value)||0,0,S.proj.duration);
   if(!(to>f)) to=S.proj.duration;
@@ -10075,7 +10080,7 @@ async function hoSendStill(){
   if(!hoIdbOk()){ hoStatus("المتصفح مش بيسمح بالنقل هنا"); return; }
   const btn=$("#hoSendImg"); if(btn) btn.disabled=true;
   try{
-    const size=exportSizes().find(s=>s.k==="1080")||exportSizes()[1]||exportSizes()[0];
+    const size=exportSizes().find(s=>s.k==="native")||exportSizes()[0];
     const blob=await hoStillBlob(size);
     const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_");
     await hoPut({kind:"image",name:name+".png",mime:"image/png",blob:blob,source:"motion",note:"still"});
@@ -13547,7 +13552,7 @@ document.addEventListener("click",(e)=>{
           fromEl=document.getElementById("exFrom"), toEl=document.getElementById("exTo");
     if(!fmtSel||!fromEl) return null;
     const sizes=exportSizes();
-    const size=(resSel&&sizes.find(s=>s.k===resSel.value))||sizes[1];
+    const size=(resSel&&sizes.find(s=>s.k===resSel.value))||sizes[0];
     const dur0=S.proj.duration;
     const from=clamp(parseFloat(fromEl.value)||0,0,dur0);
     let to=clamp(parseFloat(toEl.value)||0,0,dur0);
