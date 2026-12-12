@@ -2523,7 +2523,8 @@ function drawObject(ctx,o,time){
     ctx.globalAlpha=prevA*al;
     ctx.save(); ctx.translate(ox,oy);
     if(o.type==="text") drawText(ctx,o,st,time);
-    if(o.type==="caption") drawCaption(ctx,o,st,time);
+    if(o.type==="lowerthird") drawLowerThird(ctx,o,st,time);
+    else if(o.type==="caption") drawCaption(ctx,o,st,time);
     else if(o.type==="gl3d") glDrawObject(ctx,o,st,time);
     else if(o.type==="shape") paintShape(ctx,o,st);
     else if(o.type==="viz") drawViz(ctx,o,st,time);
@@ -6867,7 +6868,7 @@ function renderInspector(){
   }
 
   /* appearance */
-  if(!MOTION){
+  if(!MOTION&&o.type!=="lowerthird"){
   let ap='<div class="row"><span class="lbl">'+esc(t("fillType"))+'</span>'+
     '<select id="f_fillType">'+
       ['solid','linear','radial'].map(v=>'<option value="'+v+'"'+(o.fillType===v?" selected":"")+'>'+esc(t(v))+'</option>').join("")+
@@ -13966,6 +13967,478 @@ async function dpShow(){
     else if(e.key!=="Escape")e.stopImmediatePropagation();
   },true);
 })();
+
+/* ===== lower third + text animation presets (inside the app scope) ===== */
+/* ================= LOWER THIRD + TEXT ANIMATION PRESETS (build 2026-12-12) =================
+   Two things the studio was missing for the kind of video he makes:
+
+   1. A lower-third name plate - one layer that draws a bar with a name and a subtitle line,
+      with colour and size controls, timed like any other layer. Its slide in and slide out are
+      keyframes on the layer's own x and opacity, so they show on the timeline and can be edited
+      or removed there like any other motion. The name and subtitle come in one after the other
+      inside the layer over `reveal` seconds.
+
+   2. Twelve text-animation presets (entrances, emphases, exits). Each one writes keyframes on the
+      layer's own properties through the same keyframe engine the stage uses - no second animation
+      system - so every one of them is visible on the timeline, editable there, and removable in
+      one click (or by deleting its keyframes).
+
+   Every label is Arabic; English only shows when the site language is switched to EN.
+   ======================================================================================== */
+(function(){
+  const L=(ar,en)=> (LANG==="en")?en:ar;
+  const R2=(v)=>Math.round(v*100)/100;
+
+  /* ------------------------------------------------ lower third ---- */
+  const LT_DEF={
+    name:"", sub:"",
+    bar:"#0b0d12", barA:0.82, accent:"#22d3ee", accentOn:true,
+    nameColor:"#ffffff", subColor:"#a5b4fc",
+    font:"Cairo", nameSize:0, subSize:0,
+    reveal:0.5, padX:0.055
+  };
+  function ltCfg(o){
+    if(!o.lt||typeof o.lt!=="object") o.lt={};
+    const c=o.lt;
+    Object.keys(LT_DEF).forEach(k=>{ if(c[k]===undefined) c[k]=LT_DEF[k]; });
+    if(!c.name) c.name=L("محمد جمال","Mohamed Gamal");
+    if(c.sub===undefined) c.sub=L("سطر تحت الاسم","Subtitle line");
+    const h=Math.max(24,o.h||140);
+    if(!c.nameSize) c.nameSize=Math.round(h*0.40);
+    if(!c.subSize) c.subSize=Math.round(h*0.23);
+    return c;
+  }
+  function ltMeasure(ctx,txt,size,weight,font){
+    ctx.save();
+    ctx.font=weight+" "+size+"px '"+(font||"Cairo")+"', 'Cairo', sans-serif";
+    if("letterSpacing" in ctx) ctx.letterSpacing="0px";
+    const w=ctx.measureText(String(txt==null?"":txt)).width;
+    ctx.restore();
+    return w;
+  }
+  /* shrink a line until it fits the plate instead of clipping a word in half */
+  function ltFit(ctx,txt,size,weight,font,maxW){
+    if(!txt||maxW<=0) return size;
+    const w=ltMeasure(ctx,txt,size,weight,font);
+    if(w<=maxW||w<=0) return size;
+    return Math.max(8,Math.floor(size*maxW/w));
+  }
+  function ltLine(ctx,c,txt,size,weight,color,align,areaW,cy,alpha){
+    if(!txt) return;
+    const sub={
+      w:areaW, h:size*1.4, fill:color, fillType:"solid", c2:color, gradAngle:90,
+      text:{content:txt, font:c.font, size:size, weight:weight, ls:0, lh:1.12,
+        align:align, dir:"auto",
+        shadow:{on:true,color:"#000000",blur:12,x:0,y:2},
+        outline:{on:false,color:"#000000",w:2}}
+    };
+    const LAY=layoutText(ctx,sub);
+    ctx.save();
+    ctx.translate(0,cy);
+    drawTextLine(ctx,sub,LAY,0,alpha);
+    ctx.restore();
+  }
+  window.drawLowerThird=function(ctx,o,st,time){
+    const c=ltCfg(o);
+    const W=Math.max(2,st.w), H=Math.max(2,st.h);
+    const rev=Math.max(0.05,c.reveal||0.5);
+    const p=clamp((time-o.start)/rev,0,1);
+    if(p<=0) return;
+    const ease=EASE.out;
+    const pn=ease(clamp((p-0.06)/0.60,0,1));
+    const ps=ease(clamp((p-0.32)/0.60,0,1));
+    if(pn<=0.001&&ps<=0.001) return;
+
+    const padX=Math.max(8,W*(c.padX||0.055));
+    const rad=Math.min(H*0.20,W*0.05);
+    const accW=c.accentOn?Math.max(3,W*0.009):0;
+    const gap=accW?Math.max(7,W*0.013):0;
+
+    ctx.save();
+    /* the bar */
+    roundRect(ctx,-W/2,-H/2,W,H,rad);
+    ctx.fillStyle=alphaColor(c.bar,clamp(c.barA,0,1));
+    ctx.fill();
+    /* a thin lighter edge along the top so the plate reads as a surface, not a flat block */
+    ctx.save();
+    ctx.beginPath();
+    roundRect(ctx,-W/2,-H/2,W,H,rad);
+    ctx.clip();
+    const g=ctx.createLinearGradient(0,-H/2,0,H/2);
+    g.addColorStop(0,"rgba(255,255,255,.10)");
+    g.addColorStop(0.35,"rgba(255,255,255,0)");
+    ctx.fillStyle=g;
+    ctx.fillRect(-W/2,-H/2,W,H);
+    ctx.restore();
+
+    /* the accent stripe on the leading (right, for Arabic) edge */
+    if(accW){
+      const ax=W/2-padX*0.55-accW;
+      ctx.save();
+      ctx.globalAlpha*=ease(clamp((p-0.02)/0.35,0,1));
+      roundRect(ctx,ax,-H/2+H*0.16,accW,H*0.68,accW/2);
+      ctx.fillStyle=c.accent;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const textRight=W/2-padX-accW-gap;
+    const textLeft=-W/2+padX;
+    const areaW=Math.max(20,textRight-textLeft);
+    const cx=(textLeft+textRight)/2;
+    const align="right";
+
+    const ns=ltFit(ctx,c.name,c.nameSize,900,c.font,areaW);
+    const ss=ltFit(ctx,c.sub,c.subSize,600,c.font,areaW);
+    const hasName=!!String(c.name||"").trim();
+    const hasSub=!!String(c.sub||"").trim();
+    const nameH=hasName?ns*1.12:0;
+    const subH=hasSub?ss*1.18:0;
+    const gapV=(hasName&&hasSub)?H*0.06:0;
+    const total=nameH+subH+gapV;
+    const top=-total/2;
+    const nameY=top+nameH/2;
+    const subY=top+nameH+gapV+subH/2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(textLeft,-H/2+2,areaW+2,H-4);
+    ctx.clip();
+    ctx.translate(cx,0);
+    if(hasName) ltLine(ctx,c,c.name,ns,900,c.nameColor,align,areaW,nameY+(1-pn)*H*0.20,pn);
+    if(hasSub) ltLine(ctx,c,c.sub,ss,600,c.subColor,align,areaW,subY+(1-ps)*H*0.22,ps);
+    ctx.restore();
+
+    ctx.restore();
+  };
+
+  /* the entrance and exit, written as keyframes on the layer itself */
+  function ltSeed(o){
+    const d=Math.max(0.4,o.end-o.start);
+    const inD=Math.min(0.6,d*0.34);
+    const outD=Math.min(0.45,d*0.28);
+    const x0=o.x, off=S.proj.w+o.w/2;
+    o.kf=o.kf||{};
+    kfSet(o,"x",[[o.start,off,"out"],[o.start+inD,x0,"out"],[o.end-outD,x0,"inout"],[o.end,x0+o.w*0.35,"inout"]]);
+    kfSet(o,"opacity",[[o.start,0,"linear"],[o.start+inD*0.55,1,"out"],[o.end-outD,1,"linear"],[o.end,0,"inout"]]);
+  }
+  window.ltSeed=ltSeed;
+
+  window.addLowerThird=function(opts){
+    const PW=S.proj.w, PH=S.proj.h, portrait=PH>PW;
+    const w=Math.round(PW*(portrait?0.86:0.46));
+    const h=Math.round(Math.max(70,Math.min(PH*0.16,w*0.185)));
+    const x=Math.round(portrait?PW*0.5:PW*0.70);
+    const y=Math.round(PH*(portrait?0.74:0.80));
+    const start=Math.max(0,Math.round(S.time*10)/10);
+    const o=baseObj("lowerthird",Object.assign({
+      name:L("بلاكة الاسم","Name plate"),
+      x:x, y:y, w:w, h:h, fill:"#ffffff", fillType:"solid",
+      start:start, end:Math.min(S.proj.duration,start+5),
+      lt:{
+        name:L("محمد جمال","Mohamed Gamal"),
+        sub:L("سطر تحت الاسم","Subtitle line"),
+        nameSize:Math.round(h*0.40), subSize:Math.round(h*0.23)
+      }
+    },opts||{}));
+    ltSeed(o);
+    return addObject(o);
+  };
+
+  /* ------------------------------------------------ text presets ---- */
+  Object.assign(STR.ar,{objLowerthird:"بلاكة الاسم"});
+  Object.assign(STR.en,{objLowerthird:"Name plate"});
+
+  function txPut(o,rec,prop,t,v,e){
+    t=clamp(R2(t),o.start,o.end);
+    const tr=kfTrack(o,prop);
+    const i=tr.findIndex(k=>Math.abs(k.t-t)<0.02);
+    if(i>=0){ tr[i].v=v; tr[i].e=e||"inout"; }
+    else { tr.push({t:t,v:v,e:e||"inout"}); tr.sort((a,b)=>a.t-b.t); }
+    (rec.keys[prop]=rec.keys[prop]||[]).push(t);
+  }
+  const frac=(o,f)=>o.start+(o.end-o.start)*f;
+
+  const TX_PRESETS=[
+    /* ---- entrances ---- */
+    {id:"in_rise",cat:"in",ar:"صعود من تحت",en:"Rise up",run(o,put){
+      const y0=o.y, k=Math.max(50,o.h*0.9);
+      put("y",o.start,y0+k,"out"); put("y",o.start+0.55,y0,"out");
+      put("opacity",o.start,0,"linear"); put("opacity",o.start+0.26,1,"out");
+    }},
+    {id:"in_right",cat:"in",ar:"دخول من اليمين",en:"Slide from right",run(o,put){
+      const x0=o.x, k=Math.max(120,o.w*0.4);
+      put("x",o.start,x0+k,"out"); put("x",o.start+0.6,x0,"out");
+      put("opacity",o.start,0,"linear"); put("opacity",o.start+0.24,1,"out");
+    }},
+    {id:"in_left",cat:"in",ar:"دخول من الشمال",en:"Slide from left",run(o,put){
+      const x0=o.x, k=Math.max(120,o.w*0.4);
+      put("x",o.start,x0-k,"out"); put("x",o.start+0.6,x0,"out");
+      put("opacity",o.start,0,"linear"); put("opacity",o.start+0.24,1,"out");
+    }},
+    {id:"in_zoom",cat:"in",ar:"تكبير بارتداد",en:"Zoom with bounce",run(o,put){
+      const sx=o.sx||1, sy=o.sy||1;
+      put("sx",o.start,sx*0.55,"back"); put("sx",o.start+0.5,sx*1.06,"out"); put("sx",o.start+0.74,sx,"out");
+      put("sy",o.start,sy*0.55,"back"); put("sy",o.start+0.5,sy*1.06,"out"); put("sy",o.start+0.74,sy,"out");
+      put("opacity",o.start,0,"linear"); put("opacity",o.start+0.22,1,"out");
+    }},
+    /* ---- emphases ---- */
+    {id:"em_pulse",cat:"em",ar:"نبض",en:"Pulse",run(o,put){
+      const sx=o.sx||1, sy=o.sy||1;
+      put("sx",frac(o,0.22),sx,"inout"); put("sx",frac(o,0.40),sx*1.12,"inout"); put("sx",frac(o,0.58),sx,"inout");
+      put("sy",frac(o,0.22),sy,"inout"); put("sy",frac(o,0.40),sy*1.12,"inout"); put("sy",frac(o,0.58),sy,"inout");
+    }},
+    {id:"em_shake",cat:"em",ar:"اهتزاز سريع",en:"Quick shake",run(o,put){
+      const x0=o.x;
+      put("x",frac(o,0.22),x0,"linear"); put("x",frac(o,0.26),x0-14,"linear"); put("x",frac(o,0.30),x0+12,"linear");
+      put("x",frac(o,0.34),x0-8,"linear"); put("x",frac(o,0.38),x0+5,"linear"); put("x",frac(o,0.42),x0,"out");
+    }},
+    {id:"em_flicker",cat:"em",ar:"وميض",en:"Flicker",run(o,put){
+      put("opacity",frac(o,0.28),1,"linear"); put("opacity",frac(o,0.32),0.22,"linear");
+      put("opacity",frac(o,0.36),1,"linear"); put("opacity",frac(o,0.40),0.3,"linear");
+      put("opacity",frac(o,0.44),1,"linear");
+    }},
+    {id:"em_sway",cat:"em",ar:"تمايل",en:"Sway",run(o,put){
+      const r0=o.rot||0;
+      put("rot",frac(o,0.24),r0,"inout"); put("rot",frac(o,0.36),r0-3,"inout");
+      put("rot",frac(o,0.48),r0+3,"inout"); put("rot",frac(o,0.60),r0,"inout");
+    }},
+    {id:"em_drift",cat:"em",ar:"زووم بطيء",en:"Slow push in",run(o,put){
+      const sx=o.sx||1, sy=o.sy||1;
+      put("sx",o.start,sx,"linear"); put("sx",o.end,sx*1.07,"linear");
+      put("sy",o.start,sy,"linear"); put("sy",o.end,sy*1.07,"linear");
+    }},
+    /* ---- exits ---- */
+    {id:"out_up",cat:"out",ar:"خروج لفوق",en:"Exit up",run(o,put){
+      const y0=o.y, k=Math.max(50,o.h*0.9);
+      put("y",o.end-0.45,y0,"inout"); put("y",o.end,y0-k,"inout");
+      put("opacity",o.end-0.32,1,"linear"); put("opacity",o.end,0,"linear");
+    }},
+    {id:"out_fade",cat:"out",ar:"خروج تصغير وتلاشي",en:"Shrink and fade",run(o,put){
+      const sx=o.sx||1, sy=o.sy||1;
+      put("sx",o.end-0.42,sx,"inout"); put("sx",o.end,sx*0.82,"inout");
+      put("sy",o.end-0.42,sy,"inout"); put("sy",o.end,sy*0.82,"inout");
+      put("opacity",o.end-0.36,1,"linear"); put("opacity",o.end,0,"linear");
+    }},
+    {id:"out_spin",cat:"out",ar:"خروج بدوران",en:"Spin out",run(o,put){
+      const r0=o.rot||0, sx=o.sx||1, sy=o.sy||1;
+      put("rot",o.end-0.5,r0,"inout"); put("rot",o.end,r0+10,"inout");
+      put("sx",o.end-0.5,sx,"inout"); put("sx",o.end,sx*0.9,"inout");
+      put("sy",o.end-0.5,sy,"inout"); put("sy",o.end,sy*0.9,"inout");
+      put("opacity",o.end-0.4,1,"linear"); put("opacity",o.end,0,"linear");
+    }}
+  ];
+  const TX_CAT=[["in","دخول","Entrance"],["em","تأكيد","Emphasis"],["out","خروج","Exit"]];
+
+  function txClear(o){
+    const rec=o&&o.kfp;
+    if(!rec) return false;
+    Object.keys(rec.keys||{}).forEach(prop=>{
+      const tr=o.kf&&o.kf[prop]; if(!tr) return;
+      (rec.keys[prop]||[]).forEach(t=>{
+        const i=tr.findIndex(k=>Math.abs(k.t-t)<0.03);
+        if(i>=0) tr.splice(i,1);
+      });
+      if(!tr.length) delete o.kf[prop];
+    });
+    if(o.kf&&!Object.keys(o.kf).length) o.kf={};
+    if(rec.prevAnim) o.anim=clone(rec.prevAnim);
+    delete o.kfp;
+    return true;
+  }
+  function txApplyTo(o,id){
+    if(!o){ toast(L("اختار لير نص الأول.","Select a text layer first.")); return; }
+    if(o.type!=="text"){ toast(L("الحركات دي للنصوص — اختار لير نص.","These moves are for text layers - select one.")); return; }
+    const p=TX_PRESETS.find(x=>x.id===id); if(!p) return;
+    txClear(o);
+    const rec={id:id,keys:{},prevAnim:clone(o.anim||{inT:"none",outT:"none"})};
+    o.anim=Object.assign({},o.anim||{},{inT:"none",outT:"none"});
+    p.run(o,(prop,t,v,e)=>txPut(o,rec,prop,t,v,e));
+    o.kfp=rec;
+    pushHistory(); renderAll(true);
+    toast(L("اتطبقت: ","Applied: ")+(LANG==="en"?p.en:p.ar));
+  }
+  window.txApplyTo=txApplyTo;
+  window.txClearPreset=txClear;
+  window.TX_PRESETS=TX_PRESETS;
+
+  /* ------------------------------------------------ library pane ---- */
+  function libBlock(){
+    const p=$("#paneText"); if(!p) return;
+    if($("#ltLibBox")) return;
+    const box=document.createElement("div");
+    box.id="ltLibBox";
+    box.innerHTML=
+      '<div class="sec-title" style="margin-top:12px">'+esc(L("الشريط السفلي","Lower third"))+'</div>'+
+      '<div class="grid2" style="margin-bottom:10px">'+
+        '<button class="card" id="ltAddCard">'+
+          '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="1.6"/><path d="M7 16.5h7M7 6h10M7 9.5h6"/></svg>'+
+          '<span>'+esc(L("بلاكة الاسم","Name plate"))+'</span>'+
+        '</button>'+
+      '</div>'+
+      '<div class="mini" style="margin:-4px 0 10px;line-height:1.7">'+esc(L("شريط فيه الاسم وسطر تحته، بيتزحلق للشاشة لوحده. عدّل الكلام والألوان من لوحة الخصائص.","A bar with the name and a line under it that slides in on its own. Edit the words and colours in the inspector."))+'</div>'+
+      '<div class="sec-title">'+esc(L("حركات النص الجاهزة","Text animation presets"))+'</div>'+
+      '<div class="mini" style="margin-bottom:7px;line-height:1.7">'+esc(L("اختار لير نص من التايملاين وبعدين دوس على الحركة. مفيش تحديد؟ بنعمل نص جديد وبنطبّق عليه.","Select a text layer, then pick a move. Nothing selected? A new text layer is made and animated."))+'</div>'+
+      '<div id="txLibGrid"></div>';
+    p.appendChild(box);
+    const g=$("#txLibGrid",box);
+    TX_CAT.forEach(([k,ar,en])=>{
+      const list=TX_PRESETS.filter(x=>x.cat===k);
+      const h=document.createElement("div");
+      h.innerHTML='<div class="mini" style="margin:8px 0 4px;color:#93a1b5;font-weight:700">'+esc(L(ar,en))+'</div>';
+      g.appendChild(h);
+      const grid=document.createElement("div");
+      grid.className="grid2";
+      list.forEach(pr=>{
+        const b=document.createElement("button");
+        b.className="card";
+        b.innerHTML='<svg class="ico" viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg><span>'+esc(L(pr.ar,pr.en))+'</span>';
+        b.onclick=()=>{
+          let o=selObj();
+          if(!o){
+            o=addTextObj(L("نص جديد","New text"));
+          }
+          txApplyTo(o,pr.id);
+        };
+        grid.appendChild(b);
+      });
+      g.appendChild(grid);
+    });
+    const add=$("#ltAddCard",box);
+    if(add) add.onclick=()=>{ addLowerThird(); toast(L("بلاكة الاسم اتضافت — حرّكها من التايملاين","Name plate added - move it on the timeline")); };
+  }
+
+  /* ------------------------------------------------ inspector ---- */
+  const LT_ICON='<rect x="3" y="13" width="18" height="7" rx="1.6"/><path d="M7 16.5h7M7 6h10M7 9.5h6"/>';
+  function ltInspectorHTML(o){
+    const c=ltCfg(o);
+    let h='<div class="row col"><span class="lbl">'+esc(L("الاسم","Name"))+'</span>'+
+      '<input type="text" id="ltName" value="'+esc(c.name)+'" style="width:100%;height:28px;font-weight:700"></div>';
+    h+='<div class="row col"><span class="lbl">'+esc(L("السطر التاني","Subtitle line"))+'</span>'+
+      '<input type="text" id="ltSub" value="'+esc(c.sub)+'" style="width:100%;height:28px"></div>';
+    h+=selRow(L("الخط","Font"),"ltFont",FONTS.map(f=>[f.id,f.label]),c.font);
+    h+='<div class="row"><span class="lbl">'+esc(L("حجم الاسم","Name size"))+'</span>'+
+      '<input type="range" id="ltNameSize" min="10" max="220" step="1" value="'+Math.round(c.nameSize)+'"><span class="val" id="ltNameSizeV">'+Math.round(c.nameSize)+'</span></div>';
+    h+='<div class="row"><span class="lbl">'+esc(L("حجم السطر","Subtitle size"))+'</span>'+
+      '<input type="range" id="ltSubSize" min="8" max="160" step="1" value="'+Math.round(c.subSize)+'"><span class="val" id="ltSubSizeV">'+Math.round(c.subSize)+'</span></div>';
+    h+='<div class="row"><span class="lbl">'+esc(L("لون الشريط","Bar colour"))+'</span>'+
+      '<input type="color" id="ltBar" value="'+(isColor(c.bar)?c.bar:"#0b0d12")+'" style="width:30px;flex:0 0 30px">'+
+      '<input type="range" id="ltBarA" min="0" max="1" step="0.02" value="'+c.barA+'" style="flex:1"><span class="val" id="ltBarAV">'+Math.round(c.barA*100)+'%</span></div>';
+    h+='<div class="row"><span class="lbl">'+esc(L("الخط الملوّن","Accent"))+'</span>'+
+      '<div class="switch '+(c.accentOn?"on":"")+'" id="ltAccentOn"></div>'+
+      '<input type="color" id="ltAccent" value="'+(isColor(c.accent)?c.accent:"#22d3ee")+'" style="width:30px;flex:0 0 30px"></div>';
+    h+='<div class="row"><span class="lbl">'+esc(L("لون الاسم","Name colour"))+'</span>'+
+      '<input type="color" id="ltNameColor" value="'+(isColor(c.nameColor)?c.nameColor:"#ffffff")+'" style="width:30px;flex:0 0 30px">'+
+      '<input type="color" id="ltSubColor" value="'+(isColor(c.subColor)?c.subColor:"#a5b4fc")+'" style="width:30px;flex:0 0 30px">'+
+      '<span class="mini" style="flex:1">'+esc(L("الاسم / السطر","Name / line"))+'</span></div>';
+    h+='<div class="row"><span class="lbl">'+esc(L("مدة ظهور الكلام","Text reveal"))+'</span>'+
+      '<input type="range" id="ltReveal" min="0.1" max="2" step="0.05" value="'+c.reveal+'"><span class="val" id="ltRevealV">'+r2(c.reveal)+'</span></div>';
+    h+='<div class="btns"><button class="sbtn" id="ltReAnim">'+esc(L("إعادة حركة الدخول والخروج","Re-apply slide in/out"))+'</button></div>';
+    h+='<div class="mini" style="margin-top:5px">'+esc(L("الزحلقة على التايملاين (x و opacity) — تقدر تعدّلها أو تمسحها من هناك.","The slide lives on the timeline (x and opacity) - edit or delete it there."))+'</div>';
+    return sec(L("بلاكة الاسم","Name plate"),LT_ICON,h,true);
+  }
+  function ltWire(o,root){
+    const c=ltCfg(o);
+    const stage=()=>{ TXT_CACHE.clear(); renderStage(); };
+    const commit=()=>{ pushHistory(); };
+    const on=(id,ev,fn)=>{ const el=$("#"+id,root); if(el) el.addEventListener(ev,fn); };
+    on("ltName","input",e=>{ c.name=e.target.value; stage(); });
+    on("ltName","change",commit);
+    on("ltSub","input",e=>{ c.sub=e.target.value; stage(); });
+    on("ltSub","change",commit);
+    on("ltFont","change",e=>{ c.font=e.target.value; stage(); commit(); });
+    on("ltNameSize","input",e=>{ c.nameSize=+e.target.value; const v=$("#ltNameSizeV",root); if(v) v.textContent=e.target.value; stage(); });
+    on("ltNameSize","change",commit);
+    on("ltSubSize","input",e=>{ c.subSize=+e.target.value; const v=$("#ltSubSizeV",root); if(v) v.textContent=e.target.value; stage(); });
+    on("ltSubSize","change",commit);
+    on("ltBar","input",e=>{ c.bar=e.target.value; stage(); });
+    on("ltBar","change",commit);
+    on("ltBarA","input",e=>{ c.barA=+e.target.value; const v=$("#ltBarAV",root); if(v) v.textContent=Math.round(c.barA*100)+"%"; stage(); });
+    on("ltBarA","change",commit);
+    on("ltAccent","input",e=>{ c.accent=e.target.value; stage(); });
+    on("ltAccent","change",commit);
+    on("ltNameColor","input",e=>{ c.nameColor=e.target.value; stage(); });
+    on("ltNameColor","change",commit);
+    on("ltSubColor","input",e=>{ c.subColor=e.target.value; stage(); });
+    on("ltSubColor","change",commit);
+    on("ltReveal","input",e=>{ c.reveal=+e.target.value; const v=$("#ltRevealV",root); if(v) v.textContent=r2(c.reveal); stage(); });
+    on("ltReveal","change",commit);
+    const sw=$("#ltAccentOn",root);
+    if(sw) sw.onclick=()=>{ c.accentOn=!c.accentOn; sw.classList.toggle("on",c.accentOn); stage(); commit(); };
+    const ra=$("#ltReAnim",root);
+    if(ra) ra.onclick=()=>{ ltSeed(o); pushHistory(); renderAll(true); toast(L("الحركة اتعادت","Motion re-applied")); };
+  }
+  function txInspectorHTML(o){
+    const cur=o.kfp?TX_PRESETS.find(p=>p.id===o.kfp.id):null;
+    let h='<div class="mini" style="margin-bottom:6px;line-height:1.7">'+esc(L("دوس على حركة وبتتطبّق على اللير ده فورًا. كل حركة بتتكتب كي فريمات على خصائص اللير نفسه، فبتشوفها على التايملاين وتقدر تمسحها من هناك.","One click writes keyframes on this layer's own properties, so every move shows on the timeline and can be deleted there."))+'</div>';
+    TX_CAT.forEach(([k,ar,en])=>{
+      h+='<div class="mini" style="margin:8px 0 4px;color:#93a1b5;font-weight:700">'+esc(L(ar,en))+'</div><div class="btns">';
+      TX_PRESETS.filter(x=>x.cat===k).forEach(pr=>{
+        h+='<button class="sbtn" data-txp="'+pr.id+'">'+esc(L(pr.ar,pr.en))+'</button>';
+      });
+      h+='</div>';
+    });
+    h+='<div class="btns" style="margin-top:8px"><button class="sbtn warn" id="txClearBtn">'+esc(L("شيل الحركة","Remove move"))+'</button></div>';
+    h+='<div class="mini" style="margin-top:5px">'+(cur?esc(L("متطبقة دلوقتي: ","Applied now: ")+(LANG==="en"?cur.en:cur.ar)):esc(L("مفيش حركة جاهزة متطبقة","No preset applied")))+'</div>';
+    return sec(L("حركات النص الجاهزة","Text animation presets"),'<path d="M4 18h4l4-12 4 12h4"/>',h,true);
+  }
+  function txWire(o,root){
+    $$("[data-txp]",root).forEach(b=>b.onclick=()=>{ txApplyTo(o,b.dataset.txp); });
+    const cl=$("#txClearBtn",root);
+    if(cl) cl.onclick=()=>{
+      if(!o.kfp){ toast(L("مفيش حركة جاهزة متطبقة","No preset applied")); return; }
+      txClear(o); pushHistory(); renderAll(true);
+      toast(L("الحركة اتشالت","Move removed"));
+    };
+  }
+
+  function afterInspector(){
+    const body=$("#inspBody"); if(!body) return;
+    const o=selObj(); if(!o) return;
+    if(o.type==="lowerthird"){
+      if(body.querySelector("#ltName")) return;
+      const first=body.firstElementChild;
+      const wrap=document.createElement("div");
+      wrap.innerHTML=ltInspectorHTML(o);
+      const node=wrap.firstElementChild;
+      if(first&&first.nextSibling) body.insertBefore(node,first.nextSibling);
+      else body.insertBefore(node,body.firstChild);
+      ltWire(o,node);
+    }
+    if(o.type==="text"&&S.itab==="motion"){
+      if(body.querySelector("[data-txp]")) return;
+      const anchor=body.querySelector("[data-preset]");
+      const secEl=anchor&&anchor.closest("details");
+      const wrap=document.createElement("div");
+      wrap.innerHTML=txInspectorHTML(o);
+      const node=wrap.firstElementChild;
+      if(secEl&&secEl.parentNode===body) body.insertBefore(node,secEl.nextSibling);
+      else body.appendChild(node);
+      txWire(o,node);
+    }
+  }
+
+  /* ------------------------------------------------ hooks ---- */
+  const _buildLibrary=buildLibrary;
+  buildLibrary=function(){ _buildLibrary.apply(this,arguments); try{ libBlock(); }catch(e){ console.warn("lt library",e); } };
+  const _renderInspector=renderInspector;
+  renderInspector=function(){ _renderInspector.apply(this,arguments); try{ afterInspector(); }catch(e){ console.warn("lt inspector",e); } };
+  /* the app may already have booted before this module ran */
+  try{
+    if($("#paneText")&&$("#paneText").children.length) libBlock();
+    if($("#inspBody")&&$("#inspBody").children.length) afterInspector();
+  }catch(e){}
+
+  /* expose for the test harness */
+  window.__lt={addLowerThird:addLowerThird,ltCfg:ltCfg,ltSeed:ltSeed,drawLowerThird:drawLowerThird,
+    presets:TX_PRESETS,apply:txApplyTo,clear:txClear,libBlock:libBlock,
+    /* same debug/testing hook the rest of the studio carries, so a harness can drive a scene */
+    get S(){return S;}, selObj:selObj, addTextObj:addTextObj, newProject:newProject,
+    kfSet:kfSet, renderAll:renderAll, pushHistory:pushHistory,
+    exportVideoRec2:exportVideoRec2, exportSizes:exportSizes, get EXR(){return EXR;},
+    setTime:setTime, renderStage:renderStage};
+})();
+
 })();
 </script>
 </body>
