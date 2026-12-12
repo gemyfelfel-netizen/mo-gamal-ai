@@ -12803,7 +12803,7 @@ document.addEventListener("click",(e)=>{
     S.proj.objects=scList()[S.proj.scene].objects;
   }
 
-  function scSwitch(i){
+  function scSwitch(i,quiet){
     const list=scList(); if(!list.length) return;
     i=Math.max(0,Math.min(i,list.length-1));
     if(S.proj.scenes) S.proj.scenes[S.proj.scene].objects=S.proj.objects;
@@ -12813,16 +12813,16 @@ document.addEventListener("click",(e)=>{
     S.proj.duration=sc.duration_sec||10;
     S.time=0; S.sel=null; S.selKf=null;
     pushHistory(); renderAll(true); scRender();
-    toast(L("المشهد ","Scene ")+(i+1)+" · "+(sc.heading||L("من غير عنوان","untitled")));
+    if(!quiet) toast(L("المشهد ","Scene ")+(i+1)+" · "+(sc.heading||L("من غير عنوان","untitled")));
   }
-  function scAdd(preset){
+  function scAdd(preset,quiet){
     ensureScenes();
     const cur=scNow();
     const sc={number:scList().length+1,heading:"",location:"",time_of_day:"",duration_sec:cur?cur.duration_sec:10,
       summary:"",dialogue:[],storyboard:[],visual_prompt:"",image:"",transition:"cut",transition_sec:0.5,objects:[]};
     if(preset) Object.assign(sc,preset);
     S.proj.scenes.push(sc);
-    scSwitch(S.proj.scenes.length-1);
+    scSwitch(S.proj.scenes.length-1,quiet);
   }
   function scDup(){
     const sc=scNow(); if(!sc) return;
@@ -12949,12 +12949,19 @@ document.addEventListener("click",(e)=>{
       lib.innerHTML=SC_PRESETS.map((p,k)=>'<button class="sclibbtn" data-preset="'+k+'">'+esc(L(p.ar,p.en))+'</button>').join("");
       lib.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
         const p=SC_PRESETS[+b.dataset.preset];
+        const d0=S.proj.duration;
         scAdd({heading:L(p.ar,p.en),location:L(p.locAr,p.locEn),time_of_day:p.time,
-               summary:L(p.sumAr,p.sumEn),storyboard:[L(p.shotAr,p.shotEn)],visual_prompt:p.prompt});
+               summary:L(p.sumAr,p.sumEn),storyboard:[L(p.shotAr,p.shotEn)],visual_prompt:p.prompt}, true);
         const o=addTextObj(L(p.ar,p.en),{fill:"#ffffff"});
         o.name=L(p.ar,p.en).slice(0,16);
         pushHistory(); renderAll(true); scRender();
-        toast(L("اتعمل المشهد · ","Scene built · ")+L(p.ar,p.en));
+        /* One message, carrying the fact. A new scene adds its length to the project, and a
+           second toast explaining that would be pushed off screen by this one inside the same
+           second - the toast strip holds two - so the length goes in this message instead. */
+        const d1=S.proj.duration;
+        let msg=L("اتعمل المشهد · ","Scene built · ")+L(p.ar,p.en);
+        if(Math.abs(d1-d0)>1e-6) msg+=L(" · المدة بقت "," · the length is now ")+Math.round(d1)+L(" ث","s");
+        toast(msg);
       });
     }
   }
