@@ -938,6 +938,16 @@ svg{display:block}
 #dpMediaStatus:empty{display:none}
 .dpMediaHelp{font-size:12px;line-height:1.5}
 @media(max-width:620px){#btnProjectCopies{order:-1;flex:none;min-width:36px;padding:0 5px;height:34px;font-size:11px}#btnProjectCopies .ico{display:none}}
+/* ---- caption layer: cue marks on the timeline bar and the timing table in the inspector ---- */
+.bar .cueseg{position:absolute;top:2px;bottom:2px;background:rgba(251,191,36,.34);border-radius:2px;pointer-events:none}
+.capRow{border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:6px;margin-bottom:6px;background:rgba(255,255,255,.028)}
+.capRow.on{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.06)}
+.capTop{display:flex;align-items:center;gap:4px}
+.capTop .capIdx{font-size:10px;color:#8b93a7;min-width:14px;text-align:center;font-variant-numeric:tabular-nums}
+.capTop input[type=number]{width:54px;height:24px;font-size:11px;padding:0 4px}
+.capTop .sbtn{height:24px;min-width:26px;padding:0 5px}
+.capTx{width:100%;margin-top:5px;font-family:'Cairo',sans-serif;font-size:12.5px;line-height:1.6;direction:rtl;text-align:right}
+#capPaste{font-family:'Cairo',sans-serif;direction:rtl;text-align:right}
 </style>
 </head>
 <body>
@@ -1141,6 +1151,9 @@ svg{display:block}
         <button class="tool on" id="btnGuides" data-i18n-title="guidesT" title="خطوط الأمان">
           <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></svg>
         </button>
+        <button class="tool on" id="btnCapGuides" data-i18n-title="capGuidesT" title="خطوط أمان الكابشن">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1.5"/><rect x="5.5" y="12.5" width="13" height="5.5" rx="1" stroke-dasharray="2 2"/></svg>
+        </button>
         <div class="spacer"></div>
         <div class="zoomgrp">
           <button class="tool" id="btnZoomOut" data-i18n-title="zoomOut" title="تصغير">
@@ -1166,6 +1179,9 @@ svg{display:block}
         </button>
         <button class="tbtn" id="btnAddShape" style="height:28px">
           <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span data-i18n="addShape">شكل</span>
+        </button>
+        <button class="tbtn" id="btnAddCaption" style="height:28px">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M4 9h16M4 14h9"/></svg><span data-i18n="addCapLayer">كابشن</span>
         </button>
         <div class="topsep"></div>
         <button class="tool" id="btnDup" data-i18n-title="dupT" title="تكرار (Ctrl+D)">
@@ -1308,6 +1324,18 @@ ar:{
  inspector:"الخصائص", timeline:"التايملاين", tlOut:"تصغير الزمن", tlIn:"تكبير الزمن",
  dur:"المدة", sec:"ث", kfAddT:"إضافة كي فريم", snap:"محاذاة", fit:"ملاءمة", projDefault:"مشروعي", newTextContent:"نص جديد", shArc:"قوس", shLine:"خط", shCircle:"دايرة", shWave:"موجة", pathT:"مسار الحركة", pathShapeL:"الشكل", pathAmtL:"المدى", pathApplyB:"طبّق المسار", pathClearB:"امسح", pathOn:"المسار ظاهر على الاستيج · ", pathPts:" نقطة", pathNone:"لسه مفيش مسار · اختار شكل واضغط طبّق", arabicTag:"عربي", hideT:"إخفاء", showT:"إظهار", hoBtn:"النقل", hoBtnT:"النقل بين الصفحات", layAutoL:"تلقائي · عرضي", layAutoP:"تلقائي · طولي", layL:"عرضي", layP:"طولي", layTipAuto:"الشكل بيتغيّر لوحده حسب مقاس المشروع · اضغط تغيّره", layTipL:"الشكل عرضي · اضغط ترجّعه تلقائي", layTipP:"الشكل طولي · اضغط ترجّعه تلقائي", layToastAuto:"الشكل تلقائي · ",
  addTitle:"أضف عنوان", addBody:"نص عادي", addCaption:"كابشن", addNum:"رقم كبير",
+ addCapLayer:"كابشن", capGuidesT:"خطوط أمان الكابشن", capG:"الكابشن (الترجمة)",
+ capHint:"كل صف جملة لوحدها: بداية ونهاية والنص. الكلمة اللي بيتكلمها المؤشر بتتلوّن لوحدها.",
+ capAdd:"+ كابشن جديد", capGoT:"روح للكابشن ده", capDelT:"امسح الكابشن",
+ capPasteHint:"الصق الكلام كله هنا، وكل سطر يبقى كابشن لوحده", capSplit:"وزّع الأسطر",
+ capSplitWarn:"فيه كابشنات موجودة هتتستبدل. نكمّل؟", capEmpty:"مفيش كلام",
+ capNone:"لسه مفيش كابشن — اضغط + كابشن جديد",
+ capStyleG:"شكل الكلام", capPlateG:"خلفية الكابشن", capPlateOn:"خلفية ورا الكلام",
+ capPlateA:"قوة الخلفية", capPlateR:"استدارة الخلفية",
+ capHiG:"تلوين الكلمة مع المؤشر", capHiOn:"لوّن الكلمة", capHiMode:"شكل التلوين",
+ capHiBox:"خلفية ورا الكلمة", capHiCol:"لون الكلمة نفسها",
+ capHiColorL:"لون التلوين", capHiTextL:"لون حروف الكلمة", capOutlineG:"حدود الحروف",
+ capHintPos:"مكان الكابشن من الخصائص: X و Y و العرض.", capRowTime:"من — لـ",
  presetStyles:"أنماط نص جاهزة", shapesLib:"الأشكال", polySides:"الأضلاع",
  importSvg:"استيراد SVG", importImg:"استيراد صورة", dropImg:"اسحب صورة هنا أو اضغط للاختيار",
  dropSvg:"اسحب ملف SVG هنا", dropAudio:"اسحب ملف صوت هنا أو اضغط للاختيار",
@@ -1367,7 +1395,7 @@ ar:{
  toastNew:"مشروع جديد", toastAdded:"اتضاف", toastDel:"اتحذف", toastNoSel:"اختار عنصر الأول",
  toastAudio:"الصوت اتحمّل", toastAudioErr:"مش قادر أقرا الملف الصوتي ده", toastImgErr:"مش قادر أقرا الصورة دي",
  toastAutosave:"فيه مشروع محفوظ تلقائي — بيتم استرجاعه",
- objText:"نص", objShape:"شكل", objImage:"صورة", objSvg:"رسمة SVG", objViz:"فجوالايزر", objAudio:"صوت",
+ objText:"نص", objShape:"شكل", objImage:"صورة", objSvg:"رسمة SVG", objViz:"فجوالايزر", objAudio:"صوت", objCaption:"كابشن",
  stCopy:"نسخ", stPaste:"لصق", stBringF:"قدّمه", stSendB:"أخّره", stLock:"قفل", stHide:"إخفاء",
  delConfirm:"هتحذف العنصر؟"
 },
@@ -1388,6 +1416,18 @@ en:{
  inspector:"Properties", timeline:"Timeline", tlOut:"Zoom out", tlIn:"Zoom in",
  dur:"Duration", sec:"s", kfAddT:"Add keyframe", snap:"Snap", fit:"Fit", projDefault:"My project", newTextContent:"New text", shArc:"Arc", shLine:"Line", shCircle:"Circle", shWave:"Wave", pathT:"Motion path", pathShapeL:"Shape", pathAmtL:"Amount", pathApplyB:"Apply path", pathClearB:"Clear", pathOn:"Path shown on stage · ", pathPts:" points", pathNone:"No path yet · pick a shape and press Apply", arabicTag:"Arabic", hideT:"Hide", showT:"Show", hoBtn:"Handoff", hoBtnT:"Send between pages", layAutoL:"Auto · Landscape", layAutoP:"Auto · Portrait", layL:"Landscape", layP:"Portrait", layTipAuto:"Layout follows the project size · click to change", layTipL:"Landscape layout · click to go back to auto", layTipP:"Portrait layout · click to go back to auto", layToastAuto:"Auto layout · ",
  addTitle:"Add a title", addBody:"Body text", addCaption:"Caption", addNum:"Big number",
+ addCapLayer:"Captions", capGuidesT:"Caption safe guides", capG:"Captions (subtitles)",
+ capHint:"One row per line of speech: start, end and the words. The word under the playhead lights up by itself.",
+ capAdd:"+ New caption", capGoT:"Go to this caption", capDelT:"Delete this caption",
+ capPasteHint:"Paste the whole script here, one caption per line", capSplit:"Split into lines",
+ capSplitWarn:"This replaces the existing captions. Continue?", capEmpty:"No text",
+ capNone:"No captions yet - press + New caption",
+ capStyleG:"Text style", capPlateG:"Caption plate", capPlateOn:"Plate behind the words",
+ capPlateA:"Plate strength", capPlateR:"Plate radius",
+ capHiG:"Word highlight with the playhead", capHiOn:"Highlight the word", capHiMode:"Highlight style",
+ capHiBox:"Box behind the word", capHiCol:"Colour the word itself",
+ capHiColorL:"Highlight colour", capHiTextL:"Word colour", capOutlineG:"Letter outline",
+ capHintPos:"Move the caption from the properties: X, Y and width.", capRowTime:"from - to",
  presetStyles:"Text styles", shapesLib:"Shapes", polySides:"Sides",
  importSvg:"Import SVG", importImg:"Import image", dropImg:"Drop an image here or tap to choose",
  dropSvg:"Drop an SVG file here", dropAudio:"Drop an audio file here or tap to choose",
@@ -1447,7 +1487,7 @@ en:{
  toastNew:"New project", toastAdded:"Added", toastDel:"Deleted", toastNoSel:"Select an object first",
  toastAudio:"Audio loaded", toastAudioErr:"Could not read that audio file", toastImgErr:"Could not read that image",
  toastAutosave:"Found an autosaved project — restoring",
- objText:"Text", objShape:"Shape", objImage:"Image", objSvg:"SVG art", objViz:"Visualizer", objAudio:"Audio",
+ objText:"Text", objShape:"Shape", objImage:"Image", objSvg:"SVG art", objViz:"Visualizer", objAudio:"Audio", objCaption:"Captions",
  stCopy:"Copy", stPaste:"Paste", stBringF:"Bring front", stSendB:"Send back", stLock:"Lock", stHide:"Hide",
  delConfirm:"Delete this object?"
 }};
@@ -1552,7 +1592,7 @@ const AUD = {buf:null, frames:null, fps:60, dur:0, peaks:null, onsets:null, read
 const S = {
   proj:null, sel:null, time:0, playing:false, loop:false,
   zoom:1, tpps:80, expanded:new Set(), selKf:null,
-  guides:true, snapping:true, lang:"ar",
+  guides:true, capGuides:true, snapping:true, lang:"ar",
   hist:[], histIx:-1, dirty:false,
   drag:null, playback:null, previewing:false,
   clipKf:null, lastKfProp:"x"
@@ -2105,6 +2145,238 @@ function drawText(ctx,o,st,time){
   }
 }
 
+
+/* ============================== CAPTION LAYER ==============================
+   A caption layer is a cue table, not one styled text block: every row carries its own words and
+   its own start and end, and the layer draws whichever row the playhead sits inside. Nothing here
+   lays text out a second time - the rows go through the same layoutText/drawTextLine path the text
+   layer uses (so Arabic is shaped right to left by the browser exactly as it is everywhere else),
+   and the per-word highlight is built from the unit rectangles textUnits already returns.
+   ========================================================================== */
+const CAP_DEF={
+  font:"Cairo", size:0, weight:700, ls:0, lh:1.32, align:"center", dir:"auto",
+  plate:{on:true, color:"#000000", alpha:0.55, padX:0.55, padY:0.30, radius:0.26},
+  hi:{on:true, mode:"box", color:"#fbbf24", textColor:"#0b0d12"},
+  outline:{on:false, color:"#000000", w:0},
+  y:0.84, w:0.84
+};
+function capCfg(o){
+  if(!o.cap||typeof o.cap!=="object") o.cap={};
+  const c=o.cap, d=CAP_DEF;
+  if(c.size===undefined) c.size=0;
+  if(c.font===undefined) c.font=d.font;
+  if(c.weight===undefined) c.weight=d.weight;
+  if(c.ls===undefined) c.ls=d.ls;
+  if(c.lh===undefined) c.lh=d.lh;
+  if(c.align===undefined) c.align=d.align;
+  if(c.dir===undefined) c.dir=d.dir;
+  if(!c.plate||typeof c.plate!=="object") c.plate=clone(d.plate);
+  if(!c.hi||typeof c.hi!=="object") c.hi=clone(d.hi);
+  if(!c.outline||typeof c.outline!=="object") c.outline=clone(d.outline);
+  return c;
+}
+function capCues(o){
+  if(!Array.isArray(o.cues)) o.cues=[];
+  return o.cues;
+}
+function capSize(o){
+  const c=capCfg(o);
+  const base=Math.round(Math.min(S.proj.w,S.proj.h));
+  return c.size>0? c.size : Math.round(base*0.052);
+}
+function capCueAt(o,time){
+  const cues=capCues(o);
+  for(let i=0;i<cues.length;i++){
+    const c=cues[i];
+    if(c&&time>=c.t0-0.0001&&time<=c.t1+0.0001) return c;
+  }
+  return null;
+}
+/* How long each word holds. Weighted by letters rather than split evenly: an even split runs a
+   particle like "في" past at the same speed as a long word, and the highlight visibly races ahead
+   of the speaker on every short word. */
+function capWordWeights(text,n){
+  const words=String(text||"").split(/\s+/).filter(w=>w.length);
+  const out=[];
+  for(let i=0;i<n;i++){
+    const w=words[i]||"";
+    const bare=w.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g,"");
+    out.push(Math.max(1,bare.length||1));
+  }
+  return out;
+}
+function capActiveWord(cue,time,n){
+  if(n<=0) return -1;
+  const t0=+cue.t0||0, t1=Math.max(t0+0.01,+cue.t1||t0+0.01);
+  const span=t1-t0;
+  const w=capWordWeights(cue.text,n);
+  let tot=0; for(let i=0;i<w.length;i++) tot+=w[i];
+  if(tot<=0) return 0;
+  let acc=0;
+  for(let i=0;i<n;i++){
+    const s0=t0+span*(acc/tot);
+    acc+=w[i]||1;
+    const s1=t0+span*(acc/tot);
+    if(time>=s0-0.0001&&time<s1) return i;
+  }
+  return time>=t1-0.0001? n-1 : n-1;
+}
+function capTextView(o,cue){
+  const c=capCfg(o);
+  const size=capSize(o);
+  return {
+    type:"text", w:o.w, h:o.h,
+    fill:o.fill, fillType:o.fillType, c2:o.c2, gradAngle:o.gradAngle,
+    text:{
+      content:cue.text||"", font:c.font, size:size, weight:c.weight, ls:c.ls, lh:c.lh,
+      align:c.align, dir:c.dir,
+      shadow:{on:false,color:"#000000",blur:0,x:0,y:0},
+      outline:{on:!!(c.outline&&c.outline.on), color:(c.outline&&c.outline.color)||"#000000",
+               w:(c.outline&&c.outline.w)||Math.max(2,Math.round(size*0.10))}
+    },
+    anim:{unit:"word"}
+  };
+}
+/* Where one word sits inside its line. layoutText measures every prefix from the start of the run,
+   and a right-to-left run starts at its right edge, so an RTL word's rectangle is mirrored inside
+   the line. Getting this wrong is the difference between a highlight that tracks the speaker and
+   one that jumps to the other end of the sentence. */
+function capUnitX(L,u,bx){
+  const ln=L.lines[u.li];
+  if(!ln) return bx+u.x0;
+  return L.dir==="rtl" ? bx+ln.width-u.x1 : bx+u.x0;
+}
+function capLum(hex){
+  const h=String(hex||"").replace("#","");
+  if(h.length<6) return 0;
+  const r=parseInt(h.slice(0,2),16)/255, g=parseInt(h.slice(2,4),16)/255, b=parseInt(h.slice(4,6),16)/255;
+  const f=v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);
+  return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);
+}
+function capTextOn(bg){ return capLum(bg)>0.42 ? "#0b0d12" : "#ffffff"; }
+function drawCaption(ctx,o,st,time){
+  const cue=capCueAt(o,time);
+  if(!cue) return;
+  const c=capCfg(o);
+  const tv=capTextView(o,cue);
+  const L=layoutText(ctx,tv);
+  const size=tv.text.size;
+  const half=L.blockH/2;
+  o.h=Math.max(20,Math.round(L.blockH));
+  let boxW=10;
+  for(let li=0;li<L.lines.length;li++) boxW=Math.max(boxW,L.lines[li].width);
+  if(c.plate&&c.plate.on){
+    const px=size*(c.plate.padX||0.55)*0.5, py=size*(c.plate.padY||0.30)*0.5;
+    ctx.save();
+    ctx.globalAlpha*=clamp(c.plate.alpha==null?0.55:c.plate.alpha,0,1);
+    ctx.fillStyle=c.plate.color||"#000000";
+    roundRect(ctx,-boxW/2-px,-half-py,boxW+px*2,L.blockH+py*2,Math.max(2,size*(c.plate.radius||0.26)));
+    ctx.fill();
+    ctx.restore();
+  }
+  const units=textUnits(tv,L);
+  const n=units.length;
+  const hi=c.hi||{};
+  const hix=(hi.on!==false)? capActiveWord(cue,time,n) : -1;
+  let hr=null;
+  if(hix>=0&&units[hix]&&units[hix].li>=0){
+    const u=units[hix], ln=L.lines[u.li];
+    if(ln){
+      const bx=lineLeft(tv,L,ln.width);
+      hr={x:capUnitX(L,u,bx), w:Math.max(1,u.x1-u.x0), y:-half+L.lineH*u.li, h:L.lineH, li:u.li};
+      if((hi.mode||"box")==="box"){
+        const pad=Math.max(2,size*0.05);
+        ctx.save();
+        ctx.fillStyle=hi.color||"#fbbf24";
+        roundRect(ctx,hr.x-pad,hr.y+L.lineH*0.07,hr.w+pad*2,L.lineH*0.86,Math.max(2,size*0.12));
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+  for(let li=0;li<L.lines.length;li++) drawTextLine(ctx,tv,L,li,1);
+  if(hr){
+    const boxMode=(hi.mode||"box")==="box";
+    const col=boxMode? (hi.textColor||capTextOn(hi.color||"#fbbf24")) : (hi.color||"#fbbf24");
+    const prevFill=tv.fill, prevType=tv.fillType, prevOut=tv.text.outline;
+    tv.fill=col; tv.fillType="solid"; tv.text.outline={on:false,color:"#000000",w:0};
+    ctx.save();
+    ctx.beginPath(); ctx.rect(hr.x-2,hr.y-2,hr.w+4,hr.h+4); ctx.clip();
+    drawTextLine(ctx,tv,L,hr.li,1);
+    ctx.restore();
+    tv.fill=prevFill; tv.fillType=prevType; tv.text.outline=prevOut;
+  }
+}
+/* The layer's own bar always covers its cues; trimming the bar clips the cues it leaves outside,
+   so the trim handles stay a real control instead of a decoration. */
+function capExtendRange(o){
+  const cues=capCues(o);
+  if(!cues.length) return;
+  let a=o.start, b=o.end;
+  cues.forEach(q=>{
+    a=Math.min(a,Math.max(0,+q.t0||0));
+    b=Math.max(b,+q.t1||0);
+  });
+  o.start=Math.max(0,a);
+  o.end=Math.max(b,o.start+0.2);
+}
+function capSampleCues(){
+  const a=LANG==="ar";
+  return [
+    {t0:0.30,t1:2.60,text:a?"بسم الله الرحمن الرحيم":"In the name of God, the Most Merciful"},
+    {t0:2.80,t1:5.40,text:a?"الحمد لله رب العالمين":"All praise belongs to God, Lord of all worlds"},
+    {t0:5.60,t1:8.20,text:a?"الرحمن الرحيم · مالك يوم الدين":"The Most Merciful, Master of the Day of Judgement"}
+  ];
+}
+function addCaptionObj(opts){
+  opts=opts||{};
+  const base=Math.round(Math.min(S.proj.w,S.proj.h));
+  const cues=opts.cues||capSampleCues();
+  const o=baseObj("caption",Object.assign({
+    name:LANG==="ar"?"كابشن":"Captions",
+    x:S.proj.w/2, y:Math.round(S.proj.h*CAP_DEF.y), w:Math.round(S.proj.w*CAP_DEF.w), h:200,
+    fill:"#ffffff", fillType:"solid",
+    start:0, end:Math.max(3,S.proj.duration),
+    cues:cues, cap:clone(CAP_DEF)
+  },opts));
+  if(!opts.cap) o.cap.size=Math.round(base*0.052);
+  capExtendRange(o);
+  /* land the playhead inside the first cue, so a new caption layer is visibly there the moment it
+     is added instead of showing an empty stage the way a fade entrance once did */
+  const first=cues[0];
+  if(first) S.time=clamp((+first.t0||0)+0.05,0,S.proj.duration);
+  addObject(o);
+  if(typeof placePlayhead==="function") placePlayhead();
+  renderStage();
+  return o;
+}
+function capSplitLines(o,raw){
+  const lines=String(raw||"").split(/\r?\n/).map(s=>s.trim()).filter(s=>s.length);
+  if(!lines.length) return 0;
+  const total=Math.max(1,S.proj.duration);
+  const cues=capCues(o);
+  const start=cues.length? Math.max(0,+cues[0].t0||0) : 0;
+  const span=Math.max(0.8,total-start);
+  const per=span/lines.length;
+  o.cues=lines.map((tx,i)=>{
+    const a=start+i*per, b=start+(i+1)*per-0.05;
+    return {t0:r2(a), t1:r2(Math.max(a+0.2,b)), text:tx};
+  });
+  capExtendRange(o);
+  return lines.length;
+}
+/* which cue row is playing, marked on the timing table without rebuilding the inspector */
+function capMarkRow(){
+  const box=$("#capSec"); if(!box) return;
+  const o=selObj(); if(!o||o.type!=="caption") return;
+  const cues=capCues(o);
+  $$("[data-ci]",box).forEach(el=>{
+    const q=cues[+el.dataset.ci];
+    if(!q) return;
+    el.classList.toggle("on", S.time>=q.t0-0.0001&&S.time<=q.t1+0.0001);
+  });
+}
+
 /* ============================== IMAGES / SVG ============================== */
 function imgFor(src,cb){
   let im=IMGCACHE.get(src);
@@ -2225,6 +2497,7 @@ function drawViz(ctx,o,st,time){
 function drawObject(ctx,o,time){
   if(o.hidden) return;
   if(time<o.start-0.0001||time>o.end+0.0001) return;
+  /* a caption layer draws the cue the playhead is inside; outside its own bar nothing is drawn */
   const st=objState(o,time);
   if(st.opacity<=0.002) return;
   const fx=o.fx||{};
@@ -2250,10 +2523,11 @@ function drawObject(ctx,o,time){
     ctx.globalAlpha=prevA*al;
     ctx.save(); ctx.translate(ox,oy);
     if(o.type==="text") drawText(ctx,o,st,time);
-    if(o.type==="gl3d") glDrawObject(ctx,o,st,time);
+    if(o.type==="caption") drawCaption(ctx,o,st,time);
+    else if(o.type==="gl3d") glDrawObject(ctx,o,st,time);
     else if(o.type==="shape") paintShape(ctx,o,st);
     else if(o.type==="viz") drawViz(ctx,o,st,time);
-    else drawImageObj(ctx,o,st,time);
+    else if(o.type!=="text") drawImageObj(ctx,o,st,time);
     ctx.restore();
     ctx.globalAlpha=prevA;
   };
@@ -2412,16 +2686,35 @@ function drawChrome(ctx){
   if(S.previewing) return;
   const dpr=V.dpr;
   ctx.save();
+  /* Two safe areas with two switches: the title-safe inset the studio always drew, and the caption
+     safe band inside it. The caption band is deeper at the bottom on purpose - a phone player puts
+     its own controls over the last stretch of the frame, which is exactly where a caption sits. */
+  const [x0,y0]=projToScreen(0,0), [x1,y1]=projToScreen(S.proj.w,S.proj.h);
+  const SW=x1-x0, SH=y1-y0;
   if(S.guides){
     ctx.strokeStyle="rgba(34,211,238,.18)"; ctx.lineWidth=1;
     ctx.setLineDash([6,6]);
-    const [x0,y0]=projToScreen(0,0), [x1,y1]=projToScreen(S.proj.w,S.proj.h);
-    ctx.strokeRect(x0+S.proj.w*V.fit*0.05, y0+S.proj.h*V.fit*0.05, S.proj.w*V.fit*0.9, S.proj.h*V.fit*0.9);
+    ctx.strokeRect(x0+SW*0.05, y0+SH*0.05, SW*0.9, SH*0.9);
     ctx.beginPath();
     ctx.moveTo((x0+x1)/2,y0); ctx.lineTo((x0+x1)/2,y1);
     ctx.moveTo(x0,(y0+y1)/2); ctx.lineTo(x1,(y0+y1)/2);
     ctx.stroke();
     ctx.setLineDash([]);
+    if(SW>320){
+      ctx.fillStyle="rgba(34,211,238,.55)"; ctx.font="600 11px 'Cairo',sans-serif";
+      ctx.textAlign="left"; ctx.textBaseline="bottom";
+      ctx.fillText(LANG==="ar"?"أمان العنوان":"Title safe", x0+SW*0.05+3, y0+SH*0.05-3);
+    }
+  }
+  if(S.capGuides){
+    ctx.strokeStyle="rgba(251,191,36,.30)"; ctx.lineWidth=1; ctx.setLineDash([4,5]);
+    ctx.strokeRect(x0+SW*0.10, y0+SH*0.10, SW*0.80, SH*0.70);
+    ctx.setLineDash([]);
+    if(SW>320){
+      ctx.fillStyle="rgba(251,191,36,.62)"; ctx.font="600 11px 'Cairo',sans-serif";
+      ctx.textAlign="left"; ctx.textBaseline="bottom";
+      ctx.fillText(LANG==="ar"?"أمان الكابشن":"Caption safe", x0+SW*0.10+3, y0+SH*0.10-3);
+    }
   }
   if(!S.proj.objects.length){
     const cx=V.ox+S.proj.w*V.fit/2, cy=V.oy+S.proj.h*V.fit/2;
@@ -6397,6 +6690,131 @@ function sec(title,iconPath,inner,open){
     '<svg class="ico" viewBox="0 0 24 24">'+iconPath+'</svg><span>'+esc(title)+'</span></summary>'+
     '<div class="body">'+inner+'</div></details>';
 }
+
+/* ---------------- caption timing table ---------------- */
+function capInspectorHTML(o){
+  const c=capCfg(o), cues=capCues(o), size=capSize(o);
+  let rows="";
+  cues.forEach((q,i)=>{
+    rows+='<div class="capRow" data-ci="'+i+'">'+
+      '<div class="capTop">'+
+        '<span class="capIdx">'+(i+1)+'</span>'+
+        '<input type="number" data-cact="t0" step="0.1" min="0" value="'+r2(q.t0)+'">'+
+        '<span class="mini">←</span>'+
+        '<input type="number" data-cact="t1" step="0.1" min="0" value="'+r2(q.t1)+'">'+
+        '<button class="sbtn" data-cact="go" title="'+esc(t("capGoT"))+'">▶</button>'+
+        '<button class="sbtn warn" data-cact="del" title="'+esc(t("capDelT"))+'">✕</button>'+
+      '</div>'+
+      '<textarea class="capTx" data-cact="text" rows="2">'+esc(q.text||"")+'</textarea>'+
+    '</div>';
+  });
+  if(!cues.length) rows='<div class="mini">'+esc(t("capNone"))+'</div>';
+  const head='<div class="mini" style="margin:12px 0 6px;font-weight:700;color:#c4b5fd">';
+  let h='<div id="capSec">';
+  h+='<div class="mini" style="margin-bottom:6px">'+esc(t("capHint"))+'</div>'+rows;
+  h+='<div class="btns" style="margin:6px 0 12px"><button class="sbtn" data-cact="add">'+esc(t("capAdd"))+'</button></div>';
+  h+='<div class="mini" style="margin-bottom:4px">'+esc(t("capPasteHint"))+'</div>'+
+     '<textarea id="capPaste" rows="3" style="width:100%;font-size:12px"></textarea>'+
+     '<div class="btns" style="margin-top:4px"><button class="sbtn" data-cact="split">'+esc(t("capSplit"))+'</button></div>';
+  h+=head+esc(t("capStyleG"))+'</div>';
+  h+=selRow(t("font"),"capFont",FONTS.map(f=>[f.id,f.label]),c.font);
+  h+='<div class="row"><span class="lbl">'+esc(t("fontSize"))+'</span><input type="range" id="capSize" min="16" max="160" step="1" value="'+size+'"><span class="val" id="capSizeV">'+size+'</span></div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("weight"))+'</span><input type="range" id="capWeight" min="200" max="900" step="100" value="'+c.weight+'"><span class="val" id="capWeightV">'+c.weight+'</span></div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("lineSp"))+'</span><input type="range" id="capLh" min="0.9" max="2.2" step="0.02" value="'+c.lh+'"><span class="val" id="capLhV">'+c.lh+'</span></div>';
+  h+=selRow(t("align"),"capAlign",[["left",t("alLeft")],["center",t("alCenter")],["right",t("alRight")]],c.align);
+  h+=selRow(t("dir"),"capDir",[["auto",t("dAuto")],["rtl",t("dRtl")],["ltr",t("dLtr")]],c.dir);
+  h+='<div class="row"><span class="lbl">'+esc(t("fill"))+'</span><input type="color" id="capColor" value="'+(isColor(o.fill)?o.fill:"#ffffff")+'"></div>';
+  h+=head+esc(t("capPlateG"))+'</div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("capPlateOn"))+'</span><div class="switch '+(c.plate.on?"on":"")+'" id="capPlateSw"></div>'+
+     '<input type="color" id="capPlateC" value="'+(c.plate.color||"#000000")+'" style="width:30px;flex:0 0 30px"></div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("capPlateA"))+'</span><input type="range" id="capPlateA" min="0" max="1" step="0.05" value="'+(c.plate.alpha==null?0.55:c.plate.alpha)+'"><span class="val" id="capPlateAV">'+r2(c.plate.alpha==null?0.55:c.plate.alpha)+'</span></div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("capPlateR"))+'</span><input type="range" id="capPlateR" min="0" max="1" step="0.02" value="'+(c.plate.radius==null?0.26:c.plate.radius)+'"><span class="val" id="capPlateRV">'+r2(c.plate.radius==null?0.26:c.plate.radius)+'</span></div>';
+  h+=head+esc(t("capOutlineG"))+'</div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("outlineOn"))+'</span><div class="switch '+(c.outline.on?"on":"")+'" id="capOutSw"></div>'+
+     '<input type="color" id="capOutC" value="'+(c.outline.color||"#000000")+'" style="width:30px;flex:0 0 30px"></div>';
+  h+=head+esc(t("capHiG"))+'</div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("capHiOn"))+'</span><div class="switch '+(c.hi.on!==false?"on":"")+'" id="capHiSw"></div></div>';
+  h+=selRow(t("capHiMode"),"capHiMode",[["box",t("capHiBox")],["color",t("capHiCol")]],c.hi.mode||"box");
+  h+='<div class="row"><span class="lbl">'+esc(t("capHiColorL"))+'</span><input type="color" id="capHiC" value="'+(c.hi.color||"#fbbf24")+'"></div>';
+  h+='<div class="row"><span class="lbl">'+esc(t("capHiTextL"))+'</span><input type="color" id="capHiTC" value="'+(c.hi.textColor||"#0b0d12")+'"></div>';
+  h+='<div class="mini" style="margin-top:8px">'+esc(t("capHintPos"))+'</div>';
+  return h+'</div>';
+}
+function wireCapInspector(o){
+  const body=$("#inspBody"), box=$("#capSec",body);
+  if(!box) return;
+  const c=capCfg(o);
+  const commit=()=>{ pushHistory(); renderTimeline(); };
+  box.addEventListener("click",e=>{
+    const b=e.target.closest("[data-cact]"); if(!b) return;
+    const act=b.dataset.cact;
+    const row=b.closest("[data-ci]"), i=row? +row.dataset.ci : -1;
+    const cues=capCues(o);
+    if(act==="add"){
+      const last=cues[cues.length-1];
+      const t0=last? r2(+last.t1+0.2) : 0;
+      cues.push({t0:t0,t1:r2(t0+2.2),text:LANG==="ar"?"كلام جديد":"New caption"});
+      capExtendRange(o);
+      pushHistory(); renderInspector(); renderTimeline(); renderStage();
+    } else if(act==="del"){
+      if(i<0||!cues[i]) return;
+      cues.splice(i,1);
+      pushHistory(); renderInspector(); renderTimeline(); renderStage();
+    } else if(act==="go"){
+      if(i<0||!cues[i]) return;
+      setTime(Math.max(0,+cues[i].t0||0)+0.02);
+    } else if(act==="split"){
+      const pv=$("#capPaste",box), raw=pv? pv.value : "";
+      if(!String(raw).trim()){ toast(t("capEmpty")); return; }
+      if(cues.length&&!confirm(t("capSplitWarn"))) return;
+      const n=capSplitLines(o,raw);
+      if(!n){ toast(t("capEmpty")); return; }
+      pushHistory(); renderInspector(); renderTimeline(); renderStage();
+      toast(n+(LANG==="ar"?" كابشن":" captions"));
+    }
+  });
+  box.addEventListener("input",e=>{
+    const el=e.target, act=el&&el.dataset? el.dataset.cact : null;
+    if(!act) return;
+    const row=el.closest("[data-ci]"); if(!row) return;
+    const q=capCues(o)[+row.dataset.ci]; if(!q) return;
+    if(act==="text") q.text=el.value;
+    else if(act==="t0"){ q.t0=Math.max(0,+el.value||0); if(!(q.t1>q.t0)) q.t1=r2(q.t0+0.4); }
+    else if(act==="t1"){ q.t1=Math.max(q.t0+0.1,+el.value||0); }
+    else return;
+    capExtendRange(o);
+    renderStage();
+  });
+  box.addEventListener("change",e=>{
+    const el=e.target;
+    if(el&&el.dataset&&el.dataset.cact) commit();
+  });
+  const on=(id,fn)=>{ const el=$("#"+id,box); if(el) el.onclick=()=>{ fn(); renderStage(); commit(); renderInspector(); }; };
+  const rng=(id,key)=>{ const el=$("#"+id,box); if(!el) return;
+    el.oninput=()=>{ key(+el.value); const v=$("#"+id+"V",box); if(v) v.textContent=r2(+el.value); renderStage(); };
+    el.onchange=commit; };
+  const col=(id,fn)=>{ const el=$("#"+id,box); if(!el) return;
+    el.oninput=()=>{ fn(el.value); renderStage(); }; el.onchange=commit; };
+  const sel=(id,fn)=>{ const el=$("#"+id,box); if(!el) return;
+    el.onchange=()=>{ fn(el.value); TXT_CACHE.clear(); renderStage(); commit(); }; };
+  sel("capFont",v=>{ c.font=v; });
+  sel("capAlign",v=>{ c.align=v; });
+  sel("capDir",v=>{ c.dir=v; });
+  sel("capHiMode",v=>{ c.hi.mode=v; });
+  rng("capSize",v=>{ c.size=v; });
+  rng("capWeight",v=>{ c.weight=v; });
+  rng("capLh",v=>{ c.lh=v; });
+  rng("capPlateA",v=>{ c.plate.alpha=v; });
+  rng("capPlateR",v=>{ c.plate.radius=v; });
+  col("capColor",v=>{ o.fill=v; });
+  col("capPlateC",v=>{ c.plate.color=v; });
+  col("capOutC",v=>{ c.outline.color=v; });
+  col("capHiC",v=>{ c.hi.color=v; });
+  col("capHiTC",v=>{ c.hi.textColor=v; });
+  on("capPlateSw",()=>{ c.plate.on=!c.plate.on; });
+  on("capOutSw",()=>{ c.outline.on=!c.outline.on; if(c.outline.on&&!c.outline.w) c.outline.w=Math.max(2,Math.round(capSize(o)*0.10)); });
+  on("capHiSw",()=>{ c.hi.on=(c.hi.on===false); });
+}
 function renderInspector(){
   const o=selObj();
   const body=$("#inspBody");
@@ -6430,6 +6848,11 @@ function renderInspector(){
     rangeRow(t("scale")+" Y","sy",o,0.05,4,0.01)+
     rangeRow(t("opacity"),"opacity",o,0,1,0.01)
   );
+
+  /* caption timing table */
+  if(o.type==="caption"){
+    html+=sec(t("capG"),'<path d="M4 9h16M4 14h9"/>',capInspectorHTML(o),true);
+  }
 
   /* 3D layer */
   {
@@ -6597,6 +7020,8 @@ function wireInspector(o){
   const sw3=$("#sw_3d",body);
   if(sw3) sw3.onclick=()=>{ o.is3d=!o.is3d; pushHistory(); renderInspector(); renderStage(); };
   if(o.is3d||o.type==="gl3d") wireCamRows(body);
+
+  if(o.type==="caption") wireCapInspector(o);
 
   /* generic number/range/color props */
   $$("[data-prop]",body).forEach(el=>{
@@ -6872,7 +7297,7 @@ function renderTimeline(){
     const open=S.expanded.has(o.id);
     lh+='<div class="layer '+(isSel(o.id)?"on":"")+'" data-oid="'+o.id+'">'+
       '<svg class="ico" viewBox="0 0 24 24" style="width:12px;height:12px">'+
-        (o.type==="text"?'<path d="M4 7V5h16v2M12 5v14M9 19h6"/>':o.type==="shape"?'<rect x="4" y="4" width="16" height="16" rx="3"/>':o.type==="viz"?'<path d="M4 18V9M9 18V5M14 18v-6M19 18V7"/>':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/>')+
+        (o.type==="caption"?'<path d="M4 9h16M4 14h9"/>':o.type==="text"?'<path d="M4 7V5h16v2M12 5v14M9 19h6"/>':o.type==="shape"?'<rect x="4" y="4" width="16" height="16" rx="3"/>':o.type==="viz"?'<path d="M4 18V9M9 18V5M14 18v-6M19 18V7"/>':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/>')+
       '</svg>'+
       '<span class="nm">'+esc(o.name)+'</span>'+
       '<span class="eye '+(o.hidden?"off":"")+'" data-eye="'+o.id+'">'+(o.hidden?'<svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M3 3l18 18"/></svg>':'<svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>')+'</span>'+
@@ -6903,6 +7328,15 @@ function renderTimeline(){
     const o=objs[i];
     const L=o.start*S.tpps, Wd=Math.max(6,(o.end-o.start)*S.tpps);
     const open=S.expanded.has(o.id);
+    let cueSegs="";
+    if(o.type==="caption"){
+      const cs=capCues(o);
+      for(let ci=0;ci<cs.length;ci++){
+        const a=Math.max(o.start,+cs[ci].t0||0), b=Math.min(o.end,+cs[ci].t1||0);
+        if(!(b>a)) continue;
+        cueSegs+='<i class="cueseg" style="left:'+r2((a-o.start)*S.tpps)+'px;width:'+Math.max(2,r2((b-a)*S.tpps))+'px"></i>';
+      }
+    }
     const times=new Set();
     Object.keys(o.kf||{}).forEach(p=>{(o.kf[p]||[]).forEach(k=>times.add(k.t));});
     let dls="";
@@ -6913,7 +7347,7 @@ function renderTimeline(){
     rrh+='<div class="trow '+(isSel(o.id)?"on":"")+'" data-row="'+o.id+'" style="height:'+ROW_H+'px">'+
       '<div class="bar '+o.type+' '+(isSel(o.id)?"sel":"")+'" data-bar="'+o.id+'" style="left:'+L+'px;width:'+Wd+'px">'+
         '<div class="hd l" data-hd="l" data-bar="'+o.id+'"></div>'+
-        '<span class="nm">'+esc(o.name)+'</span>'+dls+
+        '<span class="nm">'+esc(o.name)+'</span>'+cueSegs+dls+
         '<div class="hd r" data-hd="r" data-bar="'+o.id+'"></div>'+
       '</div></div>';
     if(open){
@@ -6968,6 +7402,7 @@ function placePlayhead(){
   const ph=$("#playhead"); if(!ph) return;
   ph.style.left=(S.time*S.tpps)+"px";
   const tl=$("#timeLbl"); if(tl) tl.innerHTML="<b>"+fmtT(S.time)+"</b> / "+fmtT(S.proj.duration);
+  if(typeof capMarkRow==="function") capMarkRow();
 }
 function setTime(t){
   S.time=clamp(t,0,S.proj.duration);
@@ -9966,6 +10401,10 @@ function wireEvents(){
   if(zsl){ zsl.oninput=()=>setZoom(+zsl.value/100); }
   $("#btnZoomFit").onclick=fitZoom;
   $("#btnGuides").onclick=()=>{ S.guides=!S.guides; $("#btnGuides").style.color=S.guides?"var(--cyan)":""; renderStage(); };
+  const bcg=$("#btnCapGuides");
+  if(bcg) bcg.onclick=()=>{ S.capGuides=!S.capGuides; bcg.style.color=S.capGuides?"var(--warn)":""; renderStage(); };
+  const bac=$("#btnAddCaption");
+  if(bac) bac.onclick=()=>addCaptionObj();
   $("#btnStageFull").onclick=()=>{ const el=$("#stageArea"); if(document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen&&el.requestFullscreen(); setTimeout(()=>{fitZoom();paintStage();},300); };
   const bc=$("#bgColor");
   bc.oninput=()=>{ S.proj.bg.color=bc.value; S.proj.bg.type="solid"; renderStage(); };
@@ -10061,7 +10500,7 @@ function wireEvents(){
     let made=null;
     if(k==="title") made=addTextObj(LANG==="ar"?"عنوان رئيسي":"Main title",{text:{content:LANG==="ar"?"عنوان رئيسي":"Main title",font:"Cairo",size:Math.round(base*0.11),weight:900,ls:0,lh:1.2,align:"center",dir:"auto",shadow:{on:false,color:"#000",blur:18,x:0,y:6},outline:{on:false,color:"#000",w:4}},anim:{inT:"up",outT:"fade",unit:"word",dur:0.5,delay:0,stagger:0.08,ease:"out"}});
     else if(k==="body") made=addTextObj(LANG==="ar"?"نص فقرة عادي هنا":"Regular body text here",{text:{content:LANG==="ar"?"نص فقرة عادي هنا":"Regular body text here",font:"Cairo",size:Math.round(base*0.042),weight:500,ls:0,lh:1.45,align:"center",dir:"auto",shadow:{on:false,color:"#000",blur:18,x:0,y:6},outline:{on:false,color:"#000",w:4}},fill:"#cbd5e1",anim:{inT:"fade",outT:"fade",unit:"block",dur:0.6,delay:0,stagger:0,ease:"out"}});
-    else if(k==="caption") made=addTextObj(LANG==="ar"?"كابشن":"Caption",{text:{content:LANG==="ar"?"كابشن":"Caption",font:"Tajawal",size:Math.round(base*0.035),weight:700,ls:2,lh:1.3,align:"center",dir:"auto",shadow:{on:false,color:"#000",blur:18,x:0,y:6},outline:{on:false,color:"#000",w:4}},fill:"#a5f3fc",anim:{inT:"fade",outT:"fade",unit:"block",dur:0.5,delay:0,stagger:0,ease:"out"}});
+    else if(k==="caption") made=addCaptionObj();
     else made=addTextObj("2026",{text:{content:"2026",font:"Bebas Neue",size:Math.round(base*0.3),weight:400,ls:4,lh:1,align:"center",dir:"ltr",shadow:{on:false,color:"#000",blur:18,x:0,y:6},outline:{on:false,color:"#000",w:4}},fillType:"linear",fill:"#22d3ee",c2:"#8b5cf6",gradAngle:45,anim:{inT:"scale",outT:"fade",unit:"block",dur:0.6,delay:0,ease:"back"}});
     /* A library item that starts with an entrance animation starts invisible: the paragraph and the
        caption fade in from nothing, so at the playhead they were added on, the canvas showed a
@@ -10139,7 +10578,7 @@ function wireEvents(){
 }
 
 /* debug/testing hook */
-window.__motion={get S(){return S;},snapOnset:snapOnset,get AUD(){return AUD;},ASSETS,AUD,addGL3D,GL3D,objFlatCanvas,draw3dLayer,project3d,objState,ADDONS,addAddon,artSVG,buildAddonsPane,addTextObj,addShapeObj,addSvgObj,addVizObj,addImageObj,
+window.__motion={capCfg,capCues,capActiveWord,capTextView,capUnitX,capExtendRange,addCaptionObj,capSplitLines,drawCaption,capInspectorHTML,textUnits,lineLeft,projToScreen,get S(){return S;},snapOnset:snapOnset,get AUD(){return AUD;},ASSETS,AUD,addGL3D,GL3D,objFlatCanvas,draw3dLayer,project3d,objState,ADDONS,addAddon,artSVG,buildAddonsPane,addTextObj,addShapeObj,addSvgObj,addVizObj,addImageObj,
   renderStage,renderAll,drawScene,startPreview,openExportModal,exportVideoRec,exportGIF,gifBytes,
   pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
   evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount,
@@ -10188,6 +10627,7 @@ async function init(){
   /* fonts ready -> repaint */
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ TXT_CACHE.clear(); renderStage(); });
   $("#btnGuides").style.color=S.guides?"var(--cyan)":"";
+  const bcg0=$("#btnCapGuides"); if(bcg0) bcg0.style.color=S.capGuides?"var(--warn)":"";
 }
 document.addEventListener("DOMContentLoaded",init);
 if(document.readyState!=="loading") init();
