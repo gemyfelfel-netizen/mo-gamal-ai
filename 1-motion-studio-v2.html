@@ -7733,7 +7733,22 @@ let AC=null;
 function actx(){ if(!AC){ const C=window.AudioContext||window.webkitAudioContext; AC=new C(); } return AC; }
 /* A mono take enters the same audio path as an imported file. The graph is silent at the
    speakers, so the meter monitors the mic without playing it back or causing feedback. */
-const REC={take:null,phase:"idle",status:"",level:0,project:null};
+/* A status line on the record card is a receipt, not a state: it says what just happened, then
+   gets out of the way. While the project holds audio the card must read "a new take replaces
+   it", so a finished take's message is shown for a few seconds and then the replace warning
+   takes the line back. Errors fade too; only an active take (waiting / recording) holds it. */
+const REC={take:null,phase:"idle",status:"",statusUntil:0,level:0,project:null,statusTimer:0};
+const REC_DONE_MS=4000;   /* how long "the take was added" holds the card */
+const REC_ERR_MS=6000;    /* how long a failed take's reason holds it */
+function recStatus(s,ms){
+  REC.status=s||"";
+  REC.statusUntil=(s&&ms)?performance.now()+ms:0;
+  clearTimeout(REC.statusTimer);
+  if(REC.statusUntil) REC.statusTimer=setTimeout(()=>{
+    if(!REC.statusUntil) return;
+    REC.status=""; REC.statusUntil=0; paintMicCard();
+  },ms+120);
+}
 function paintMicLevel(){
   const fill=$("#audRecFill"); if(!fill) return;
   const level=Math.round(REC.level*100);
@@ -7743,7 +7758,10 @@ function paintMicLevel(){
 function paintMicCard(){
   const card=$("#audRecCard"); if(!card) return;
   const b=$("#audRecToggle",card), active=REC.phase==="recording";
-  const status=(REC.project===S.proj&&REC.status)||(S.proj.audio?"recReplace":"recIdle");
+  /* the replace warning outranks a receipt: as soon as the project holds audio - imported, or
+     recorded a minute ago in this session - the card says a new take will replace it. */
+  const receipt=REC.project===S.proj&&REC.status&&(!REC.statusUntil||performance.now()<REC.statusUntil);
+  const status=receipt?REC.status:(S.proj.audio?"recReplace":"recIdle");
   card.dataset.rec=REC.project===S.proj?REC.phase:"idle";
   b.disabled=REC.phase==="waiting";
   b.lastElementChild.textContent=t(active?"recStop":"recStart");
@@ -7760,7 +7778,7 @@ function cancelMicTake(take,status){
   if(REC.take!==take) return;
   REC.take=null;
   releaseMicTake(take);
-  REC.project=S.proj; REC.phase=status?"error":"idle"; REC.status=status||""; REC.level=0;
+  REC.project=S.proj; REC.phase=status?"error":"idle"; recStatus(status,status?REC_ERR_MS:0); REC.level=0;
   paintMicCard();
   if(status&&!$("#paneAudio")?.getClientRects().length) toast(t(status));
 }
@@ -7835,9 +7853,9 @@ function finishMicTake(){
   REC.take=null; REC.level=0; releaseMicTake(take);
   try{
     const {ab,wav}=pcmMicTake(take), b64=bufToB64(wav);
-    REC.phase="idle"; REC.status="recDone";
+    REC.phase="idle"; recStatus("recDone",REC_DONE_MS);
     setProjectAudio(ab,t("recName")+".wav",b64);
-  }catch(e){ REC.phase="error"; REC.status="recFail"; }
+  }catch(e){ REC.phase="error"; recStatus("recFail",REC_ERR_MS); }
   paintMicCard();
   if(focus) $("#audRecToggle")?.focus();
 }
@@ -14645,13 +14663,22 @@ async function dpShow(){
    Both cases come out of one range per axis: the layer's centre may sit anywhere between the
    position that keeps the still inside the frame and the position that keeps it covering it.
    The scale is clamped into [cover, 1.8 frames] in the first case and [1, 1.18] in the second,
-   so a move can never open a gap at the frame edge.
+   and it is written rounded outward rather than to nearest, so a move can never open a gap at the
+   frame edge: the 0.5 px of reserved slack is never eaten by the two-decimal rounding, and the
+   tightest margin a plate can show is 0.495 px (0.5 less the 0.005 px that rounding a centre
+   coordinate can cost).
 
    Every label is Arabic; English only shows when the site language is switched to EN.
    ======================================================================================== */
 (function(){
   const L=(ar,en)=>(LANG==="en")?en:ar;
   const R2=v=>Math.round(v*100)/100;
+  /* Scale is written rounded OUTWARD, never to nearest. Nearest rounding can shrink a written
+     scale by up to 0.005, and on a 1152 px layer that is a 5.8 px smaller still - far more than
+     the 0.5 px EDGE - which is exactly how a 1.42 px gap opened at the frame edge. Rounded up,
+     the drawn box is never smaller than the box the geometry assumed, so the slack survives the
+     rounding whole. An inset is rounded down instead, so it still stays inside the frame. */
+  const outScale=g=>(v)=>(g.full?Math.ceil(v*100-1e-9)/100:Math.floor(v*100+1e-9)/100);
   const FILL_MAX=1.8;    /* a move may grow a still to at most 1.8 frames */
   const COVER_MAX=2.0;   /* above this a still stays an inset instead of being blown up to fill */
   const PAN_FRAC=0.10;   /* how far a pan travels, as a share of the frame */
@@ -14716,17 +14743,17 @@ async function dpShow(){
 
   /* zoom: one scale at each end of the layer's own length, never outside what the frame allows */
   function zoomRun(o,put,dir){
-    const g=imgFit(o);
+    const g=imgFit(o), rs=outScale(g);
     const band=Math.max(1.001,Math.min(1+ZOOM_FRAC,g.hi/g.lo));
     const m0=(dir>0)?g.lo:g.lo*band;
     const m1=Math.min(g.hi,(dir>0)?g.lo*band:g.lo);
-    put("sx",o.start,R2(g.bsx*m0)); put("sx",o.end,R2(g.bsx*m1));
-    put("sy",o.start,R2(g.bsy*m0)); put("sy",o.end,R2(g.bsy*m1));
+    put("sx",o.start,rs(g.bsx*m0)); put("sx",o.end,rs(g.bsx*m1));
+    put("sy",o.start,rs(g.bsy*m0)); put("sy",o.end,rs(g.bsy*m1));
   }
   /* pan: one scale for the whole clip, and the still slides across the room the frame gives it.
      The push is the same move on both axes with a small creep in scale. */
   function panRun(o,put,dx,dy,push){
-    const g=imgFit(o);
+    const g=imgFit(o), rs=outScale(g);
     const needX=dx?(g.PW*(1+PAN_FRAC))/g.bw:0;
     const needY=dy?(g.PH*(1+PAN_FRAC))/g.bh:0;
     const m=clamp(Math.max(needX,needY,g.lo),g.lo,g.hi);
@@ -14739,11 +14766,11 @@ async function dpShow(){
     put("y",o.start,R2(y0)); put("y",o.end,R2(y1));
     if(push){
       const m1=Math.min(g.hi,m*(1+ZOOM_FRAC*0.6));
-      put("sx",o.start,R2(g.bsx*m)); put("sx",o.end,R2(g.bsx*m1));
-      put("sy",o.start,R2(g.bsy*m)); put("sy",o.end,R2(g.bsy*m1));
+      put("sx",o.start,rs(g.bsx*m)); put("sx",o.end,rs(g.bsx*m1));
+      put("sy",o.start,rs(g.bsy*m)); put("sy",o.end,rs(g.bsy*m1));
     } else {
-      put("sx",o.start,R2(g.bsx*m));
-      put("sy",o.start,R2(g.bsy*m));
+      put("sx",o.start,rs(g.bsx*m));
+      put("sy",o.start,rs(g.bsy*m));
     }
   }
 
