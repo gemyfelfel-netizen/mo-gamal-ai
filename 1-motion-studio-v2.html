@@ -2758,7 +2758,7 @@ function drawChrome(ctx){
     });
     const st=objState(o,S.time);
     ctx.font="600 10.5px 'Cairo',sans-serif"; ctx.textAlign="center"; ctx.textBaseline="bottom";
-    const label=Math.round(st.w)+" × "+Math.round(st.h);
+    const label="\u2066"+Math.round(st.w)+" × "+Math.round(st.h)+"\u2069";
     const bx=(P[2][0]+P[3][0])/2, by=Math.max(P[2][1],P[3][1])+4;
     const wdt=ctx.measureText(label).width+12;
     ctx.fillStyle="rgba(10,11,15,.85)";
@@ -5767,7 +5767,7 @@ function buildLibrary(){
     const b=document.createElement("button"); b.className="card";
     b.style.padding="10px 6px";
     b.innerHTML='<div style="width:100%;height:42px;border-radius:6px;background:linear-gradient(135deg,#8b5cf6,#22d3ee);opacity:.85"></div>'+
-      '<span>'+(LANG==="ar"?tp.ar:tp.en)+'</span><span class="mini">'+tp.ratio[0]+'×'+tp.ratio[1]+'</span>';
+      '<span>'+(LANG==="ar"?tp.ar:tp.en)+'</span><span class="mini" dir="ltr">'+tp.ratio[0]+'×'+tp.ratio[1]+'</span>';
     b.onclick=()=>applyTemplate(tp.id);
     tg.appendChild(b);
   });
@@ -7556,8 +7556,8 @@ function openObjMenu(oid,cx,cy){
     menuItem("dup",ar?"تكرار":"Duplicate")+
     menuSep()+
     menuItem("split",ar?"تقسيم عند المؤشر":"Split here")+
-    menuItem("faster",ar?"أسرع ×2":"Faster ×2")+
-    menuItem("slower",ar?"أبطأ ÷2":"Slower ÷2")+
+    menuItem("faster",ar?"أسرع \u2066×2\u2069":"Faster \u2066×2\u2069")+
+    menuItem("slower",ar?"أبطأ \u2066÷2\u2069":"Slower \u2066÷2\u2069")+
     menuItem("reverse",ar?"عكس الاتجاه":"Reverse")+
     menuItem("freeze",ar?"تجميد الإطار":"Freeze frame")+
     menuSep()+
@@ -9231,7 +9231,7 @@ function openExportModal(){
     const f=clamp(parseFloat($("#exFrom").value)||0,0,S.proj.duration);
     let to=clamp(parseFloat($("#exTo").value)||0,0,S.proj.duration);
     if(to<=f) to=Math.min(S.proj.duration,f+0.2);
-    $("#exDur").textContent=fmtT(f)+" → "+fmtT(to);
+    $("#exDur").textContent="\u2066"+fmtT(f)+" → "+fmtT(to)+"\u2069";
     const len=$("#exLen"); if(len) len.textContent=r2(Math.max(0,to-f))+L2(" ث","s");
     scheduleMotionScan();
   };
