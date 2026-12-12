@@ -6681,10 +6681,21 @@ function openRig(){
     const sel=selObj();
     if(sel) rigBuild();
   }
-  const app=$("#app"); if(app&&app.dataset.mobtab==="lib") app.dataset.mobtab="insp";
+  /* On a phone the panels are bottom sheets and only one is on screen. Whichever tab the
+     visitor came from, the sheet they just asked for is the one that has to show - opened
+     from the stage or the timeline the rig button used to look dead, because the inspector
+     stayed shut and the pad sat below the screen. Done first, so nothing that throws while
+     the rig is built can skip it, and again after the render and the sheet transition. */
+  const showInsp=function(){
+    const a=$("#app"); if(!a) return;
+    const narrow=(window.matchMedia?window.matchMedia("(max-width:900px)").matches:window.innerWidth<=900);
+    if(narrow||a.dataset.mobtab==="lib") a.dataset.mobtab="insp";
+  };
+  showInsp();
   renderAll(true);
   const box=$("#rigDock");
-  if(box&&box.scrollIntoView) try{ box.scrollIntoView({block:"nearest"}); }catch(e){}
+  const intoView=function(){ if(box&&box.scrollIntoView) try{ box.scrollIntoView({block:"nearest"}); }catch(e){} };
+  showInsp(); intoView(); setTimeout(function(){ showInsp(); intoView(); },260);
   return !!box;
 }
 (function(){
@@ -12087,6 +12098,17 @@ rigWire=function(box){
         try{ rigBuild(); }catch(e){}
       }
       try{ renderAll(true); }catch(e){}
+      /* This path builds the rig without going through openRig, so it has to bring the
+         inspector sheet on screen itself - on a phone the pad sat below the viewport and
+         the button looked like it did nothing. */
+      const showInsp=function(){
+        const a=$("#app"); if(!a) return;
+        const narrow=(window.matchMedia?window.matchMedia("(max-width:900px)").matches:window.innerWidth<=900);
+        if(narrow||a.dataset.mobtab==="lib") a.dataset.mobtab="insp";
+        const bx=$("#rigDock");
+        if(bx&&bx.scrollIntoView){ try{ bx.scrollIntoView({block:"nearest"}); }catch(e){} }
+      };
+      showInsp(); setTimeout(showInsp,260);
       const box=$("#rigDock");
       if(!box) toast(MS_AR("الريج محتاج عنصر مختار","Rig needs a selected object"));
       else if(box.scrollIntoView){ try{ box.scrollIntoView({block:"nearest"}); }catch(e){} }
