@@ -1547,7 +1547,7 @@ const EASE_LIST=["linear","in","out","inout","back","elastic","bounce"];
 /* ---------------------------------------------------------- app state --- */
 const ASSETS = new Map();
 const IMGCACHE = new Map();
-const AUD = {buf:null, frames:null, fps:60, dur:0, peaks:null, ready:false};
+const AUD = {buf:null, frames:null, fps:60, dur:0, peaks:null, onsets:null, ready:false};
 
 const S = {
   proj:null, sel:null, time:0, playing:false, loop:false,
@@ -6950,6 +6950,16 @@ function renderTimeline(){
       const h=Math.max(1,pk*(bh-6));
       g.fillRect(x,(bh-h)/2,1,h);
     }
+    /* onset ticks: the marks a clip snaps to, so they have to be visible on the wave itself */
+    if(AUD.onsets&&AUD.onsets.length){
+      g.fillStyle="rgba(255,255,255,.55)";
+      const span=Math.max(0.001,a.outPoint-a.inPoint);
+      for(const t of AUD.onsets){
+        if(t<a.inPoint||t>a.outPoint) continue;
+        const x=Math.round((t-a.inPoint)/span*bw);
+        g.fillRect(x,0,1,bh);
+      }
+    }
   }
   placePlayhead();
   updateTopBtns();
@@ -7022,7 +7032,7 @@ $("#tlScroll").addEventListener("pointermove",e=>{
     const tr=o.kf[d.prop]; if(!tr) return;
     const k=tr[d.index]; if(!k) return;
     let nt=clamp(k.t+dx,0,S.proj.duration);
-    if(S.snapping) nt=Math.round(nt*20)/20;
+    if(S.snapping){ const so=snapOnset(nt); nt=(so!=null?so:Math.round(nt*20)/20); }
     k.t=r2(nt);
     tr.sort((a,b)=>a.t-b.t);
     d.index=tr.indexOf(k);
@@ -7030,16 +7040,16 @@ $("#tlScroll").addEventListener("pointermove",e=>{
   } else if(d.mode==="movebar"){
     const o=getObj(d.oid); const len=d.e0-d.s0;
     let ns=Math.max(0,d.s0+dx);
-    if(S.snapping) ns=Math.round(ns*20)/20;
+    if(S.snapping){ const so=snapOnset(ns); ns=(so!=null?so:Math.round(ns*20)/20); }
     o.start=r2(ns); o.end=r2(ns+len);
     renderTimeline(); renderStage();
   } else if(d.mode==="trim"){
     const o=getObj(d.oid);
     if(d.side==="l"){
-      let ns=clamp(d.s0+dx,0,d.e0-0.2); if(S.snapping) ns=Math.round(ns*20)/20;
+      let ns=clamp(d.s0+dx,0,d.e0-0.2); if(S.snapping){ const so=snapOnset(ns); ns=(so!=null?so:Math.round(ns*20)/20); }
       o.start=r2(ns);
     } else {
-      let ne=Math.max(d.s0+0.2,d.e0+dx); if(S.snapping) ne=Math.round(ne*20)/20;
+      let ne=Math.max(d.s0+0.2,d.e0+dx); if(S.snapping){ const so=snapOnset(ne); ne=(so!=null?so:Math.round(ne*20)/20); }
       o.end=r2(ne);
     }
     renderTimeline(); renderStage();
@@ -7252,7 +7262,35 @@ function computePeaks(ab,count){
     for(let j=s;j<e;j+=2){ const v=Math.abs(ch[j]); if(v>mx) mx=v; }
     out[i]=Math.min(1,mx*1.6);
   }
+  /* Onsets: the moments the sound actually starts something - a word, a beat, a hit. The timeline
+     snaps to these so a graphic can be lined up with a sentence instead of by eye. Kept next to the
+     peaks because they are computed from the same pass over the decoded audio. */
+  try{
+    const dur=ab.duration||1, times=[];
+    let mx=0; for(let i=0;i<out.length;i++) if(out[i]>mx) mx=out[i];
+    const thr=Math.max(0.10, mx*0.45);   // relative to this clip: speech is quiet, music is not
+    let last=-1;
+    for(let i=1;i<out.length-1;i++){
+      const v=out[i];
+      if(v>=thr && v>=out[i-1] && v>=out[i+1] && (i-last)>6){ times.push(i/out.length*dur); last=i; }
+    }
+    AUD.onsets=times;
+  }catch(e){ AUD.onsets=null; }
   return out;
+}
+/* the nearest audio onset to a time, within a few pixels at the current zoom */
+function snapOnset(t){
+  const a=S.proj.audio, on=AUD.onsets;
+  if(!a||!on||!on.length) return null;
+  const tol=8/Math.max(1,S.tpps);
+  let best=null, bd=1e9;
+  for(let i=0;i<on.length;i++){
+    const o=on[i];
+    if(o<a.inPoint-0.001||o>a.outPoint+0.001) continue;
+    const d=Math.abs(o-t);
+    if(d<bd){ bd=d; best=o; }
+  }
+  return (best!=null&&bd<=tol)?best:null;
 }
 /* --- FFT --- */
 const FFT_N=1024;
@@ -10101,7 +10139,7 @@ function wireEvents(){
 }
 
 /* debug/testing hook */
-window.__motion={get S(){return S;},ASSETS,AUD,addGL3D,GL3D,objFlatCanvas,draw3dLayer,project3d,objState,ADDONS,addAddon,artSVG,buildAddonsPane,addTextObj,addShapeObj,addSvgObj,addVizObj,addImageObj,
+window.__motion={get S(){return S;},snapOnset:snapOnset,get AUD(){return AUD;},ASSETS,AUD,addGL3D,GL3D,objFlatCanvas,draw3dLayer,project3d,objState,ADDONS,addAddon,artSVG,buildAddonsPane,addTextObj,addShapeObj,addSvgObj,addVizObj,addImageObj,
   renderStage,renderAll,drawScene,startPreview,openExportModal,exportVideoRec,exportGIF,gifBytes,
   pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
   evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount,
