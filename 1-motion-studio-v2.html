@@ -7765,7 +7765,11 @@ function paintMicCard(){
      recorded a minute ago in this session - the card says a new take will replace it. */
   const receipt=REC.project===S.proj&&REC.status&&(!REC.statusUntil||performance.now()<REC.statusUntil);
   const status=receipt?REC.status:(S.proj.audio?"recReplace":"recIdle");
-  card.dataset.rec=REC.project===S.proj?REC.phase:"idle";
+  /* the colour follows the line that is actually on the card, not the last phase: once an
+     error's receipt has expired the line is the neutral replace warning again and the card
+     must not stay red. */
+  const errStatus=/^rec(Denied|NoMic|Unsupported|Fail|Empty|Changed)$/.test(status);
+  card.dataset.rec=status==="recActive"?"recording":status==="recWaiting"?"waiting":errStatus?"error":"idle";
   b.disabled=REC.phase==="waiting";
   b.lastElementChild.textContent=t(active?"recStop":"recStart");
   $("#audRecStatus",card).textContent=t(status);
