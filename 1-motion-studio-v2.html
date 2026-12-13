@@ -1558,10 +1558,26 @@ function toast(msg){
   el.style.opacity="1"; el.style.transition="";
   el._t=setTimeout(()=>{el.style.opacity="0";el.style.transition="opacity .3s";setTimeout(()=>el.remove(),320)},2200);
 }
+/* Hand a blob to the browser and say only what actually happened. The page cannot know whether a
+   file reached the disk, so a failure sentence never claims it did not - it says the hand-off did
+   not happen and points at the downloads folder. Callers get the result so they can hold their own
+   success message back when the hand-off failed. */
 function download(blob,name){
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
-  document.body.appendChild(a); a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  if(!blob||!blob.size){
+    toast(L2("مفيش ملف أبعته — الحجم صفر. اتأكد إن فيه حاجة اتصدّرت الأول.",
+             "There is nothing to hand over - the file is empty. Check that something was produced first."),"err");
+    return {ok:false, why:"empty"};
+  }
+  try{
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+    return {ok:true};
+  }catch(e){
+    toast(L2("مقدرتش أبعتها للتنزيل — المتصفح رفض الخطوة. بص في مجلد التنزيلات، ولو مفيش حاجة جرّب تاني.",
+             "Could not hand it to the download - the browser refused the step. Check the downloads folder, and try again if nothing is there."),"err");
+    return {ok:false, why:String(e&&e.message||e)};
+  }
 }
 function fileToDataURL(file){
   return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); });
@@ -8316,9 +8332,9 @@ async function exportVideoRec(fmt,size,fps,setProg){
   const blob=new Blob(chunks,{type:rec.mimeType||mime});
   const ext=fmt==="mp4"?"mp4":"webm";
   const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"."+ext;
-  download(blob,name);
-  setProg(1,t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB");
-  toast(t("toastExported"));
+  const dlr=download(blob,name);
+  setProg(1,dlr.ok? t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB" : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
+  if(dlr.ok) toast(t("toastExported"));
   exBtn(false);
 }
 
@@ -8457,9 +8473,9 @@ async function exportGIF(size,fps,setProg){
   await new Promise(r=>setTimeout(r,20));
   const bytes=gifBytes({list,paletteSamples:samples.slice(0,60000)},gifW,gifH,Math.round(100/gifFps));
   const blob=new Blob([bytes],{type:"image/gif"});
-  download(blob,exportAsciiName("gif"));
-  setProg(1,t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB");
-  toast(t("toastExported"));
+  const dlr=download(blob,exportAsciiName("gif"));
+  setProg(1,dlr.ok? t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB" : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
+  if(dlr.ok) toast(t("toastExported"));
   exBtn(false);
 }
 /* ============================== BEAT DETECTION ==============================
@@ -9394,10 +9410,10 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         if(out==="aborted"){ setProg(0,t("expCancel")); return; }
         stats.attempts.push({mode:"stepped",mime:out.mime,painted:out.frames,delivered:out.frames,ok:true});
         console.info("[export] stepped", out.frames, "frames,", out.audio, "audio blocks, in", out.ms, "ms");
-        download(out.blob,exportAsciiName(canStepMp4?"mp4":"webm"));
+        const dlr=download(out.blob,exportAsciiName(canStepMp4?"mp4":"webm"));
         const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
-        setProg(1,t("expDone")+" · "+display);
-        toast(t("toastExported"));
+        setProg(1,dlr.ok? t("expDone")+" · "+display : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
+        if(dlr.ok) toast(t("toastExported"));
         return;
       }catch(e){
         console.warn("[export] stepped path failed", e&&e.message||e);
@@ -9429,11 +9445,11 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         console.info("[export] captured", tr.mode, tr.mime, "painted", stats.painted, "delivered", stats.delivered);
         cleanup();
         const asMp4=out.mime.indexOf("mp4")>=0;
-        download(out.blob,exportAsciiName(asMp4?"mp4":"webm"));
+        const dlr=download(out.blob,exportAsciiName(asMp4?"mp4":"webm"));
         const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
         const swapped=out.mime!==firstMime;
-        setProg(1,(swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display);
-        toast(t("toastExported"));
+        setProg(1,dlr.ok? (swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
+        if(dlr.ok) toast(t("toastExported"));
         return;
       }catch(e){
         last=e; cleanup();
@@ -9461,7 +9477,10 @@ function exportFramePNG(){
   c.width=pick.w; c.height=pick.h;
   msStillDraw(()=>_rawDrawFrame(c,S.time));
   const name=exportAsciiName("png","-"+Math.round(S.time*100)/100+"s");
-  c.toBlob(b=>{ if(b) download(b,name); toast(L2("اتصدّر الإطار","Frame exported")); },"image/png");
+  c.toBlob(b=>{
+    if(!b){ toast(L2("الإطار ماطلعش — الصورة فاضية. جرّب تاني.","The frame did not come out - the image was empty. Try again."),"err"); return; }
+    const dl=download(b,name); if(dl.ok) toast(L2("اتصدّر الإطار","Frame exported"));
+  },"image/png");
 }
 
 function openExportModal(){
@@ -10050,8 +10069,8 @@ function downloadPluginTemplate(){
   const src='/* MO GAMAL Motion Studio - example plugin\n   Save this file and load it from الخصائص → أضف بلجن من الجهاز.\n   A plugin runs inside the page, so only load files you trust. */\n'+
 '// For a quick test, edit the "تمايل" effect amount in the effects pane after loading.\n'+
 'MOGAMAL.plugin({\n  id: "example-pack",\n  name: "حزمة مثال",\n  version: "1.0",\n  author: "MO GAMAL",\n  effects: [{\n    id: "swing",\n    name: "تمايل",\n    params: [{key:"amt", label:"المقدار", min:0, max:45, step:1, def:12},\n             {key:"speed", label:"السرعة", min:0.2, max:6, step:0.1, def:3}],\n    apply: function(st, time, s){\n      var a=(s.amt===undefined?12:s.amt), sp=(s.speed===undefined?3:s.speed);\n      st.rot += Math.sin(time*sp)*a;\n    }\n  }],\n  presets: [{\n    name: "نبضة سريعة",\n    keys: [{prop:"sx",t:0,v:0.6,e:"back"},{prop:"sx",t:0.35,v:1.12,e:"out"},{prop:"sx",t:0.7,v:1,e:"inout"},\n           {prop:"sy",t:0,v:0.6,e:"back"},{prop:"sy",t:0.35,v:1.12,e:"out"},{prop:"sy",t:0.7,v:1,e:"inout"}]\n  }],\n  shapes: [{\n    name: "نجمة",\n    svg: \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 5 61 38 96 38 68 58 79 92 50 71 21 92 32 58 4 38 39 38Z" fill="#22d3ee"/></svg>\'\n  }]\n});\n';
-  download(new Blob([src],{type:"text/javascript"}),"mogamal-plugin-example.js");
-  toast(LANG==="ar"?"نزّل الملف · عدّله وارجع حمّله":"Example downloaded - edit it and load it back");
+  const dlr=download(new Blob([src],{type:"text/javascript"}),"mogamal-plugin-example.js");
+  if(dlr.ok) toast(LANG==="ar"?"نزّل الملف · عدّله وارجع حمّله":"Example downloaded - edit it and load it back");
 }
 
 /* ---------- top-bar entry ---------- */
@@ -10534,8 +10553,8 @@ async function saveProjectFile(){
       if(blob) asset.src=await fileToDataURL(blob);
       return asset;
     }));
-    download(new Blob([JSON.stringify(proj)],{type:"application/json"}),name);
-    toast(t("toastSaved"));
+    const dlr=download(new Blob([JSON.stringify(proj)],{type:"application/json"}),name);
+    if(dlr.ok) toast(t("toastSaved"));
   }catch(e){ toast(L2("تعذر حفظ المشروع بالوسائط. تأكد إن الملفات لسه موجودة.","Could not save the project with its media. Check that the source files are still available.")); }
   finally{ button.disabled=false; }
 }
