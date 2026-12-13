@@ -5362,7 +5362,7 @@ function buildDrawFrames(){
 
   $$("#dFrames .dframe").forEach(el=>{ el.onclick=()=>dfSelect(+el.dataset.fi); });
   d.frames.forEach((f,i)=>{
-    const cv=box.querySelector('[data-th="'+i+'"]');
+    const cv=msBoxQ(box,'[data-th="'+i+'"]');
     if(cv) dfThumb(f,cv);
   });
   $("#dOnion").onclick=()=>{ DRAW.onion=!DRAW.onion; buildDrawFrames(); drawPaint(); toast(t("dOnionHint")); };
@@ -6647,7 +6647,7 @@ function rigWire(box){
     sl.oninput=()=>{
       const i=+sl.dataset.i, bo=RIG.bones[i]; const o=getObj(bo.id); if(!o) return;
       addKf(o,"rigAng",S.time,+sl.value);
-      const v=box.querySelector('.rigv[data-i="'+i+'"]'); if(v) v.textContent=sl.value+"°";
+      const v=msBoxQ(box,'.rigv[data-i="'+i+'"]'); if(v) v.textContent=sl.value+"°";
       renderStage();
     };
     sl.onchange=()=>{ pushHistory(); renderTimeline(); };
@@ -11392,6 +11392,11 @@ function msImportSection(){
 }
 
 /* ---------------- docked scene tools ---------------- */
+/* A group the popover module moves into #msPop is no longer inside the pane element it was
+   built from, so a lookup scoped to that element comes back null and the handler dies on
+   the first .value. Resolve from the document when the pane no longer holds it. */
+function msBoxQ(box,sel){ return (box&&box["querySelector"](sel))||document.querySelector(sel); }
+function msBoxQA(box,sel){ const r=box?box["querySelectorAll"](sel):[]; return r.length?r:document.querySelectorAll(sel); }
 function msToolsHTML(){
   const sc=msShake();
   const o=selObj();
@@ -11433,18 +11438,18 @@ function msWireTools(box){
   if(!box) return;
   const sc=msShake();
   const o=selObj();
-  const sw=box.querySelector('[data-ms="shake"]');
+  const sw=msBoxQ(box,'[data-ms="shake"]');
   if(sw) sw.onclick=()=>{ sc.on=!sc.on; pushHistory(); renderAll(true); };
-  box.querySelectorAll("[data-msn]").forEach(el=>{
+  msBoxQA(box,'[data-msn]').forEach(el=>{
     el.oninput=()=>{
       sc[el.dataset.msn]=+el.value;
-      const v=box.querySelector(el.dataset.msn==="intensity"?"#msIv":el.dataset.msn==="speed"?"#msSv":"#msBv");
+      const v=msBoxQ(box,el.dataset.msn==="intensity"?"#msIv":el.dataset.msn==="speed"?"#msSv":"#msBv");
       if(v) v.textContent=r2(+el.value);
       renderStage();
     };
     el.onchange=()=>pushHistory();
   });
-  const fk=box.querySelector("#msFxKind"), fb=box.querySelector("#msFxBlend");
+  const fk=msBoxQ(box,"#msFxKind"), fb=msBoxQ(box,"#msFxBlend");
   const sel=()=>selObj();
   if(fk) fk.onchange=()=>{
     const o2=sel();
@@ -11454,19 +11459,19 @@ function msWireTools(box){
     const o2=sel();
     if(o2&&o2.fxLayer){ o2.blend=fb.value; pushHistory(); renderStage(); toast(MS_AR("اتغير المزج · ","Blend · ")+fb.value); }
   };
-  const add=box.querySelector("#msFxAdd");
+  const add=msBoxQ(box,"#msFxAdd");
   if(add) add.onclick=()=>{
-    const o2=msAddFxLayer(box.querySelector("#msFxKind").value);
-    const bl=box.querySelector("#msFxBlend");
+    const o2=msAddFxLayer(msBoxQ(box,"#msFxKind").value);
+    const bl=msBoxQ(box,"#msFxBlend");
     if(o2&&bl){ o2.blend=bl.value; renderStage(); }
   };
-  const del=box.querySelector("#msFxDel");
+  const del=msBoxQ(box,"#msFxDel");
   if(del) del.onclick=()=>{ if(o&&o.fxLayer){ deleteObj(o.id); } };
-  const amt=box.querySelector("#msFxAmt");
-  if(amt) amt.oninput=()=>{ if(o&&o.fxLayer){ o.amount=+amt.value; const v=box.querySelector("#msFxAmtV"); if(v) v.textContent=r2(+amt.value); renderStage(); } };
-  const fit=box.querySelector("#msFit");
+  const amt=msBoxQ(box,"#msFxAmt");
+  if(amt) amt.oninput=()=>{ if(o&&o.fxLayer){ o.amount=+amt.value; const v=msBoxQ(box,"#msFxAmtV"); if(v) v.textContent=r2(+amt.value); renderStage(); } };
+  const fit=msBoxQ(box,"#msFit");
   if(fit) fit.onclick=()=>{ const t=selObj(); if(t&&t.type==="text"){ pushHistory(); msFitText(t); renderAll(true); toast(MS_ar("اتظبط الحجم","Fitted")); } };
-  const cnt=box.querySelector("#msCount");
+  const cnt=msBoxQ(box,"#msCount");
   if(cnt) cnt.onclick=()=>{
     const t=selObj(); if(!t||t.type!=="text") return;
     pushHistory();
@@ -11474,12 +11479,12 @@ function msWireTools(box){
     renderAll(true);
   };
   ["msCFrom","msCTo","msCDur"].forEach(id=>{
-    const el=box.querySelector("#"+id); if(!el) return;
+    const el=msBoxQ(box,"#"+id); if(!el) return;
     el.oninput=()=>{
       const t=selObj(); if(!t||!t.counter) return;
       if(id==="msCFrom") t.counter.from=+el.value;
       else if(id==="msCTo") t.counter.to=+el.value;
-      else { t.counter.dur=+el.value; const v=box.querySelector("#msCDurV"); if(v) v.textContent=r2(+el.value)+"s"; }
+      else { t.counter.dur=+el.value; const v=msBoxQ(box,"#msCDurV"); if(v) v.textContent=r2(+el.value)+"s"; }
       renderStage();
     };
     el.onchange=()=>pushHistory();
@@ -12045,7 +12050,7 @@ rigWire=function(box){
       const i=+pv.dataset.piv;
       RIG2.pivotIdx=(RIG2.pivotIdx===i)?-1:i;
       box.querySelectorAll("[data-piv]").forEach(b=>b.classList.toggle("on",+b.dataset.piv===RIG2.pivotIdx));
-      const hint=box.querySelector("#pivHint");
+      const hint=msBoxQ(box,"#pivHint");
       renderStage();
       if(RIG2.pivotIdx>=0) toast(MS_AR("اسحب المفصل على الاستيج","Drag the pivot on the stage"));
       return;
@@ -12066,7 +12071,7 @@ rigWire=function(box){
       const i=+t.dataset.i, b=RIG.bones[i]; if(!b) return;
       const o=getObj(b.id); if(!o) return;
       addKf(o,"rigAng",S.time,+t.value);
-      const v=box.querySelector('.rigv[data-i="'+i+'"]'); if(v) v.textContent=t.value+"°";
+      const v=msBoxQ(box,'.rigv[data-i="'+i+'"]'); if(v) v.textContent=t.value+"°";
       renderStage(); return;
     }
     if(t.classList&&t.classList.contains("rigk")){
@@ -12765,7 +12770,7 @@ document.addEventListener("click",(e)=>{
           (isPhone()&&k.ez?'<button class="sbtn" id="ezToggle">'+(showGraph?T("اطوي المنحنى","Hide curve"):T("اعرض المنحنى","Show curve"))+'</button>':'')+
         '</div>';
     }
-    const btns=box.querySelector(".btns");
+    const btns=msBoxQ(box,".btns");
     if(btns) box.insertBefore(row,btns); else box.appendChild(row);
     if(!k||!nx) return;
 
