@@ -12392,7 +12392,7 @@ function renderAll(){
   $('#btnSnap').onclick=()=>{ snapOn=!snapOn; $('#btnSnap').classList.toggle('active',snapOn); toast(snapOn?'المحاذاة التلقائية مفعّلة':'المحاذاة التلقائية متوقفة'); };
   (function beatToggle(){
     const base=$('#btnSnap'); if(!base || !base.parentNode) return;
-    try{ beatSnapOn = lsGet('beatSnap')==='1'; }catch(e){ beatSnapOn=false; }
+    try{ beatSnapOn = lsGet('beatSnap')!=='0'; }catch(e){ beatSnapOn=true; }
     const b=document.createElement('button');
     b.className='tbtn'+(beatSnapOn?' active':''); b.id='btnBeatSnap';
     b.title='السناب على ضربات الصوت — يحتاج «احسب الضربات» من لوحة الأدوات أول';
