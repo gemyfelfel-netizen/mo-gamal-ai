@@ -13078,11 +13078,28 @@ document.addEventListener("click",(e)=>{
     const t=list[i]; list[i]=list[j]; list[j]=t;
     scSwitch(j);
   }
-  function scSet(k,v){
+  /* Typing in the scene workspace has to survive the keystroke: rebuilding the panel on
+     every input replaces the field the visitor is typing into, so the caret dies after one
+     character. Live mode updates the model and repaints the stage only; the commit - one
+     history entry, one panel rebuild - happens on change/blur. */
+  function scSet(k,v,live){
     const sc=scNow(); if(!sc) return;
     if(k==="duration_sec"){ v=Math.max(1,Math.min(600,Math.round(+v||1))); sc.duration_sec=v; S.proj.duration=v; }
     else sc[k]=v;
-    pushHistory(); renderAll(true); scRender();
+    if(live){ try{ renderStage(); }catch(e){} return; }
+    pushHistory(); renderAll(true);
+    /* Commit without rebuilding the panel: a rebuild replaces the field the visitor has just
+       left, which swallows the click that moved them on to the next field. Refresh the card
+       list and the scene strip in place instead. */
+    try{ const box=document.getElementById("scListBox"); if(box) box.innerHTML=scCardsHTML(scList(),scIx()); }catch(e){}
+    try{ if(typeof seqBar==="function") seqBar(); }catch(e){}
+  }
+  function scCardsHTML(list,i){
+    return list.map((s,k)=>
+      '<div class="sccard'+(k===i?" on":"")+'" data-sc="'+k+'">'+
+        '<b>'+(k+1)+'</b><div class="scmeta"><span>'+(esc(s.heading||L("من غير عنوان","untitled")))+'</span>'+
+        '<i>'+(s.duration_sec||10)+L(" ث · ","s · ")+esc(t("scTr_"+(s.transition||"cut")))+((s.transition&&s.transition!=="cut")?(" "+(s.transition_sec||0.5)+"s"):"")+'</i></div>'+
+      '</div>').join("");
   }
 
   /* ---------- transitions (drawn over the stage during the first beat of a scene) ---------- */
@@ -13108,11 +13125,7 @@ document.addEventListener("click",(e)=>{
   function scRender(){
     const v=document.getElementById("wsScene"); if(!v) return;
     const list=scList(), i=scIx(), sc=scNow();
-    const cards=list.map((s,k)=>
-      '<div class="sccard'+(k===i?" on":"")+'" data-sc="'+k+'">'+
-        '<b>'+(k+1)+'</b><div class="scmeta"><span>'+(esc(s.heading||L("من غير عنوان","untitled")))+'</span>'+
-        '<i>'+(s.duration_sec||10)+L(" ث · ","s · ")+esc(t("scTr_"+(s.transition||"cut")))+((s.transition&&s.transition!=="cut")?(" "+(s.transition_sec||0.5)+"s"):"")+'</i></div>'+
-      '</div>').join("");
+    const cards=scCardsHTML(list,i);
     const tOpts=TIMES.map(k=>'<option value="'+k+'"'+(sc.time_of_day===k?" selected":"")+'>'+(k?esc(t(k)):L("— اختار —","— pick —"))+'</option>').join("");
     const trOpts=TRANS.map(o=>'<option value="'+o[0]+'"'+(sc.transition===o[0]?" selected":"")+'>'+esc(t(o[1]))+'</option>').join("");
     const dl=(sc.dialogue||[]).map((d,k)=>'<div class="scrow"><input class="scin" data-dl="'+k+'" data-f="speaker" value="'+esc(d.speaker||"")+'" placeholder="'+esc(t("scSpeaker"))+'">'+
@@ -13165,13 +13178,18 @@ document.addEventListener("click",(e)=>{
     q("#scUp").onclick=()=>scMove(-1);
     q("#scDown").onclick=()=>scMove(1);
     v.querySelectorAll(".sccard").forEach(c=>c.onclick=()=>scSwitch(+c.dataset.sc));
-    const bind=(id,key,ev)=>{ const el=q(id); if(!el) return; el[ev||"oninput"]=()=>scSet(key,el.value); };
+    const bind=(id,key,ev)=>{ const el=q(id); if(!el) return;
+      if(ev==="onchange"){ el.onchange=()=>scSet(key,el.value); return; }
+      el.oninput=()=>scSet(key,el.value,true);
+      el.onchange=()=>scSet(key,el.value);
+    };
     bind("#scHeading","heading"); bind("#scLocation","location");
     bind("#scSummary","summary"); bind("#scPrompt","visual_prompt");
     bind("#scDur","duration_sec","onchange");
     q("#scTime").onchange=()=>scSet("time_of_day",q("#scTime").value);
     q("#scTr").onchange=()=>scSet("transition",q("#scTr").value);
-    const ts=q("#scTrSec"); if(ts) ts.oninput=()=>{ const v=Math.max(0.1,Math.min(2,+ts.value||0.5)); scSet("transition_sec",v); };
+    const ts=q("#scTrSec"); if(ts){ ts.oninput=()=>{ const v=Math.max(0.1,Math.min(2,+ts.value||0.5)); scSet("transition_sec",v,true); };
+      ts.onchange=()=>{ const v=Math.max(0.1,Math.min(2,+ts.value||0.5)); scSet("transition_sec",v); }; }
     q("#scAddDl").onclick=()=>{ const sc=scNow(); sc.dialogue.push({speaker:"",line:""}); pushHistory(); scRender(); };
     q("#scAddSb").onclick=()=>{ const sc=scNow(); sc.storyboard.push(""); pushHistory(); scRender(); };
     v.querySelectorAll("[data-dl]").forEach(el=>{
