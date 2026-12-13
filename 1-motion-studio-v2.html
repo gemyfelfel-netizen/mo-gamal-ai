@@ -4780,7 +4780,7 @@ Object.assign(STR.ar,{
   dExport:"تصدير الرسم", dSvg:"SVG (فيكتور)", dPng:"PNG (صورة)",
   dHint:"ارسم بالماوس أو بإصبعك · اقفل قلم التحديد بالضغط على أول نقطة · الرسمة بتتحوّل عنصر في التايملاين",
   dBack:"رجوع للرسوم المتحركة", dLayerN:"طبقة", dSelHint:"اختار خط الأول",
-  dClearAll:"امسح كل الرسم", dCleared:"اتمسح", dDblHint:"دبل كليك أو Enter عشان تخلّص قلم التحديد"
+  dClearAll:"امسح كل الرسم", dClearAllArm:"متأكد؟ دوس تاني", dClearArmHint:"دوس تاني على نفس الزرار لو عايز تمسح كل الرسم", dCleared:"اتمسح", dDblHint:"دبل كليك أو Enter عشان تخلّص قلم التحديد"
 });
 Object.assign(STR.en,{
   wsT:"Workspace", ws_motion:"Motion graphics", ws_draw:"Draw studio",
@@ -4795,7 +4795,7 @@ Object.assign(STR.en,{
   dExport:"Export drawing", dSvg:"SVG (vector)", dPng:"PNG (image)",
   dHint:"Draw with the mouse or your finger · close the pen by tapping the first point · the drawing becomes a timeline object",
   dBack:"Back to motion graphics", dLayerN:"Layer", dSelHint:"Select a stroke first",
-  dClearAll:"Clear all drawing", dCleared:"Cleared", dDblHint:"Double-click or Enter to finish the pen"
+  dClearAll:"Clear all drawing", dClearAllArm:"Sure? press again", dClearArmHint:"Press the same button again to clear the whole drawing", dCleared:"Cleared", dDblHint:"Double-click or Enter to finish the pen"
 });
 
 const WS_LIST=["motion","draw"];
@@ -4938,9 +4938,21 @@ function buildDrawSide(){
   };
   $("#dExpSvg").onclick=drawExportSvg;
   $("#dExpPng").onclick=drawExportPng;
+  /* One click on a touchscreen should not wipe a drawing. The first press arms the button
+     and says so; a second press within four seconds clears; otherwise it disarms itself. */
+  let dClearArm=0;
+  const dClearBtn=()=>$("#dClearAll");
+  const dDisarm=()=>{ const b=dClearBtn(); if(b){ b.classList.remove("arm"); b.textContent=t("dClearAll"); } };
   $("#dClearAll").onclick=()=>{
-    const d=drawData();
     if(!drawStrokeCount()) return;
+    if(!dClearArm){
+      const b=dClearBtn(); if(b){ b.classList.add("arm"); b.textContent=t("dClearAllArm"); }
+      toast(t("dClearArmHint"));
+      dClearArm=setTimeout(()=>{ dClearArm=0; dDisarm(); },4000);
+      return;
+    }
+    clearTimeout(dClearArm); dClearArm=0; dDisarm();
+    const d=drawData();
     d.layers.forEach(l=>l.strokes=[]);
     DRAW.sel=null; pushHistory(); buildDrawLayers(); drawPaint(); toast(t("dCleared"));
   };
@@ -13086,7 +13098,20 @@ document.addEventListener("click",(e)=>{
     const sc=scNow(); if(!sc) return;
     if(k==="duration_sec"){ v=Math.max(1,Math.min(600,Math.round(+v||1))); sc.duration_sec=v; S.proj.duration=v; }
     else sc[k]=v;
-    if(live){ try{ renderStage(); }catch(e){} return; }
+    if(live){
+      try{ renderStage(); }catch(e){}
+      /* the card in the left list has to mirror what is being typed, not wait for the blur:
+         repaint that list in place - the fields live outside it, so they keep focus - and
+         rebind its cards because their nodes are new */
+      try{
+        const box=document.getElementById("scListBox");
+        if(box){
+          box.innerHTML=scCardsHTML(scList(),scIx());
+          box.querySelectorAll(".sccard").forEach(c=>c.onclick=()=>scSwitch(+c.dataset.sc));
+        }
+      }catch(e){}
+      return;
+    }
     pushHistory(); renderAll(true);
     /* Commit without rebuilding the panel: a rebuild replaces the field the visitor has just
        left, which swallows the click that moved them on to the next field. Refresh the card
@@ -13095,6 +13120,7 @@ document.addEventListener("click",(e)=>{
     try{ if(typeof seqBar==="function") seqBar(); }catch(e){}
   }
   function scCardsHTML(list,i){
+    if(!list||!list.length) return "";
     return list.map((s,k)=>
       '<div class="sccard'+(k===i?" on":"")+'" data-sc="'+k+'">'+
         '<b>'+(k+1)+'</b><div class="scmeta"><span>'+(esc(s.heading||L("من غير عنوان","untitled")))+'</span>'+
