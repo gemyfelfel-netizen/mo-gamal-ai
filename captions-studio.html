@@ -381,7 +381,7 @@ body{
     <div class="logo">M</div>
     <h2>MO GAMAL</h2>
     <p data-i18n="gateLine">اكتب كلمة السر عشان تدخل استوديو الكابشن.</p>
-    <input id="gpass" type="password" placeholder="كلمة السر" autocomplete="current-password">
+    <input id="gpass" type="password" placeholder="كلمة السر" data-i18n-ph="gpassPh" autocomplete="current-password">
     <button class="btn pri" id="gbtn"><span data-i18n="login">دخول</span></button>
     <div class="gerr" id="gerr"></div>
   </div>
@@ -1455,6 +1455,7 @@ async function exportVideo() {
 const LANG_KEY = "ais.lang.v1";
 const STR = {
   ar: {
+    gpassPh: "كلمة السر",
     splitDone: "اتقسمت على {n} كلمات.",
     videoReady: "الفيديو جاهز ({dur}). دوس «اكتب الكابشن تلقائي».",
     listenPart: "بسمع الصوت… جزء {i} من {n}",
@@ -1475,6 +1476,23 @@ const STR = {
     restored: "رجّعت شغلك اللي قبل كده ({n} كابشن). ارفع نفس الفيديو."
   },
   en: {
+    "بوب": "Pop",
+    "زوم": "Zoom",
+    "من تحت": "From below",
+    "من الجنب": "From the side",
+    "لفّة": "Spin",
+    "كتابة": "Typing",
+    "رجّة": "Shake",
+    "ظهور": "Fade in",
+    "كشف": "Reveal",
+    "أوفرباك": "Overshoot",
+    "ناعم": "Smooth",
+    "سريع": "Fast",
+    "مطاطي": "Elastic",
+    "نطة": "Bounce",
+    "داخل/خارج": "In/out",
+    "مستقيم": "Linear",
+    "gpassPh": "Password",
     "كلمة كلمة": "Word by word",
     "هيرموزي": "Hormozi",
     "كاريوكي": "Karaoke",
