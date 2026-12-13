@@ -1627,7 +1627,11 @@ function snapValue(t, excludeId){
       const rec=WAVES.get(m.id); const ons=rec&&rec.onsets; if(!ons||!ons.length) continue;
       const sp=c.speed||1, ip=c.inPoint||0, lo=c.start-thr, hi=c.start+c.duration+thr;
       if(t<lo-0.25 || t>hi+0.25) continue;
-      for(const on of ons){ const v=c.start+(on-ip)/sp; if(v>=lo && v<=hi) cands.push(v); }
+      for(const on of ons){
+        const lt=mediaTimeToLocal(c, on);
+        const v=(lt!=null) ? (c.start+lt) : (c.start+(on-ip)/sp);
+        if(v>=lo && v<=hi) cands.push(v);
+      }
     }
   }
   let best=null, bd=thr;
@@ -5620,9 +5624,13 @@ function paintWave(cv, c, m){
   const N=rec.peaks.length, dur=rec.dur||m.duration||1;
   const dt=1/pps;
   let st=(c.inPoint||0);
+  /* the same accumulation drives the waveform and the onset ticks, so a speed ramp cannot make the
+     ticks drift against the picture; the table is kept so the snapper can invert it */
+  const map=new Float32Array(W+1);
   g.fillStyle='rgba(125,211,252,.8)';
   for(let x=0;x<W;x++){
     const local=(x+0.5)*dt;
+    map[x]=st;
     if(st>=0 && st<=dur){
       const idx=Math.min(N-1, Math.max(0, Math.round(st/dur*(N-1))));
       const v=rec.peaks[idx];
@@ -5632,15 +5640,32 @@ function paintWave(cv, c, m){
     const sp=(typeof speedAt==='function') ? (speedAt(c, Math.min(c.duration, local))||1) : (c.speed||1);
     st += dt*sp;
   }
+  map[W]=st;
+  c.__mediaAtX={pps:pps, arr:map, w:W};
   const ons=rec.onsets;
   if(ons && ons.length){
-    const ip=c.inPoint||0, sp2=c.speed||1, th=Math.max(3, Math.round(H*0.22));
+    const th=Math.max(3, Math.round(H*0.22));
     g.fillStyle='rgba(255,212,121,.9)';
     for(const on of ons){
-      const x=Math.round((on-ip)/sp2*pps);
+      const lt=mediaTimeToLocal(c, on);
+      if(lt==null) continue;
+      const x=Math.round(lt*pps);
       if(x>=0 && x<W) g.fillRect(x,0,1,th);
     }
   }
+}
+/* media time -> clip-local time, using the table paintWave built from the same speed integration */
+function mediaTimeToLocal(c, on){
+  const map=c && c.__mediaAtX;
+  if(!map || !map.arr || !map.w) return null;
+  if(Math.abs(map.pps-pps)>1e-9) return null;      /* drawn at another zoom; the next paint refreshes it */
+  const a=map.arr, W=map.w;
+  if(!(on>=a[0]) || on>a[W]) return null;
+  let lo=0, hi=W;
+  while(lo<hi){ const mid=(lo+hi)>>1; if(a[mid]<on) lo=mid+1; else hi=mid; }
+  const i=Math.max(1,lo), t0=a[i-1], t1=a[i];
+  const f=(t1>t0)?(on-t0)/(t1-t0):0;
+  return (i-1+f)/pps;
 }
 
 /* ================= razor / cut marker ================= */
@@ -7362,7 +7387,9 @@ function gifBytes(w,h,frames,delayCs,loop){
   for(const c of chunks){ out.set(c,off); off+=c.length; }
   return out;
 }
-const GIF_MAXSIDE=480, GIF_FPS=12, GIF_MAXSEC=15;
+/* GIF stores the delay in whole centiseconds. 8 cs is 12.5 fps, so frames are sampled at 12.5 fps
+   rather than 12: the file then lasts exactly the span he asked for instead of running 4% fast. */
+const GIF_MAXSIDE=480, GIF_DELAY_CS=8, GIF_FPS=100/GIF_DELAY_CS, GIF_MAXSEC=15;
 function gifDims(){
   const ar=(P.width||1920)/(P.height||1080);
   let w=P.width||1920, h=P.height||1080;
@@ -7379,6 +7406,7 @@ function gifGrabCanvas(){
 }
 /* one frame encoded and multiplied: rough, but it tells him 2 MB from 40 MB */
 function gifEstimate(from,to){
+  const back=cur;
   try{
     const d=gifDims();
     renderFrame(Math.max(0,from||0));
@@ -7386,8 +7414,9 @@ function gifEstimate(from,to){
     const one=gifLzw(gifIndices(g.getImageData(0,0,w,h).data,w,h),8).length;
     const span=Math.min(GIF_MAXSEC, Math.max(0.2,(to||duration())-(from||0)));
     const frames=Math.max(1, Math.round(span*GIF_FPS));
-    return {mb:(one*frames*0.8)/1048576, frames:frames, w:w, h:h, span:span};
+    return {mb:(one*frames*0.8)/1048576, frames:frames, w:w, h:h, span:span, dur:frames*GIF_DELAY_CS/100};
   }catch(e){ return null; }
+  finally{ try{ renderFrame(back); }catch(e){} }
 }
 function gifEstimateLine(){
   const el=$('#exGifEst'); if(!el) return;
@@ -7395,7 +7424,7 @@ function gifEstimateLine(){
   let to=parseFloat(($('#exTo')||{}).value); if(!isFinite(to)||to<=from) to=duration();
   const e=gifEstimate(from,to);
   if(!e){ el.textContent='مش قادر أقدّر الحجم دلوقتي'; return; }
-  el.textContent='≈ '+e.mb.toFixed(1)+' ميجا · '+e.frames+' إطار · '+e.w+'×'+e.h+' · '+e.span.toFixed(1)+' ثانية'+(e.span<((to||0)-(from||0))?' (أقصى '+GIF_MAXSEC+' ثانية)':'');
+  el.textContent='≈ '+e.mb.toFixed(1)+' ميجا · '+e.frames+' إطار · '+e.w+'×'+e.h+' · '+GIF_FPS.toFixed(1)+' إطار/ث · مدة الملف '+e.dur.toFixed(1)+' ثانية'+(e.span<((to||0)-(from||0))?' (أقصى '+GIF_MAXSEC+' ثانية)':'');
 }
 async function runGifExport(opts){
   if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
@@ -7420,7 +7449,7 @@ async function runGifExport(opts){
       frames.push(gifIndices(g.getImageData(0,0,d.w,d.h).data,d.w,d.h));
       const tx=$('#gifProgTxt'); if(tx) tx.textContent=(i+1)+'/'+n;
     }
-    const bytes=gifBytes(d.w,d.h,frames,Math.round(100/GIF_FPS),true);
+    const bytes=gifBytes(d.w,d.h,frames,GIF_DELAY_CS,true);
     const blob=new Blob([bytes],{type:'image/gif'});
     if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
     EXPORT.blob=blob; EXPORT.url=URL.createObjectURL(blob);
@@ -7431,7 +7460,7 @@ async function runGifExport(opts){
       '<div style="display:flex;flex-direction:column;gap:10px">'+
         '<img src="'+EXPORT.url+'" style="width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:8px">'+
         '<div style="font-size:12.5px;font-weight:600;color:#ffd479">الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.</div>'+
-        '<div style="font-size:11.5px;color:var(--muted)" dir="ltr">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+d.w+'×'+d.h+' — '+GIF_FPS+' fps — '+frames.length+' إطار</div>'+
+        '<div style="font-size:11.5px;color:var(--muted)" dir="ltr">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+d.w+'×'+d.h+' — '+GIF_FPS.toFixed(1)+' fps — '+frames.length+' إطار — '+(frames.length*GIF_DELAY_CS/100).toFixed(2)+'s</div>'+
         (capped?'<div style="font-size:11.5px;color:#fca5a5">GIF بيقف عند '+GIF_MAXSEC+' ثانية — اتصدّر من '+from.toFixed(1)+' لـ '+to.toFixed(1)+' بس. لو محتاج أطول، اصدّر أجزاء.</div>':'')+
       '</div>',
       footer:[{label:'إغلاق',onClick:c=>c()},
@@ -7439,7 +7468,10 @@ async function runGifExport(opts){
   }catch(e){
     closeAllModals();
     try{ vsFailModal('حصل خطأ أثناء تصدير GIF: '+((e&&e.message)||e)); }catch(_){ toast('تعذر تصدير GIF','err'); }
-  }finally{ EXPORT.running=false; }
+  }finally{
+    EXPORT.running=false;
+    try{ renderFrame(cur); }catch(e){}
+  }
 }
 function exportFormatList(){
   const list=exportFormats().slice();
@@ -10005,7 +10037,7 @@ async function aiOnsets(){
     toast(why+' في المقطع ده — السناب على الضربات اتفضل مقفول.','err');
     return;
   }
-  toast('لقت '+ons.length+' ضربة — السناب على الضربات بقى شغال، شغّله من التايم لاين جنب السناب العادي.','ok');
+  toast('لقت '+ons.length+' ضربة — الضربات جاهزة، والسناب على الضربات بقى متاح. شغّله من التايم لاين جنب زر السناب العادي.','ok');
   renderTimeline();
 }
 function aiChroma(){
@@ -12175,7 +12207,7 @@ function renderAll(){
     const b=document.createElement('button');
     b.className='tbtn'+(beatSnapOn?' active':''); b.id='btnBeatSnap';
     b.title='السناب على ضربات الصوت — يحتاج «احسب الضربات» من لوحة الأدوات أول';
-    b.textContent='سناب الضربات';
+    b.textContent='السناب على الضربات';
     b.onclick=()=>{
       beatSnapOn=!beatSnapOn;
       try{ lsSet('beatSnap', beatSnapOn?'1':'0'); }catch(e){}
