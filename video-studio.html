@@ -5153,7 +5153,7 @@ function hoConsumed(){
   try{ const a=JSON.parse(lsGet(HO_USED_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
 }
 function hoMarkConsumed(id){
-  try{ const a=hoConsumed(); if(a.indexOf(id)<0){ a.push(id); lsSet(HO_USED_KEY, JSON.stringify(a.slice(-200))); } }catch(e){}
+  try{ const a=hoConsumed(); if(a.indexOf(id)<0){ a.push(id); const w=lsSet(HO_USED_KEY, JSON.stringify(a.slice(-200))); return !!w; } return true; }catch(e){ return false; }
 }
 function hoNewId(){
   const r=Math.random().toString(36).slice(2,8);
@@ -5318,6 +5318,7 @@ async function sendClipToStudio(clip, targetId){
   const name = m.name || (kind+'-'+Date.now());
   const ok=await hoSend(kind, name, m.mime||blob.type||'', blob, 'من مشروع: '+(P.name||'بدون اسم'));
   if(ok){ toast('تم الإرسال إلى '+hoPageLabel(targetId),'ok'); sentModal('تم الإرسال', name, targetId); }
+  else toast('الإرسال ما تمش — المقطع ما اتبعتش لـ '+hoPageLabel(targetId)+'. جرّب تاني.','err');
   return ok;
 }
 async function sendProjectToStudio(targetId){
@@ -5327,6 +5328,7 @@ async function sendProjectToStudio(targetId){
     const name=(String(P.name||'project').replace(/[^A-Za-z0-9\-]+/g,'-')||'project')+'.mgstudio.json';
     const ok=await hoSend('project', name, 'application/json', blob, 'مشروع المونتاج — التايم لاين وقائمة الملفات فقط، الملفات نفسها مش مدمجة؛ لو محتاج مقاطع للعب اطلبها من المونتاج كل واحد كسجل لوحده');
     if(ok){ toast('تم إرسال المشروع إلى '+hoPageLabel(targetId),'ok'); sentModal('تم الإرسال', name, targetId); }
+    else toast('الإرسال ما تمش — المشروع ما اتبعتش لـ '+hoPageLabel(targetId)+'. جرّب تاني.','err');
   }catch(e){ toast('تعذر تجهيز المشروع','err'); }
 }
 
@@ -5460,11 +5462,15 @@ function handoffPanel(){
         const nm=EXPORT.name||('video-'+Date.now()+'.webm');
         const id=await hoSend('video', nm, (EXPORT.opts&&EXPORT.opts.mime)||'video/webm', EXPORT.blob, 'المونتاج النهائي');
         if(id){ toast('تم إرسال الفيديو إلى '+hoPageLabel(dest),'ok'); sentModal('تم الإرسال', nm, dest); }
+        else toast('الإرسال ما تمش — الفيديو ما اتبعتش لـ '+hoPageLabel(dest)+'. جرّب تاني.','err');
       }; });
       const cl=$('#hoClear');
       if(cl) cl.onclick=async ()=>{ const rows=await handoffIncoming(); if(!rows) return;
-        for(const r of rows){ hoMarkConsumed(r.id); }
-        renderHandoffList(); toast('تم مسح الوارد القديم','ok'); };
+        let okN=0, badN=0;
+        for(const r of rows){ if(hoMarkConsumed(r.id)) okN++; else badN++; }
+        renderHandoffList();
+        if(!badN) toast('تم مسح الوارد القديم','ok');
+        else toast('اتمسح '+okN+'، و'+badN+' لسه في الوارد — جرّب تاني.','err'); };
       renderHandoffList();
     }});
 }
@@ -9085,7 +9091,8 @@ async function freezeFrame(){
   pushHistory('تجميد إطار');
   P.media.push(m);
   blobs.set(m.id, blob);
-  try{ await idbPut('media',{id:m.id, blob:blob, name:m.name, mime:'image/png'}); }catch(e){}
+  let keptFrame=true;
+  try{ await idbPut('media',{id:m.id, blob:blob, name:m.name, mime:'image/png'}); }catch(e){ keptFrame=false; }
   const trackId=(c&&trackById(c.trackId))?c.trackId:(P.tracks.find(t=>t.kind==='video')||{}).id;
   const nc={ id:uid('c'), kind:'image', mediaId:m.id, trackId:trackId,
              start:cur, duration:2, inPoint:0, speed:1, volume:1, muted:true, fadeIn:0, fadeOut:0,
@@ -9093,7 +9100,8 @@ async function freezeFrame(){
              name:'إطار مجمّد', filter:{id:'none',intensity:1}, adjust:{}, effects:[] };
   P.clips.push(nc); sel.clipId=nc.id;
   renderLibrary(); renderTimeline(); renderInspector(); dirty=true; scheduleAutosave();
-  toast('تم تجميد الإطار كصورة على التايم لاين','ok');
+  if(keptFrame) toast('تم تجميد الإطار كصورة على التايم لاين','ok');
+  else toast('الإطار اتحط على التايم لاين، بس الصورة ما اتحفظتش في المتصفح — هتبان ناقصة لو قفلت الصفحة. نزّل ملف المشروع لو محتاجها.','err');
 }
 /* reversed playback: the element is stepped backwards instead of played forward */
 function syncMediaElement(c, t, isPlaying){
@@ -10770,9 +10778,10 @@ function fxLabOpen(mode){
         pushHistory('تسلسل صور');
         for(const m of imgs){ const c=addClipFromMedia(m.id,null,t); if(c){ c.duration=1/fps; c.name=m.name; t+=1/fps; made++; } }
         renderAll(); scheduleAutosave(); dirty=true;
-        toast('اتضاف تسلسل '+made+' صورة على '+Math.round(fps)+' إطار/ث','ok');
+        if(made===imgs.length) toast('اتضاف تسلسل '+made+' صورة على '+Math.round(fps)+' إطار/ث','ok');
+        else toast('اتضاف تسلسل '+made+' من '+imgs.length+' صورة على '+Math.round(fps)+' إطار/ث — الباقي ما اتحطش.','err');
       };
-      $('#asFile').onchange=async e=>{ const fl=[...e.target.files]; if(!fl.length) return; await importFiles(fl); list(); toast('اتستوردت '+fl.length+' ملف','ok'); };
+      $('#asFile').onchange=async e=>{ const fl=[...e.target.files]; if(!fl.length) return; await importFiles(fl); list(); };
       list();
     }
     if(prev.length) fxRunPreviews(prev);
