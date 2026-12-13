@@ -15383,23 +15383,40 @@ async function dpShow(){
     return sec(L("مفتاح اللون والقناع","Chroma key and mask"),'<rect x="3" y="5" width="18" height="12" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 15l4.5-3 3 2.5 3-3 4.5 3.5"/>',h,true);
   }
 
-  /* the eyedropper: arm it, then the next click on the stage reads that pixel of the
-     ORIGINAL image, not of the keyed result, and becomes the key colour */
+  /* The eyedropper: arm it, then the next click on the stage reads that pixel of the
+     ORIGINAL image, not of the keyed result, and becomes the key colour.
+     A click that lands outside the project or outside the image says so and leaves the
+     picker armed, so the next click still works; only a click that actually takes a colour
+     is consumed and disarms it. */
+  function disarmPick(){
+    if(!picking) return;
+    const stage=document.getElementById("stage");
+    if(stage&&picking.handler) stage.removeEventListener("click",picking.handler,{capture:true});
+    if(stage) stage.style.cursor="";
+    picking=null;
+  }
   function armPick(o,node){
+    disarmPick();
     const src=()=>{ const a=ASSETS.get(o.assetId); return a?a.src:""; };
     const stage=document.getElementById("stage");
     if(!stage) return;
-    picking={o:o,node:node};
     stage.style.cursor="crosshair";
-    const done=(msg)=>{ picking=null; stage.style.cursor=""; const st=$("#chkStatus",node); if(st&&msg) st.textContent=msg; };
-    const onClick=(ev)=>{
-      const im=imgFor(src());
-      if(!im||!im.complete||!im.naturalWidth){ done(L("الصورة لسه بتتحمل، جرّب تاني","The image is still loading, try again")); return; }
-      /* The stage is the viewport at its own scale with the project drawn inside at V.ox,
-         V.oy and V.fit, so the click has to come back through the same transform the
-         renderer used. screenToProj does exactly that. The layer's own scale then has to be
-         applied, or the sample lands somewhere else on the image. */
+    const say=(msg)=>{ const st=document.querySelector("#chkStatus"); if(st) st.textContent=msg; };
+    const handler=(ev)=>{
       const pp=screenToProj(ev.clientX,ev.clientY);
+      const PW=(S.proj&&S.proj.w)||0, PH=(S.proj&&S.proj.h)||0;
+      if(pp[0]<0||pp[1]<0||pp[0]>PW||pp[1]>PH){
+        say(L("الدوسة كانت برّه مساحة المشروع · دوس جوّه الكادر على الصورة","That click was outside the project area · click inside the frame, on the image"));
+        return;
+      }
+      const im=imgFor(src());
+      if(!im||!im.complete||!im.naturalWidth){
+        say(L("الصورة لسه بتتحمل، جرّب تاني","The image is still loading, try again"));
+        return;
+      }
+      /* The stage is the viewport at its own scale with the project drawn inside at V.ox,
+         V.oy and V.fit, so the click comes back through the same transform the renderer
+         used. The layer's own state then maps it onto the image. */
       const stt=objState(o,S.time);
       const rot=(-(stt.rot||0))*Math.PI/180;
       const dx=pp[0]-stt.x, dy=pp[1]-stt.y;
@@ -15407,30 +15424,33 @@ async function dpShow(){
       const ly=dx*Math.sin(rot)+dy*Math.cos(rot);
       const bw=Math.max(1,(stt.w||1)*(stt.sx||1)), bh=Math.max(1,(stt.h||1)*(stt.sy||1));
       const u=lx/bw+0.5, v=ly/bh+0.5;
-      if(u<0||u>1||v<0||v>1){ done(L("الدوسة كانت برّه الصورة · دوس على الصورة نفسها","That click was outside the image · click on the image itself")); return; }
+      if(u<0||u>1||v<0||v>1){
+        say(L("الدوسة كانت برّه الصورة · دوس على الصورة نفسها","That click was outside the image · click on the image itself"));
+        return;
+      }
       const W=im.naturalWidth, H=im.naturalHeight;
       const c=document.createElement("canvas"); c.width=1; c.height=1;
       const g=c.getContext("2d");
-      try{ g.drawImage(im,Math.min(W-1,Math.max(0,Math.round(u*W))),Math.min(H-1,Math.max(0,Math.round(v*H))),1,1,0,0,1,1); }
-      catch(e){ done(L("مقدرتش أقرا البكسل ده من الصورة","Could not read that pixel from the image")); return; }
-      const d=g.getImageData(0,0,1,1).data;
+      let d=null;
+      try{
+        g.drawImage(im,Math.min(W-1,Math.max(0,Math.round(u*W))),Math.min(H-1,Math.max(0,Math.round(v*H))),1,1,0,0,1,1);
+        d=g.getImageData(0,0,1,1).data;
+      }catch(e){ d=null; }
+      if(!d){ say(L("مقدرتش أقرا البكسل ده من الصورة","Could not read that pixel from the image")); return; }
+      /* the click did what it was armed for: consume it and disarm */
+      ev.preventDefault(); ev.stopPropagation();
       const hex="#"+[d[0],d[1],d[2]].map(function(n){ return ("0"+n.toString(16)).slice(-2); }).join("");
       o.chroma=o.chroma||{};
       o.chroma.color=hex; o.chroma.on=true;
-      const sw=$("#chkColor",node); if(sw) sw.value=hex;
-      const cb=$("#chkOn",node); if(cb) cb.checked=true;
-      done();
+      const sw=$("#chkColor"); if(sw) sw.value=hex;
+      const cb=$("#chkOn"); if(cb) cb.checked=true;
+      disarmPick();
       try{ pushHistory(); renderAll(true); }catch(e){}
-      const st=$("#chkStatus",node); if(st) st.textContent=statusLine(o,im,src());
+      say(statusLine(o,im,src()));
     };
-    /* once:true so a second click can never be handled by a stale arming, and so the
-       listener removes itself even when the click is refused */
-    stage.addEventListener("click",function handler(ev){
-      if(!picking) return;
-      ev.preventDefault(); ev.stopPropagation();
-      onClick(ev);
-    },{capture:true,once:true});
-    const st=$("#chkStatus",node); if(st) st.textContent=L("دوس على الصورة عشان تاخد اللون منها","Click the image to take the colour from it");
+    picking={o:o,node:node,handler:handler};
+    stage.addEventListener("click",handler,{capture:true});
+    say(L("دوس على الصورة عشان تاخد اللون منها","Click the image to take the colour from it"));
   }
 
   function wire(o,node){
