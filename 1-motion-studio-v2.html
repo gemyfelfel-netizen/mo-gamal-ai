@@ -5522,7 +5522,44 @@ const FONTS=[
 
 /* ============================== PRESETS ============================== */
 function kfSet(o,prop,list){ o.kf=o.kf||{}; o.kf[prop]=list.map(k=>({t:r2(k[0]),v:k[1],e:k[2]||"inout"})); }
+/* ---- Ken Burns and cross-dissolve: presets that WRITE keyframes, so the move stays editable ----
+   A still that does not move reads as a slide. These set ordinary x/y/sx/sy/opacity keyframes over
+   the still's own time on the timeline, so afterwards the user can drag, retime or delete them like
+   any other keyframe. Nothing here is baked into the picture. */
+function kbApply(o,mode){
+  const t0=o.start, t1=Math.max(t0+0.3,o.end), Z=0.14;
+  o.kf=o.kf||{};
+  if(mode==="in"||mode==="out"){
+    const a=(mode==="in")?1:1+Z, b=(mode==="in")?1+Z:1;
+    kfSet(o,"sx",[[t0,a,"linear"],[t1,b,"linear"]]);
+    kfSet(o,"sy",[[t0,a,"linear"],[t1,b,"linear"]]);
+  }else{
+    const dx=(mode==="left")?-1:(mode==="right"?1:0);
+    const dy=(mode==="up")?-1:(mode==="down"?1:0);
+    const cx=o.x, cy=o.y, spanX=o.w*Z/2, spanY=o.h*Z/2;
+    kfSet(o,"x",[[t0,cx-dx*spanX,"linear"],[t1,cx+dx*spanX,"linear"]]);
+    kfSet(o,"y",[[t0,cy-dy*spanY,"linear"],[t1,cy+dy*spanY,"linear"]]);
+    /* a pan needs a little overscan or its own edges show */
+    kfSet(o,"sx",[[t0,1+Z,"linear"],[t1,1+Z,"linear"]]);
+    kfSet(o,"sy",[[t0,1+Z,"linear"],[t1,1+Z,"linear"]]);
+  }
+  return o;
+}
+function kbDissolve(o){
+  const F=0.5, t0=o.start, t1=Math.max(t0+0.4,o.end);
+  kfSet(o,"opacity",[[t0,0,"inout"],[t0+F,1,"linear"],[Math.max(t0+F,t1-F),1,"inout"],[t1,0,"linear"]]);
+  const next=(S.proj.objects||[]).filter(x=>x!==o&&x.type==="image"&&x.start>=t1-0.35).sort((a,b)=>a.start-b.start)[0];
+  if(next) kfSet(next,"opacity",[[next.start,0,"inout"],[next.start+F,1,"linear"]]);
+  return o;
+}
 const PRESETS=[
+ {id:"kbIn",ar:"دفع للداخل",en:"Push in",run(o){ kbApply(o,"in"); }},
+ {id:"kbOut",ar:"سحب للخارج",en:"Pull out",run(o){ kbApply(o,"out"); }},
+ {id:"kbLeft",ar:"تحريك لليسار",en:"Pan left",run(o){ kbApply(o,"left"); }},
+ {id:"kbRight",ar:"تحريك لليمين",en:"Pan right",run(o){ kbApply(o,"right"); }},
+ {id:"kbUp",ar:"صعود",en:"Drift up",run(o){ kbApply(o,"up"); }},
+ {id:"kbDown",ar:"هبوط",en:"Drift down",run(o){ kbApply(o,"down"); }},
+ {id:"xfade",ar:"ديزولف بين صورتين",en:"Cross-dissolve",run(o){ kbDissolve(o); }},
  {id:"smooth",ar:"افتتاحية ناعمة",en:"Smooth Intro",run(o){
    o.kf={}; o.anim={inT:"fade",outT:"fade",unit:"block",dur:0.8,delay:0,stagger:0,ease:"inout"};
    kfSet(o,"sx",[[o.start,0.86],[o.start+0.9,1,"out"]]);
@@ -10838,7 +10875,7 @@ function wireEvents(){
 /* debug/testing hook */
 window.__motion={capCfg,capCues,capActiveWord,capTextView,capUnitX,capExtendRange,addCaptionObj,capSplitLines,drawCaption,capInspectorHTML,textUnits,lineLeft,projToScreen,get S(){return S;},snapOnset:snapOnset,get AUD(){return AUD;},ASSETS,AUD,addGL3D,GL3D,objFlatCanvas,draw3dLayer,project3d,objState,ADDONS,addAddon,artSVG,buildAddonsPane,addTextObj,addShapeObj,addSvgObj,addVizObj,addImageObj,
   renderStage,renderAll,drawScene,startPreview,openExportModal,exportVideoRec,exportGIF,gifBytes,
-  pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
+  kbApply,kbDissolve,pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
   evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount,
   detectBeats,beatList,beatBpm,pulseOnBeats,clearBeats,startExport,exportFramePNG,applyPath,clearPath,pathHas,pathPoints,renderTimeline,buildAudioPane,
   get EXR(){return EXR;},get LANG(){return LANG;},get LAYOUT(){return LAYOUT;},setLayoutMode,cycleLayout,layoutNow,applyLayout};
