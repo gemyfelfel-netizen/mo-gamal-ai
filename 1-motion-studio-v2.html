@@ -280,7 +280,9 @@ svg{display:block}
   #stageFoot{min-height:46px}
   .playbtn{width:36px;height:36px}
   .tool{width:32px;height:32px}
-  #app{padding-bottom:0}
+  /* the tab bar is fixed over the bottom of the screen: keep the add bar clear of it, or
+     «نص» / «شكل» / «كابشن» sit under it and a tap lands on the tab bar instead */
+  #app{padding-bottom:calc(50px + env(safe-area-inset-bottom))}
 }
 @media (max-width:900px){
   #app{grid-template-rows:auto minmax(0,1fr)}
@@ -924,6 +926,8 @@ svg{display:block}
 /* ================================= PHONES ================================= */
 @media (max-width:760px){
   #seqBar{position:fixed;left:10px;right:10px;bottom:calc(52px + env(safe-area-inset-bottom,0px));height:24px;width:auto;min-width:0;margin:0;z-index:60}
+  /* the scene strip is fixed just above the tab bar, so the add bar has to clear both */
+  #app{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
   #seqBar .seqseg{height:24px;font-size:11px}
   #wsChar{inset:54px 0 0 0;width:auto}
   #wsChar .scgrid2{grid-template-columns:1fr}
