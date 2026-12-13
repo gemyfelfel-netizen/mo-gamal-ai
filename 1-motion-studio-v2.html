@@ -2498,6 +2498,75 @@ function drawImageObj(ctx,o,st){
   ctx.drawImage(im,-st.w/2,-st.h/2,st.w,st.h);
 }
 
+/* ============================== CHROMA KEY ==============================
+   The same maths as the video studio's key: a squared-RGB distance from the sampled
+   colour, fully transparent inside one threshold and fading out to a second one, then
+   spill suppression on what survives so edges do not keep the keyed hue. The keyed
+   bitmap is built once per image AND settings and shared by the preview and the
+   export, so the project file stores settings only. The colour is part of the cache
+   key, so a new colour can never be served the old bitmap. */
+const CHROMA_CACHE=new Map();
+const CHROMA_MAX=24;
+function chromaHexRgb(h){
+  const s=String(h||"").replace("#","");
+  const n=s.length===3?s.split("").map(function(c){return c+c;}).join(""):s;
+  const v=parseInt(n,16)||0;
+  return [(v>>16)&255,(v>>8)&255,v&255];
+}
+function chromaClamp(ch){
+  const c=ch||{};
+  return {color:c.color||"#00ff00",
+    similarity:Math.max(0.01,Math.min(0.95,c.similarity==null?0.32:+c.similarity)),
+    smoothness:Math.max(0.005,Math.min(0.5,c.smoothness==null?0.12:+c.smoothness)),
+    spill:Math.max(0,Math.min(1,c.spill==null?0.6:+c.spill))};
+}
+function chromaKeyOf(src,ch,w,h){
+  return src+"|"+ch.color+"|"+ch.similarity.toFixed(3)+"|"+ch.smoothness.toFixed(3)+"|"+ch.spill.toFixed(2)+"|"+w+"x"+h;
+}
+function chromaStats(im,chRaw,src){
+  const ch=chromaClamp(chRaw);
+  const W=(im&&(im.naturalWidth||im.width))|0, H=(im&&(im.naturalHeight||im.height))|0;
+  if(!W||!H) return {state:"loading",cv:null};
+  const key=chromaKeyOf(src,ch,W,H);
+  const hit=CHROMA_CACHE.get(key);
+  if(hit) return hit;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const g=cv.getContext("2d");
+  g.drawImage(im,0,0,W,H);
+  let data=null;
+  try{ data=g.getImageData(0,0,W,H); }catch(e){ data=null; }
+  if(!data){ const r={state:"blocked",cv:null}; CHROMA_CACHE.set(key,r); return r; }
+  const d=data.data, k=chromaHexRgb(ch.color);
+  const t1=ch.similarity*ch.similarity*3*255*255;
+  const t2=(ch.similarity+ch.smoothness)*(ch.similarity+ch.smoothness)*3*255*255;
+  let removed=0, kept=0;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],gg=d[i+1],b=d[i+2];
+    const dr=r-k[0], dg=gg-k[1], db=b-k[2];
+    const dist=dr*dr+dg*dg+db*db;
+    let a;
+    if(dist<=t1) a=0;
+    else if(dist<t2) a=(dist-t1)/Math.max(1,(t2-t1));
+    else a=1;
+    const a0=d[i+3];
+    d[i+3]=a0*a;
+    if(a0>0){ if(a<=0.02) removed++; else kept++; }
+    if(ch.spill>0&&a>0.02){ const mx=Math.max(r,b); if(gg>mx) d[i+1]=gg+(mx-gg)*ch.spill; }
+  }
+  g.putImageData(data,0,0);
+  const total=removed+kept;
+  let res;
+  if(!total||kept/total<0.01) res={state:"ate",cv:null,removed:removed,kept:kept,total:total};
+  else res={state:(removed/total<0.005?"none":"ok"),cv:cv,removed:removed,kept:kept,total:total};
+  CHROMA_CACHE.set(key,res);
+  if(CHROMA_CACHE.size>CHROMA_MAX) CHROMA_CACHE.delete(CHROMA_CACHE.keys().next().value);
+  return res;
+}
+function chromaFor(im,ch,src){
+  const r=chromaStats(im,ch,src);
+  return r.cv||null;
+}
+
 /* ============================== PARTICLES ============================== */
 function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
@@ -15138,6 +15207,99 @@ async function dpShow(){
     drawFrameTo:drawFrameTo,exportVideoRec2:exportVideoRec2,get EXR(){return EXR;},
     kfSet:kfSet,pushHistory:pushHistory};
 })();
+/* ============================== CHROMA PANEL ==============================
+   drawImageObj is replaced twice after the original definition (video, then image
+   sequences), so the key wraps whatever the final one is instead of editing a copy
+   nothing calls. */
+(function(){
+  const L=(ar,en)=>(LANG==="en")?en:ar;
+  const pct=v=>Math.round(v*100)+"%";
+
+  const _di=drawImageObj;
+  drawImageObj=function(ctx,o,st,time){
+    if(o&&o.chroma&&o.chroma.on&&o.type==="image"){
+      const a=ASSETS.get(o.assetId);
+      if(a&&a.src&&a.kind!=="video"&&a.kind!=="seq"){
+        const im=imgFor(a.src);
+        if(im&&im.complete&&im.naturalWidth){
+          const keyed=chromaFor(im,o.chroma,a.src);
+          if(keyed){ ctx.drawImage(keyed,-st.w/2,-st.h/2,st.w,st.h); return; }
+        }
+      }
+    }
+    return _di.apply(null,arguments);
+  };
+
+  function statusLine(o,im,src){
+    const ch=o.chroma||{};
+    if(!im||!im.complete||!im.naturalWidth) return L("الصورة لسه بتتحمّل","The image is still loading");
+    const st=chromaStats(im,ch,src);
+    if(st.state==="blocked") return L("مش مسموح نقرا بكسلات الصورة دي (مصدر خارجي)، فالمفتاح مش هيشتغل عليها",
+                                      "This image's pixels cannot be read (an outside source), so the key will not work on it");
+    if(st.state==="ate") return L("المفتاح ده شال الصورة كلها · الصورة لسه بتترسم زي ما هي، جرّب لون تاني أو قلّل التشابه",
+                                  "This key took the whole image · it keeps drawing as it is, try another colour or lower the similarity");
+    if(st.state==="none") return L("المفتاح مش لاقي حاجة يشيلها بالإعدادات دي · جرّب تقطّف اللون من الصورة أو زوّد التشابه",
+                                   "The key found nothing to remove at these settings · sample the colour from the image or raise the similarity");
+    return L("اتشال "+pct(st.removed/Math.max(1,st.total))+" من الصورة",
+             "Removed "+pct(st.removed/Math.max(1,st.total))+" of the image");
+  }
+
+  function boxHTML(o){
+    const ch=o.chroma||{on:false,color:"#00ff00",similarity:0.32,smoothness:0.12,spill:0.6};
+    const row=(lbl,inner)=>'<label class="scfld" style="display:flex;flex-direction:row;align-items:center;gap:6px;justify-content:space-between"><span>'+esc(lbl)+'</span>'+inner+'</label>';
+    let h='<div class="mini" style="margin-bottom:6px;line-height:1.6">'+esc(L("شيل لون الخلفية من الصورة وسيب اللي قدامها. الإعدادات بتتحفظ في المشروع، والصورة نفسها مش بتتغيّر.",
+      "Take the background colour out of the image and keep what is in front of it. The settings save with the project; the image file is never changed."))+'</div>';
+    h+=row(L("المفتاح شغّال","Key on"),'<input type="checkbox" id="chkOn"'+(ch.on?" checked":"")+'>');
+    h+=row(L("اللون","Colour"),'<input type="color" id="chkColor" value="'+esc(ch.color)+'" style="width:46px;height:26px;padding:0;border:1px solid var(--line2);border-radius:6px;background:transparent">');
+    h+=row(L("التشابه","Similarity"),'<input type="range" id="chkSim" min="0.05" max="0.9" step="0.01" value="'+ch.similarity+'" style="flex:1">');
+    h+=row(L("نعومة الحافة","Edge softness"),'<input type="range" id="chkSoft" min="0.01" max="0.4" step="0.01" value="'+ch.smoothness+'" style="flex:1">');
+    h+=row(L("سحب اللون من الحواف","Spill removal"),'<input type="range" id="chkSpill" min="0" max="1" step="0.05" value="'+ch.spill+'" style="flex:1">');
+    h+='<div class="mini" id="chkStatus" style="margin-top:5px"></div>';
+    return sec(L("مفتاح اللون (كروما)","Chroma key"),'<rect x="3" y="5" width="18" height="12" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3 15l4.5-3 3 2.5 3-3 4.5 3.5"/>',h,true);
+  }
+
+  function wire(o,node){
+    const src=()=>{ const a=ASSETS.get(o.assetId); return a?a.src:""; };
+    const im=()=>imgFor(src());
+    const save=()=>{ try{ pushHistory(); }catch(e){} };
+    const draw=()=>{ try{ renderAll(true); }catch(e){} };
+    const status=()=>{ const el=$("#chkStatus",node); if(el) el.textContent=statusLine(o,im(),src()); };
+    const set=(k,v,live)=>{ o.chroma=o.chroma||{}; o.chroma[k]=v; draw(); status(); if(!live) save(); };
+    const on=$("#chkOn",node), col=$("#chkColor",node), sim=$("#chkSim",node), soft=$("#chkSoft",node), sp=$("#chkSpill",node);
+    if(on) on.onchange=()=>set("on",on.checked,false);
+    if(col){ col.oninput=()=>set("color",col.value,true); col.onchange=()=>save(); }
+    if(sim){ sim.oninput=()=>set("similarity",+sim.value,true); sim.onchange=()=>save(); }
+    if(soft){ soft.oninput=()=>set("smoothness",+soft.value,true); soft.onchange=()=>save(); }
+    if(sp){ sp.oninput=()=>set("spill",+sp.value,true); sp.onchange=()=>save(); }
+    let tries=0;
+    const tick=setInterval(()=>{ tries++; const m=im(); if((m&&m.complete&&m.naturalWidth)||tries>40){ clearInterval(tick); status(); } },250);
+  }
+
+  function afterInspector(){
+    const body=$("#inspBody"); if(!body) return;
+    const old=$("#chromaBoxInsp",body); if(old) old.remove();
+    const o=(typeof selObj==="function")?selObj():null;
+    if(!o||o.type!=="image") return;
+    const wrap=document.createElement("div");
+    wrap.innerHTML=boxHTML(o);
+    const node=wrap.firstElementChild;
+    if(!node) return;
+    node.id="chromaBoxInsp";
+    const anchor=$("#imgMoveBoxInsp",body);
+    if(anchor&&anchor.parentNode===body) body.insertBefore(node,anchor.nextSibling);
+    else body.insertBefore(node,body.firstChild);
+    wire(o,node);
+  }
+
+  const _ri=renderInspector;
+  renderInspector=function(){ const r=_ri.apply(this,arguments); try{ afterInspector(); }catch(e){ console.warn("chroma inspector",e); } return r; };
+  try{ if($("#inspBody")&&$("#inspBody").children.length) afterInspector(); }catch(e){}
+
+  window.__chroma={chromaFor,chromaStats,chromaKeyOf,cache:()=>CHROMA_CACHE,afterInspector:afterInspector,
+    setChroma:(o,ch)=>{ o.chroma=ch; try{ renderAll(true); }catch(e){} },
+    status:(o)=>{ const a=ASSETS.get(o.assetId); return statusLine(o,imgFor(a?a.src:""),a?a.src:""); }};
+})();
+
 
 })();
 </script>
