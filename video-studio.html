@@ -4990,11 +4990,14 @@ async function openSnapshots(){
         try{ rec=await idbGet('snaps', b.dataset.snapdown); }catch(e){}
         if(!rec || !rec.data){ toast('تعذر قراءة النسخة','err'); return; }
         const out={kind:'mogamal-studio-project', v:1, at:rec.at, project:rec.data, media:[]};
-        let snapMiss=0;
+        let snapMiss=0, snapTotal=0;
         for(const m of (rec.data.media||[])){
           let b=null;
           try{ const r=await idbGet('media', m.id); if(r&&r.blob) b=r.blob; }catch(e){}
-          const d=b?await blobToDataURL(b):null;
+          if(!b){ out.media.push({id:m.id,name:m.name,kind:m.kind,missing:true}); snapMiss++; continue; }
+          snapTotal+=(b.size||0);
+          if(snapTotal>70*1024*1024){ toast('النسخة أكبر من 70 ميجا — لا يمكن داونلود النسخة كملف واحد','err'); return; }
+          const d=await blobToDataURL(b);
           if(!d){ out.media.push({id:m.id,name:m.name,kind:m.kind,missing:true}); snapMiss++; continue; }
           out.media.push({id:m.id,name:m.name,kind:m.kind,mime:b.type||m.mime||'',data:d});
         }
@@ -5161,6 +5164,32 @@ async function blobForMedia(m){
   if(blobs.has(m.id)) return blobs.get(m.id);
   try{ const rec=await idbGet('media', m.id); if(rec&&rec.blob){ blobs.set(m.id,rec.blob); return rec.blob; } }catch(e){}
   return null;
+}
+
+async function sweepOrphanMedia(skipProjectId){
+  const out={removed:0, failed:0, skipped:0};
+  if(!db){ out.skipped=1; return out; }
+  let rows=[]; try{ rows=await idbAll('projects'); }catch(e){ out.failed=1; return out; }
+  const used=new Set();
+  for(const r of (rows||[])){ const ms=(r&&r.data&&r.data.media)||[]; for(const m of ms){ if(m&&m.id) used.add(m.id); } }
+  let snaps=[]; try{ snaps=await idbAll('snaps'); }catch(e){}
+  for(const sn of (snaps||[])){ const ms=(sn&&sn.data&&sn.data.media)||[]; for(const m of ms){ if(m&&m.id) used.add(m.id); } }
+  try{ const s=lsGet(LS_PROJ); if(s){ const p=JSON.parse(s); for(const m of ((p&&p.media)||[])) if(m&&m.id) used.add(m.id); } }catch(e){}
+  if(P && P.media && !(skipProjectId && P.id===skipProjectId)) for(const m of P.media){ if(m&&m.id) used.add(m.id); }
+  let all=[]; try{ all=await idbAll('media'); }catch(e){ out.failed=1; return out; }
+  for(const rec of (all||[])){
+    const id=rec&&rec.id; if(!id||used.has(id)) continue;
+    try{ await idbDel('media',id); out.removed++; }catch(e){ out.failed++; }
+  }
+  return out;
+}
+function sweepText(sw){
+  if(!sw) return '';
+  if(sw.skipped) return ' — ملفات الوسايط مش متخزنة هنا، فمفيش حاجة اتشالت.';
+  if(sw.failed && !sw.removed) return ' — بس ملفات الوسايط بتاعته لسه على الجهاز، والتنضيف ما تمش.';
+  if(sw.failed) return ' — واتشال '+sw.removed+' ملف وسايط، و'+sw.failed+' ملف التنضيف بتاعهم فشل.';
+  if(!sw.removed) return ' — مفيش ملفات وسايط اتشالت: كلها مستخدمة في مشاريع تانية.';
+  return ' — واتشال معاه '+sw.removed+' ملف وسايط مبقاش مستخدم في مشروع تاني.';
 }
 
 /* ---------- extract the audio of a video clip ---------- */
@@ -6669,7 +6698,8 @@ async function homeRender(){
     let gone=false;
     try{ await idbDel('projects',id); gone=true; }catch(e){ gone=false; }
     if(!gone){ toast('المشروع لسه موجود — الحذف النهائي ما تمش، ومحاولة تانية ممكن تنجح.','err'); homeRender(); return; }
-    toast('حُذف المشروع نهائيًا'); homeRender(); });
+    const sw=await sweepOrphanMedia(id);
+    toast('حُذف المشروع نهائيًا'+sweepText(sw), sw.failed?'err':'ok'); homeRender(); });
   $$('#hmGrid [data-copy]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const id=b.dataset.copy;
     const rows2=await homeRows(); const r=rows2.find(x=>x.id===id); if(!r) return;
     const d=clone(r.data); d.id=uid('prj'); d.name=(r.name||'مشروع')+' — نسخة'; d.createdAt=Date.now(); d.updatedAt=Date.now();
@@ -11568,7 +11598,8 @@ async function openProjectList(){
     try{ await idbDel('projects',id); gone=true; }catch(e){ gone=false; }
     if(!gone){ toast('المشروع ما اتحذفش — جرّب تاني','err'); return; }
     if(lsGet(LS_LAST)===id) lsDel(LS_LAST);
-    b.closest('.prow').remove(); toast('تم حذف المشروع');
+    const sw=await sweepOrphanMedia(id);
+    b.closest('.prow').remove(); toast('تم حذف المشروع'+sweepText(sw), sw.failed?'err':'ok');
   });
 }
 async function loadProjectById(id){
