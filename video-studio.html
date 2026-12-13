@@ -947,7 +947,9 @@ const idbAll  = (store)    => idbReq('readonly',  store, os=>os.getAll());
 const idbDel  = (store,key)=> idbReq('readwrite', store, os=>os.delete(key));
 const LS_PROJ = 'mogamal.studio.project.v1', LS_LAST='mogamal.studio.lastProject';
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
-function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+/* A write that fails must say so. This used to swallow every error, so a project that never
+   reached the disk still reported "saved" one line later. */
+function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
 function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
 
 /* ---------------- project state ---------------- */
@@ -1548,9 +1550,13 @@ function relinkMedia(m){
     const old=urls.get(m.id); if(old) URL.revokeObjectURL(old);
     urls.set(m.id, URL.createObjectURL(f));
     m.missing=false; m.size=f.size;
-    idbPut('media',{id:m.id, blob:f, name:f.name, mime:f.type||''}).catch(()=>{});
+    idbPut('media',{id:m.id, blob:f, name:f.name, mime:f.type||''}).then(()=>{
+      toast('تم ربط الملف: '+f.name+' — واتحفظ في المتصفح','ok');
+    }).catch(()=>{
+      toast('تم ربط الملف: '+f.name+' — للجلسة دي بس، مش هيفضل بعد ما تقفل الصفحة','err');
+    });
     for(const [cid,el] of pool){ const c=clipById(cid); if(c && c.mediaId===m.id){ pool.delete(cid); } }
-    renderLibrary(); dirty=true; toast('تم ربط الملف: '+f.name,'ok');
+    renderLibrary(); dirty=true;
   };
   inp.click();
 }
@@ -3300,6 +3306,11 @@ async function startVoiceover(){
   REC.mr.onstop=async ()=>{
     REC.stream.getTracks().forEach(t=>t.stop());
     const blob=new Blob(REC.chunks, {type: mime||'audio/webm'});
+    if(!blob.size){
+      toast('التسجيل رجع فاضي — مفيش صوت اتسجل، فمش هضيفه للتايم لاين. جرّب تسجّل تاني.','err');
+      REC.mr=null; updateRecUI();
+      return;
+    }
     REC.blob=blob;
     if(REC.url) URL.revokeObjectURL(REC.url);
     REC.url=URL.createObjectURL(blob);
@@ -4711,9 +4722,17 @@ async function transcribeSelected(){
       if(!done){ gaps++; }
       if(i<chunks-1 && !TR_CANCEL) await new Promise(r=>setTimeout(r, TR_PACE));
     }
-    if(!all.length){ trStatus('لا كلام واضح في هذا المقطع'+(gaps?' ('+gaps+' جزء فشل)':'')+'.','err'); return; }
-    trStatus('استُخرج '+all.length+' سطرًا — أُضيفت للكابشن'+(gaps?' ('+gaps+' جزء فشل)':'')+'.','ok');
-    addCuesAsCaptions(all);
+    if(!all.length){
+      /* nothing came back. If parts failed, that is what happened - not a verdict on the audio. */
+      trStatus(gaps
+        ? ('مفيش نص رجع من الخدمة — '+gaps+' من '+chunks+' جزء فشل. الصوت ممكن يكون فيه كلام، فجرّب النسخ تاني.')
+        : 'لا كلام واضح في هذا المقطع.', 'err');
+      return;
+    }
+    const added=addCuesAsCaptions(all);
+    if(!added){ trStatus('استُخرج '+all.length+' سطر، بس مفيش مسار نص في المشروع فمش اتضافوا.','err'); return; }
+    if(gaps) trStatus('اتضاف '+added+' سطر للكابشن — بس '+gaps+' من '+chunks+' جزء فشل، فالكابشن ناقص. جرّب النسخ تاني لو محتاج الباقي.','err');
+    else trStatus('اتضاف '+added+' سطر للكابشن.','ok');
   }catch(e){
     trStatus('فشل النسخ: '+((e&&e.message)||e),'err');
   }finally{
@@ -4722,7 +4741,7 @@ async function transcribeSelected(){
   }
 }
 function addCuesAsCaptions(cues){
-  const tr=P.tracks.find(t=>t.kind==='text'); if(!tr) return;
+  const tr=P.tracks.find(t=>t.kind==='text'); if(!tr) return 0;
   const caps=capClips();
   const st=caps.length?capStyleFrom(caps[0]):CAP_DEF;
   pushHistory('نسخ تلقائي');
@@ -4737,6 +4756,7 @@ function addCuesAsCaptions(cues){
       name:q.text.slice(0,24), text:tx, filter:{id:'none',intensity:1}, adjust:{}, effects:[] });
   }
   renderTimeline(); renderInspector(); renderLibAlt('caps'); dirty=true; scheduleAutosave();
+  return cues.length;
 }
 /* ================= STAGE 3D LUT (.cube) ================= */
 const LUTS=new Map();
@@ -6705,7 +6725,7 @@ function startNewProject(cfg){
   const rs=$('#ratioSel'); if(rs) rs.value=P.aspect;
   homeHide();
   renderAll(); fitStage(); updateHistoryUI(); dirty=true;
-  persist(true); setSaveState('saved');
+  persist(true);
   toast((AISEN()?'New project: ':'مشروع جديد: ')+P.name+' — '+P.width+'x'+P.height+' · '+P.fps+'fps','ok');
   if(old && old.id) setTimeout(()=>{ try{ homeRender(); }catch(e){} }, 300);
 }
@@ -9118,7 +9138,7 @@ function tplApply(t){
   const pn=$('#projName'); if(pn) pn.value=P.name;
   const rs=$('#ratioSel'); if(rs) rs.value=P.aspect;
   homeHide(); renderAll(); fitStage(); updateHistoryUI(); dirty=true;
-  persist(true); setSaveState('saved');
+  persist(true);
   toast('تم إنشاء مشروع من القالب: '+t.name,'ok');
   setTimeout(()=>{ const s=P.clips.find(c=>c.kind==='slot'); if(s){ sel.clipId=s.id; renderTimeline(); renderInspector(); } },200);
 }
@@ -11487,7 +11507,7 @@ function newProjectFlow(){
     resetHistory();
     pool.forEach(el=>{ try{el.pause();}catch(e){} }); pool.clear();
     $('#projName').value=P.name; $('#ratioSel').value=P.aspect;
-    renderAll(); fitStage(); updateHistoryUI(); persist(true); setSaveState('saved'); toast('مشروع جديد','ok'); };
+    renderAll(); fitStage(); updateHistoryUI(); persist(true); toast('مشروع جديد','ok'); };
   if(P.clips.length){
     openModal({title:'مشروع جديد', body:'لديك مقاطع في المشروع الحالي. سيتم حفظ المشروع الحالي أولًا ثم بدء مشروع جديد.',
       footer:[{label:'إلغاء',onClick:c=>c()},{label:'متابعة',primary:true,onClick:async c=>{ await persist(true); c(); go(); }}]});
@@ -11510,7 +11530,9 @@ async function openProjectList(){
   $$('[data-open]').forEach(b=>b.onclick=()=>loadProjectById(b.dataset.open));
   $$('[data-del]').forEach(b=>b.onclick=async ()=>{
     const id=b.dataset.del;
-    try{ await idbDel('projects',id); }catch(e){}
+    let gone=false;
+    try{ await idbDel('projects',id); gone=true; }catch(e){ gone=false; }
+    if(!gone){ toast('المشروع ما اتحذفش — جرّب تاني','err'); return; }
     if(lsGet(LS_LAST)===id) lsDel(LS_LAST);
     b.closest('.prow').remove(); toast('تم حذف المشروع');
   });
@@ -11530,7 +11552,7 @@ async function loadProjectById(id){
   resetHistory();
   $('#projName').value=P.name; $('#ratioSel').value=P.aspect;
   closeAllModals();
-  renderAll(); fitStage(); updateHistoryUI(); setSaveState('saved');
+  renderAll(); fitStage(); updateHistoryUI(); setSaveState('saved','جاهز');   /* opening writes nothing, so it must not say saved */
   lsSet(LS_LAST,P.id);
   toast('تم فتح: '+P.name,'ok');
 }
@@ -11538,10 +11560,11 @@ function saveAsFlow(){
   openModal({title:'حفظ نسخة جديدة',
     body:'<div class="row"><label>اسم المشروع</label><div class="ctl"><input type="text" id="saName" value="'+esc(P.name)+' — نسخة"></div></div>',
     footer:[{label:'إلغاء',onClick:c=>c()},{label:'حفظ',primary:true,onClick:async c=>{
-      const v=$('#saName').value.trim()||'نسخة'; await persist(true);
+      const v=$('#saName').value.trim()||'نسخة';
       P.id=uid('prj'); P.name=v; P.createdAt=Date.now(); P.updatedAt=Date.now();
       $('#projName').value=v;
-      await persist(true); c(); toast('تم حفظ نسخة جديدة','ok');
+      const wrote=await persist(true); c();
+      toast(wrote?'تم حفظ نسخة جديدة':'النسخة الجديدة ما اتحفظتش — جرّب تاني', wrote?'ok':'err');
     }}],
     onOpen:()=>{ const i=$('#saName'); i.focus(); i.select(); }
   });
@@ -11683,14 +11706,17 @@ function setSaveState(kind,text){
   t.textContent = text || (kind==='saving'?(en?'Saving…':'جارٍ الحفظ…'):(kind==='err'?(en?'Could not save':'تعذر الحفظ'):
     (en?'Saved ':'تم الحفظ ')+new Date().toLocaleTimeString(en?'en-US':'ar-EG',{hour:'2-digit',minute:'2-digit'})));
 }
+/* The save label is written here and nowhere else, and it is written from the result of the
+   write itself: 'saved' only after a write that returned, 'err' with the reason when it did not. */
 async function persist(manual){
   P.updatedAt=Date.now();
   try{
     if(db){
       await idbPut('projects',{id:P.id,name:P.name,updatedAt:P.updatedAt,data:clone(P)});
-      lsSet(LS_LAST,P.id);
+      lsSet(LS_LAST,P.id);            /* a lost pointer is not a lost project */
     } else {
-      lsSet(LS_PROJ, JSON.stringify(P));
+      const wrote=lsSet(LS_PROJ, JSON.stringify(P));
+      if(!wrote) throw Object.assign(new Error('STORAGE_FULL'), {name:'QuotaExceededError'});
     }
     setSaveState('saved');
     snapMaybe('auto');
@@ -11698,8 +11724,10 @@ async function persist(manual){
     return true;
   }catch(e){
     console.warn('persist failed',e);
-    setSaveState('err','تعذر الحفظ — قد تكون مساحة التخزين ممتلئة');
-    if(manual) toast('تعذر الحفظ: '+(e&&e.name==='QuotaExceededError'?'مساحة التخزين ممتلئة':'خطأ في التخزين'),'err');
+    const full=!!(e && (e.name==='QuotaExceededError' || e.message==='STORAGE_FULL'));
+    const why=full ? 'مساحة التخزين في المتصفح ممتلئة' : 'المشروع ما اتكتبش على الجهاز';
+    setSaveState('err','تعذر الحفظ — '+why);
+    if(manual) toast('تعذر الحفظ — '+why,'err');
     return false;
   }
 }
