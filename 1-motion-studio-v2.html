@@ -1547,6 +1547,49 @@ function fmtLen(s){
   return m+":"+String(ss).padStart(2,"0");
 }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
+/* What the visitor is allowed to read when a step throws. A real sentence is his and passes
+   through untouched. A bare token is an identifier meant for a log, so it becomes a sentence:
+   the connection one for the tokens that mean "wait or come back", the plain one for
+   everything else. Nothing here ever names the visitor's machine. */
+/* how long until it comes back, said the way a person says it: the word agrees with the
+   number, and it turns into hours once it reaches an hour */
+function msgWait(m,ar){
+  if(m>=60){
+    const h=Math.round(m/60);
+    if(ar) return h===1?"ساعة":(h===2?"ساعتين":h+" ساعات");
+    return h+" hour"+(h===1?"":"s");
+  }
+  if(ar){
+    if(m===1) return "دقيقة";
+    if(m===2) return "دقيقتين";
+    if(m<=10) return m+" دقايق";
+    return m+" دقيقة";
+  }
+  return m+" minute"+(m===1?"":"s");
+}
+function msgFromServer(raw){
+  const s=String(raw==null?"":raw).trim();
+  const ar=LANG!=="en";
+  const generic=ar?"حصلت مشكلة والخطوة دي ما تمّتش. جرّب تاني بعد شوية، ولو فضلت بتحصل قوليلي وأنا أتابعها."
+                  :"Something went wrong and this step did not finish. Try again shortly, and if it keeps happening tell me and I will follow it up.";
+  if(!s) return generic;
+  const m=/^([A-Za-z_]+)(?:[:\s-]+(\d+(?:\.\d+)?))?[.:;!]*$/.exec(s);
+  if(!m) return s;
+  const tok=m[1].toLowerCase();
+  const mins=m[2]?Math.round(+m[2]):0;
+  if(["ip_daily","quota","too_many","cap","busy","gap"].indexOf(tok)>=0){
+    /* the allowance is what ran out, not the connection: a man told his connection is the
+       problem goes and checks his wifi, which is the one thing that cannot help */
+    const CONN_WAIT=ar?"الاتصال ده خلص اللي مسموح له دلوقتي، وبيرجع بعد حوالي {0}. دي حصة الاتصال، مش حاجة عملتها انت."
+                      :"This connection has used up what it is allowed for now. It comes back in about {0}. That is the connection's allowance, not something you did.";
+    const CONN_NOW=ar?"الاتصال ده خلص اللي مسموح له دلوقتي. جرّب تاني بعد شوية."
+                     :"This connection has used up what it is allowed for now. Try again shortly.";
+    if(mins>0) return CONN_WAIT.replace("{0}",msgWait(mins,ar));
+    return CONN_NOW;
+  }
+  return generic;
+}
+
 function toast(msg){
   const w=$("#toastWrap"); if(!w) return;
   const txt=String(msg==null?"":msg);
@@ -8441,7 +8484,7 @@ async function startExport(){
     else await exportVideoRec(fmt,size,fps,setProg);
   }catch(e){
     console.error(e);
-    setProg(0,t("expFail")+": "+(e&&e.message||e));
+    setProg(0,t("expFail")+": "+msgFromServer(e&&e.message||e));
     exBtn(false);
   }
   EXPORT.active=false;
@@ -9742,7 +9785,7 @@ async function startExport(){
     else await exportVideoRec2(fmt,size,fps,setProg);
   }catch(e){
     console.error(e);
-    setProg(0,t("expFail")+": "+(e&&e.message||e));
+    setProg(0,t("expFail")+": "+msgFromServer(e&&e.message||e));
     if(fmt!=="gif"){
       const stat=$("#exStat"), pick=document.createElement("button");
       pick.type="button"; pick.className="sbtn"; pick.id="exGifFallback";
@@ -9934,7 +9977,7 @@ function installPluginSource(src, meta){
     const fn=new Function("MOGAMAL","console",text);
     fn(col.api, window.console);
   }catch(e){
-    return {ok:false, error:(LANG==="ar"?"الملف مش بلجن صالح — الكود وقع وأنا بجرّبه.":"Not a valid plugin - it threw: "+(e&&e.message||e))};
+    return {ok:false, error:(LANG==="ar"?"الملف مش بلجن صالح — الكود وقع وأنا بجرّبه.":"Not a valid plugin - it threw: "+msgFromServer(e&&e.message||e))};
   }
   const n=col.got.fx.length+col.got.presets.length+col.got.shapes.length;
   if(!n) return {ok:false, error:(LANG==="ar"?"الملف اشتغل بس ماسجّلش حاجة. لازم ينادي MOGAMAL.plugin({...}).":"It ran but registered nothing. It must call MOGAMAL.plugin({...}).")};
@@ -10241,7 +10284,7 @@ async function addPluginFile(file){
     paintPluginList();
     toast((LANG==="ar"?"اتضاف: ":"Added: ")+file.name);
   }catch(e){
-    plugErr((LANG==="ar"?"مش قادر أقرا الملف: ":"Could not read the file: ")+(e&&e.message||e));
+    plugErr((LANG==="ar"?"مش قادر أقرا الملف: ":"Could not read the file: ")+msgFromServer(e&&e.message||e));
   }
 }
 function downloadPluginTemplate(){
@@ -10533,7 +10576,7 @@ async function hoImport(rec){
       hoStatus("ده ملف مونتاج · يتفتح في المونتاج بس");
     }
   }catch(e){
-    hoStatus("فشل الفتح · "+(e&&e.message||e));
+    hoStatus("فشل الفتح · "+msgFromServer(e&&e.message||e));
   }
 }
 async function hoSendVideo(){
@@ -10546,7 +10589,7 @@ async function hoSendVideo(){
     const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_");
     await hoPut({kind:"video",name:name+".mp4",mime:out.mime,blob:out.blob,source:"motion",note:"720p"});
     hoStatus("اتبعت الفيديو · "+hoSize(out.blob.size));
-  }catch(e){ hoStatus("الفيديو مابعتهوش · "+(e&&e.message||e)); }
+  }catch(e){ hoStatus("الفيديو مابعتهوش · "+msgFromServer(e&&e.message||e)); }
   if(btn) btn.disabled=false;
 }
 async function hoSendStill(){
@@ -10558,7 +10601,7 @@ async function hoSendStill(){
     const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_");
     await hoPut({kind:"image",name:name+".png",mime:"image/png",blob:blob,source:"motion",note:"still"});
     hoStatus("اتبعثت الصورة · "+hoSize(blob.size));
-  }catch(e){ hoStatus("الصورة مابعتهاش · "+(e&&e.message||e)); }
+  }catch(e){ hoStatus("الصورة مابعتهاش · "+msgFromServer(e&&e.message||e)); }
   if(btn) btn.disabled=false;
 }
 function openHandoff(){
@@ -11463,7 +11506,7 @@ function msApplyPreset(p){
     toast(MS_ar("البرست ده للنصوص — اختار عنصر نص","This preset is for text - select a text object"));
     return;
   }
-  try{ p.apply(o); }catch(e){ toast(MS_ar("مش قادر أطبّق: ","Could not apply: ")+(e&&e.message||e)); return; }
+  try{ p.apply(o); }catch(e){ toast(MS_ar("مش قادر أطبّق: ","Could not apply: ")+msgFromServer(e&&e.message||e)); return; }
   renderAll(true);
   toast(MS_ar("اتطبّق · ","Applied · ")+(LANG==="ar"?p.name[0]:p.name[1]));
 }
@@ -11790,7 +11833,7 @@ function msGuard(){
   const sc=$("#btnSceneOpen");
   if(sc) sc.onclick=function(){
     msResetModal();
-    try{ openScene(); }catch(e){ toast(MS_ar("مش قادر أفتح باني المشهد: ","Scene builder failed: ")+(e&&e.message||e)); return; }
+    try{ openScene(); }catch(e){ toast(MS_ar("مش قادر أفتح باني المشهد: ","Scene builder failed: ")+msgFromServer(e&&e.message||e)); return; }
     const w=$("#modalWrap"); if(w) w.classList.add("on");
     if(!$("#modalWrap")||!$("#modalWrap").classList.contains("on"))
       toast(MS_ar("باني المشهد مش فتح — جرّب تاني","Scene builder did not open - try again"));
@@ -12287,7 +12330,7 @@ rigDockHTML=function(){
 };
 rigWire=function(box){
   if(!box) return;
-  const run=(fn)=>{ try{ fn(); }catch(e){ toast(String(e&&e.message||e)); } };
+  const run=(fn)=>{ try{ fn(); }catch(e){ toast(msgFromServer(e&&e.message||e)); } };
   box.addEventListener("click",function(e){
     const t=e.target;
     const hBtn=t.closest&&t.closest("[data-h]");
