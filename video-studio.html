@@ -1982,6 +1982,11 @@ function deleteTrackFlow(tr){
       {label:'سرعة 1.5×', act:()=>setClipSpeed(c,1.5)},
       {label:'سرعة 2×', act:()=>setClipSpeed(c,2)}
     ];
+    if(c.text && c.text.plate){
+      items.push({sep:true},
+        {label:'تعديل بلاكة الاسم', act:()=>namePlateDialog(c)},
+        {label:'إطفاء البلاكة (نص عادي)', act:()=>{ pushHistory('إطفاء البلاكة'); c.text.plate.on=false; renderAll(); scheduleAutosave(); dirty=true; toast('البلاكة اتطفيت — النص رجع عادي','ok'); }});
+    }
     if(isVideo){
       items.push({sep:true},
         {label:(c.reversed?'إلغاء عكس المقطع':'عكس المقطع'), act:()=>toggleClipReverse(c)},
@@ -2363,8 +2368,120 @@ function textAnim(tx, local, dur){
   }
   return a;
 }
+
+/* ================= NAME PLATE (بلاكة الاسم) =================
+   A real text layer: rounded bar with a light gradient across the top, optional accent stripe on the
+   leading edge, a name line at weight 900 and a subtitle at 600 that reveal in sequence, and an
+   entrance from off the right edge and an exit to the right. Every field is editable on the clip. */
+function plateDefaults(){
+  const portrait=(P && P.height>P.width);
+  return { on:true, w: portrait?0.86:0.46, x: portrait?0.50:0.70, y: portrait?0.74:0.80,
+           bar:'#0b0d12', barA:0.82, accent:'#22d3ee', accentOn:true, font:'Cairo',
+           name:'محمد جمال', sub:'سكربت كاتب التعليق', nameColor:'#ffffff', subColor:'#a5b4fc', reveal:0.5 };
+}
+function drawNamePlate(ctx, c, t, W, H, tx){
+  const p=Object.assign(plateDefaults(), (tx&&tx.plate)||{});
+  const dur=Math.max(0.2, c.duration||5), local=t-c.start;
+  const pw=Math.max(80, W*(p.w||0.46));
+  const ph=clamp(Math.round(H*0.16), 70, Math.round(H*0.16));
+  const cx=W*(p.x==null?0.70:p.x), cy=H*(p.y==null?0.80:p.y);
+  const x=cx-pw/2, y=cy-ph/2;
+  const inD=Math.min(0.6, dur*0.34), outD=Math.min(0.45, dur*0.28);
+  let alpha=1, dx=0;
+  if(local<inD){ const e=clamp(local/Math.max(0.001,inD),0,1); dx=(1-e)*(pw*0.95); alpha=clamp(e/0.55,0,1); }
+  if(local>dur-outD){ const e=clamp((local-(dur-outD))/Math.max(0.001,outD),0,1); alpha*= (1-clamp(e/0.8,0,1)); dx += e*(pw*0.12); }
+  if(alpha<=0.002) return;
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.translate(dx,0);
+  const r=Math.min(ph*0.20, pw*0.05);
+  ctx.save();
+  ctx.globalAlpha=alpha*clamp(p.barA==null?0.82:p.barA,0,1);
+  ctx.fillStyle=p.bar||'#0b0d12';
+  roundRect(ctx,x,y,pw,ph,r); ctx.fill();
+  const g=ctx.createLinearGradient(0,y,0,y+ph*0.35);
+  g.addColorStop(0,'rgba(255,255,255,0.10)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g; roundRect(ctx,x,y,pw,ph*0.35,r); ctx.fill();
+  ctx.restore();
+  const stripeW=(p.accentOn!==false) ? Math.max(3, pw*0.009) : 0;
+  if(stripeW){
+    const ah=ph*0.68, ax=x+pw-stripeW-pw*0.012, ay=y+(ph-ah)/2;
+    ctx.save(); ctx.fillStyle=p.accent||'#22d3ee';
+    roundRect(ctx, ax, ay, stripeW, ah, stripeW/2); ctx.fill(); ctx.restore();
+  }
+  const rev=clamp(p.reveal==null?0.5:p.reveal,0.1,2);
+  const pad=pw*0.05;
+  const right=x+pw-pad-stripeW-(stripeW?pw*0.012:0);
+  const maxW=pw-pad*2-stripeW-(stripeW?pw*0.02:0);
+  const line=(txt,size,weight,color,startFrac,baseY)=>{
+    if(!txt) return;
+    const f=clamp((local-startFrac*rev)/rev,0,1);
+    if(f<=0) return;
+    let sz=size;
+    ctx.save();
+    ctx.font=weight+' '+sz+'px "'+(p.font||'Cairo')+'"';
+    ctx.direction='rtl'; ctx.textAlign='right'; ctx.textBaseline='middle';
+    while(ctx.measureText(txt).width>maxW && sz>7){
+      sz*=0.94; ctx.font=weight+' '+sz+'px "'+(p.font||'Cairo')+'"';
+    }
+    ctx.globalAlpha=alpha*f;
+    ctx.fillStyle=color;
+    ctx.fillText(txt, right, baseY+(1-f)*(ph*0.2));
+    ctx.restore();
+  };
+  line(p.name, Math.max(10, ph*0.40), 900, p.nameColor||'#ffffff', 0.06, cy-ph*0.16);
+  line(p.sub,  Math.max(8,  ph*0.23), 600, p.subColor||'#a5b4fc',  0.32, cy+ph*0.20);
+  ctx.restore();
+}
+function addNamePlate(){
+  let tr=P.tracks.find(t=>t.kind==='text');
+  if(!tr && typeof makeTrack==='function') tr=makeTrack('text');
+  if(!tr){ toast('لا يوجد مسار نصوص','err'); return null; }
+  pushHistory('بلاكة الاسم');
+  const plate=plateDefaults();
+  const c={ id:uid('c'), kind:'text', mediaId:null, trackId:tr.id, start:cur, duration:5, inPoint:0, speed:1,
+            volume:1, muted:true, fadeIn:0, fadeOut:0,
+            transform:{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false},
+            name:'بلاكة الاسم', filter:{id:'none',intensity:1}, adjust:{}, effects:[],
+            text:{ content:'', font:plate.font, size:Math.round(64), weight:900, color:'#ffffff', italic:false, underline:false,
+                   stroke:0, strokeColor:'#000000', shadow:false, glow:false, bg:null, align:'right',
+                   letterSpacing:0, lineHeight:1.25, anim:'none', plate:plate } };
+  P.clips.push(c); sel.clipId=c.id;
+  renderAll(); scheduleAutosave(); dirty=true;
+  toast('اتعملت بلاكة الاسم «'+plate.name+'» على المسار '+tr.name+' — 5 ثواني من '+fmtShort(cur)+'. تعدّلها من خصائص المقطع.','ok');
+  return c;
+}
+function namePlateDialog(c){
+  const cl=c||selectedClip();
+  if(!cl || !cl.text || !cl.text.plate){ toast('اختار بلاكة اسم الأول','err'); return; }
+  const p=Object.assign(plateDefaults(), cl.text.plate);
+  const row=(label,inner)=>'<div class="row"><label>'+label+'</label><div class="ctl">'+inner+'</div></div>';
+  openModal({title:'بلاكة الاسم', wide:false, body:
+    row('الاسم','<input type="text" id="npName" value="'+esc(p.name)+'">')+
+    row('السطر التاني','<input type="text" id="npSub" value="'+esc(p.sub)+'">')+
+    row('الخط','<select id="npFont">'+['Cairo','Tajawal','Almarai','Amiri','Reem Kufi','Changa','Lemonada','Rakkas'].map(f=>'<option value="'+f+'"'+(f===p.font?' selected':'')+'>'+f+'</option>').join('')+'</select>')+
+    row('لون الشريط','<input type="color" id="npBar" value="'+p.bar+'">')+
+    row('شفافية الشريط','<input type="range" id="npBarA" min="0" max="1" step="0.02" value="'+p.barA+'">')+
+    row('خط اللون (الأكسنت)','<input type="color" id="npAccent" value="'+p.accent+'">')+
+    row('خط الأكسنت','<input type="checkbox" id="npAccentOn" '+(p.accentOn?'checked':'')+'>')+
+    row('لون الاسم','<input type="color" id="npNameC" value="'+p.nameColor+'">')+
+    row('لون السطر التاني','<input type="color" id="npSubC" value="'+p.subColor+'">')+
+    row('مدة ظهور النص (ثانية)','<input type="number" id="npRev" min="0.1" max="2" step="0.1" value="'+p.reveal+'">'),
+    footer:[{label:'إلغاء',onClick:x=>x()},{label:'حفظ',primary:true,onClick:x=>{
+      pushHistory('تعديل بلاكة الاسم');
+      p.name=$('#npName').value; p.sub=$('#npSub').value; p.font=$('#npFont').value;
+      p.bar=$('#npBar').value; p.barA=parseFloat($('#npBarA').value)||0.82;
+      p.accent=$('#npAccent').value; p.accentOn=$('#npAccentOn').checked;
+      p.nameColor=$('#npNameC').value; p.subColor=$('#npSubC').value;
+      p.reveal=clamp(parseFloat($('#npRev').value)||0.5,0.1,2);
+      cl.text.plate=p; cl.text.font=p.font;
+      renderAll(); scheduleAutosave(); dirty=true; x();
+      toast('اتحدّثت بلاكة الاسم «'+p.name+'»','ok');
+    }}]});
+}
 function drawTextClip(ctx, c, t, W, H){
   const tx0=c.text; if(!tx0) return;
+  if(tx0.plate && tx0.plate.on){ drawNamePlate(ctx, c, t, W, H, tx0); return; }
   const tx=(typeof textEffective==='function')?textEffective(tx0,c,t,ctx):tx0;
   const local=t-c.start;
   const anim=textAnim(tx, local, c.duration);
@@ -5527,6 +5644,9 @@ function clipProperties(c){
 
 /* ================= waveforms on clips ================= */
 const WAVES=new Map();
+/* media-time-at-pixel tables live here, keyed by the clip: they are derived from the paint, must never
+   reach the project file, and a rebuilt one costs a single paint */
+const MEDIA_AT_X=new WeakMap();
 /* Onsets: energy transients on the buffer the waveform already decoded. No library, no tempo grid - it
    marks the moments a percussive hit or a hard attack lands, which is what a cut wants to sit on.
    Yields every ~4 s of audio so a long track does not freeze the timeline while it is analysed. */
@@ -5641,7 +5761,7 @@ function paintWave(cv, c, m){
     st += dt*sp;
   }
   map[W]=st;
-  c.__mediaAtX={pps:pps, arr:map, w:W};
+  MEDIA_AT_X.set(c,{pps:pps, arr:map, w:W});
   const ons=rec.onsets;
   if(ons && ons.length){
     const th=Math.max(3, Math.round(H*0.22));
@@ -5656,7 +5776,7 @@ function paintWave(cv, c, m){
 }
 /* media time -> clip-local time, using the table paintWave built from the same speed integration */
 function mediaTimeToLocal(c, on){
-  const map=c && c.__mediaAtX;
+  const map=c && MEDIA_AT_X.get(c);
   if(!map || !map.arr || !map.w) return null;
   if(Math.abs(map.pps-pps)>1e-9) return null;      /* drawn at another zoom; the next paint refreshes it */
   const a=map.arr, W=map.w;
@@ -7506,7 +7626,8 @@ function exportDialog(){
       '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
         fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
       '<div class="row hide" id="exGifRow"><label>تقدير الحجم</label><div class="ctl"><span id="exGifEst" style="font-size:11.5px;color:var(--muted2)"></span></div></div>'+
-      '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
+      '<div class="row hide" id="exGifResRow"><label>دقة GIF</label><div class="ctl"><span id="exGifRes" style="font-size:11.5px;color:var(--muted2)"></span></div></div>'+
+      '<div class="row" id="exResRow"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
         RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===defaultResShort(ar)?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
         '</select></div></div>'+
       '<div class="row"><label>معدل الإطارات</label><div class="ctl"><select id="exFps" dir="ltr">'+
@@ -7575,8 +7696,19 @@ function exportDialog(){
     setMode('av');
     $$('#exMode [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
     const q=$('#exQ'); if(q) q.onchange=()=>{ const r=$('#exBitRow'); if(r) r.classList.toggle('hide', q.value!=='custom'); };
-    const fx=$('#exFmt'); if(fx) fx.onchange=()=>{ refreshEncLine(); const f2=fmts[parseInt(fx.value,10)||0]; const row=$('#exGifRow'); if(row) row.classList.toggle('hide', !(f2&&f2.gif)); if(f2&&f2.gif) gifEstimateLine(); };
-    { const f0=fmts[parseInt(($('#exFmt')||{}).value,10)||0]; const row=$('#exGifRow'); if(row) row.classList.toggle('hide', !(f0&&f0.gif)); }
+    const gifRows=(on)=>{
+      const row=$('#exGifRow'); if(row) row.classList.toggle('hide', !on);
+      const rr=$('#exGifResRow'); if(rr) rr.classList.toggle('hide', !on);
+      const res=$('#exResRow'); if(res) res.classList.toggle('hide', !!on);
+      if(on){
+        const d=gifDims();
+        const el=$('#exGifRes');
+        if(el) el.textContent='أطول ضلع '+GIF_MAXSIDE+' بكسل — يعني '+d.w+'×'+d.h+' للمقاس ده. مش بنختار من قايمة المقاسات، لأن GIF بيتقاس بأطول ضلع.';
+        gifEstimateLine();
+      }
+    };
+    const fx=$('#exFmt'); if(fx) fx.onchange=()=>{ refreshEncLine(); const f2=fmts[parseInt(fx.value,10)||0]; gifRows(!!(f2&&f2.gif)); };
+    { const f0=fmts[parseInt(($('#exFmt')||{}).value,10)||0]; gifRows(!!(f0&&f0.gif)); }
     ['exFrom','exTo'].forEach(id=>{ const el=$('#'+id); if(el) el.addEventListener('input',()=>{ const f3=fmts[parseInt(($('#exFmt')||{}).value,10)||0]; if(f3&&f3.gif) gifEstimateLine(); }); });
     refreshEncLine();
     const pv=$('#exPreset');
@@ -9814,6 +9946,7 @@ function aiPanel(){
     live('قص الصمت','يقيس مستوى الصوت الفعلي ويحذف الفترات الصامتة من المقطع الصوتي أو الفيديو.','قص الصمت',()=>aiSilence()),
     live('اقتراح عنوان ووصف','يبني عناوين ووصفًا من نص الفيديو والترجمة الموجودة، محليًا بدون إرسال أي شيء.','اقترح',()=>aiSuggest()),
     live('ملخص الفيديو','يستخرج أهم الجمل من الترجمات والنصوص ويرتّبها كملخص.','لخّص',()=>aiSummary()),
+    live('بلاكة الاسم','يحط شريط اسم وسطر تحته في الركن، بحركة دخول من برّه الشاشة — قابل للتعديل بالكامل.','حط بلاكة الاسم',()=>{ closeAllModals(); addNamePlate(); }),
     live('ضربات الموسيقى','يحلّل صوت المقطع المحدد ويكتشف الضربات، عشان القص يسنب على الموسيقى.','احسب الضربات',()=>aiOnsets()),
     live('انتقالات تلقائية','يضع انتقالًا موحّدًا عند كل نقطة قطع على المسار الرئيسي.','طبّق',()=>aiAutoTransitions()),
     live('نسخة رأسية 9:16','ينشئ نسخة من المشروع بنسبة رأسية مع تعبئة الخلفية، بنفس المقاطع.','أنشئ نسخة',()=>aiVertical()),
