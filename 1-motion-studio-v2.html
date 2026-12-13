@@ -10579,7 +10579,13 @@ function applyLang(lang){
   if(typeof applyLayout==="function"){ try{ applyLayout(); }catch(e){} }
   const pn=$("#projName"); if(pn){ pn.title=t("projNameT");
     if(pn.value==="مشروعي"||pn.value==="My project") pn.value=t("projDefault"); }
-  $$("#langBtn button").forEach(b=>b.classList.toggle("on",b.dataset.lang===lang));
+  /* The way out of English has to be legible from inside English: the Arabic half reads
+     «العربية» whenever the UI is not Arabic, so a stray tap on EN can be undone by someone
+     who cannot read English. In Arabic mode it stays the single letter. */
+  $$("#langBtn button").forEach(b=>{
+    b.classList.toggle("on", b.dataset.lang===lang);
+    if(b.dataset.lang==="ar") b.textContent = (lang==="ar") ? "ع" : "العربية";
+  });
   TXT_CACHE.clear();
   buildLibrary();
   renderAll(true);
