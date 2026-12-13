@@ -1071,7 +1071,7 @@ function probeAudio(url){
 async function importFiles(fileList){
   const files = Array.prototype.slice.call(fileList||[]);
   if(!files.length) return;
-  let added=0, failed=0;
+  let added=0, failed=0, notKept=0;
   pushHistory('استيراد ملفات');
   if(files.length) toast('بقرأ '+files.length+' ملف…');
   for(const f of files){
@@ -1104,13 +1104,20 @@ async function importFiles(fileList){
     P.media.push(m);
     blobs.set(m.id,f);
     if(u) urls.set(m.id,u);
-    try{ await idbPut('media',{id:m.id, blob:f, name:f.name, mime:f.type||''}); }
-    catch(e){ console.warn('media persist failed',e); }
-    added++;
+    /* the file is in memory either way, but if the write fails it is gone after a reload, and the
+       row will read "غير مربوط" then. Say that now instead of reporting a clean import. */
+    let kept=false;
+    try{ await idbPut('media',{id:m.id, blob:f, name:f.name, mime:f.type||''}); kept=true; }
+    catch(e){ console.warn('media persist failed',e); kept=false; }
+    if(!kept) m.sessionOnly=true;
+    added++; if(!kept) notKept++;
   }
   if(!added && failed){ undoStack.pop(); updateHistoryUI(); }
   renderLibrary(); renderInspector(); scheduleAutosave();
-  if(added) toast('تم استيراد '+added+' ملف'+(failed?' — فشل '+failed:''), 'ok');
+  if(added){
+    if(notKept) toast('اتقرأ '+added+' ملف'+(failed?' وفشل '+failed:'')+' — بس '+notKept+' منهم ما اتحفظوش في المتصفح، وهيضيعوا لو قفلت الصفحة. نزّل ملف المشروع لو محتاجهم.','err');
+    else toast('تم استيراد '+added+' ملف'+(failed?' — فشل '+failed:''), 'ok');
+  }
 }
 
 /* ---------------- preview engine ---------------- */
@@ -1361,10 +1368,11 @@ function renderLibrary(){
     d.dataset.media=m.id;
     const thumb = m.thumb ? 'background-image:url('+m.thumb+')' : '';
     const durTxt = m.kind==='image' ? 'صورة' : fmtShort(m.duration);
+    const keepTxt = m.sessionOnly ? 'للجلسة · ' : '';
     d.innerHTML =
       '<div class="thumb" style="'+thumb+'">'+
         '<span class="kind">'+ICON[m.kind]+'</span>'+
-        '<span class="badge">'+durTxt+'</span>'+
+        '<span class="badge">'+keepTxt+durTxt+'</span>'+
         '<div class="acts">'+
           '<button data-act="add" title="إضافة إلى التايم لاين">'+'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'+'</button>'+
           '<button data-act="preview" title="معاينة">'+'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.6"/></svg>'+'</button>'+
@@ -6329,7 +6337,9 @@ function langInit(){
 const HOME={on:false, tab:'all', sort:'updated', q:''};
 const HM_META_KEY='mogamal.studio.pmeta.v1';
 function hmMeta(){ try{ return JSON.parse(lsGet(HM_META_KEY)||'{}')||{}; }catch(e){ return {}; } }
-function hmMetaSet(id,patch){ const m=hmMeta(); m[id]=Object.assign(m[id]||{},patch); lsSet(HM_META_KEY,JSON.stringify(m)); }
+/* Returns whether the change reached the disk. hmMeta() re-reads every time, so a failed write
+   leaves the screen showing the truth - the only thing that used to lie was the message. */
+function hmMetaSet(id,patch){ const m=hmMeta(); m[id]=Object.assign(m[id]||{},patch); return lsSet(HM_META_KEY,JSON.stringify(m)); }
 
 function homeCSS(){
   if($('#homeCSS')) return;
@@ -6635,17 +6645,29 @@ async function homeRender(){
   $$('#hmGrid [data-card]').forEach(c=>c.onclick=async ()=>{ if(HOME.tab==='trash') return; const id=c.dataset.card; await loadProjectById(id); homeHide(); });
   $$('#hmGrid [data-fav]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.dataset.fav; const m=hmMeta()[id]||{}; hmMetaSet(id,{fav:!m.fav}); homeRender(); });
   $$('#hmGrid [data-trash]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const id=b.dataset.trash;
-    hmMetaSet(id,{deleted:true}); if(lsGet(LS_LAST)===id) lsDel(LS_LAST);
+    const moved=hmMetaSet(id,{deleted:true});
+    if(!moved){ toast('المشروع لسه في القايمة — النقل لسلة المحذوفات ما تمش. جرّب تاني.','err'); homeRender(); return; }
+    if(lsGet(LS_LAST)===id) lsDel(LS_LAST);
     toast('نُقل إلى سلة المحذوفات — يمكنك استرجاعه','ok'); homeRender(); });
-  $$('#hmGrid [data-restore]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); hmMetaSet(b.dataset.restore,{deleted:false}); toast('تم الاسترجاع','ok'); homeRender(); });
+  $$('#hmGrid [data-restore]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation();
+    const back=hmMetaSet(b.dataset.restore,{deleted:false});
+    if(!back){ toast('المشروع لسه في سلة المحذوفات — الاسترجاع ما تمش. جرّب تاني.','err'); homeRender(); return; }
+    toast('تم الاسترجاع','ok'); homeRender(); });
   $$('#hmGrid [data-purge]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const id=b.dataset.purge;
-    try{ await idbDel('projects',id); }catch(e){}
+    let gone=false;
+    try{ await idbDel('projects',id); gone=true; }catch(e){ gone=false; }
+    if(!gone){ toast('المشروع لسه موجود — الحذف النهائي ما تمش، ومحاولة تانية ممكن تنجح.','err'); homeRender(); return; }
     toast('حُذف المشروع نهائيًا'); homeRender(); });
   $$('#hmGrid [data-copy]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const id=b.dataset.copy;
     const rows2=await homeRows(); const r=rows2.find(x=>x.id===id); if(!r) return;
     const d=clone(r.data); d.id=uid('prj'); d.name=(r.name||'مشروع')+' — نسخة'; d.createdAt=Date.now(); d.updatedAt=Date.now();
-    try{ if(db) await idbPut('projects',{id:d.id,name:d.name,updatedAt:d.updatedAt,data:d}); else lsSet(LS_PROJ,JSON.stringify(d)); }catch(e){}
-    toast('تم إنشاء نسخة','ok'); homeRender(); });
+    let made=false;
+    try{
+      if(db){ await idbPut('projects',{id:d.id,name:d.name,updatedAt:d.updatedAt,data:d}); made=true; }
+      else { made=lsSet(LS_PROJ,JSON.stringify(d)); }
+    }catch(e){ made=false; }
+    toast(made?'تم إنشاء نسخة':'النسخة ما اتعملتش — المشروع الأصلي زي ما هو، جرّب تاني', made?'ok':'err');
+    homeRender(); });
 }
 
 /* ---------- new project dialog (spec §2) ---------- */
