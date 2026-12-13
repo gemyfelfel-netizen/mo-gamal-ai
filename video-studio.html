@@ -4989,7 +4989,15 @@ async function openSnapshots(){
         let rec=null;
         try{ rec=await idbGet('snaps', b.dataset.snapdown); }catch(e){}
         if(!rec || !rec.data){ toast('تعذر قراءة النسخة','err'); return; }
-        const out={kind:'mogamal-studio-project', v:1, at:rec.at, project:rec.data, media:(rec.data.media||[]).map(m=>({id:m.id,name:m.name,kind:m.kind,missing:true}))};
+        const out={kind:'mogamal-studio-project', v:1, at:rec.at, project:rec.data, media:[]};
+        let snapMiss=0;
+        for(const m of (rec.data.media||[])){
+          let b=null;
+          try{ const r=await idbGet('media', m.id); if(r&&r.blob) b=r.blob; }catch(e){}
+          const d=b?await blobToDataURL(b):null;
+          if(!d){ out.media.push({id:m.id,name:m.name,kind:m.kind,missing:true}); snapMiss++; continue; }
+          out.media.push({id:m.id,name:m.name,kind:m.kind,mime:b.type||m.mime||'',data:d});
+        }
         const blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});
         let base=String(rec.name||'').replace(/[^A-Za-z0-9\-]+/g,'-').replace(/^-+|-+$/g,'');
         if(!base) base='version';
@@ -4997,7 +5005,8 @@ async function openSnapshots(){
         const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nm;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 4000);
-        toast('داونلود نسخة: '+nm,'ok');
+        const snapWarn = snapMiss ? (' — بس '+snapMiss+' من ملفات الوسايط مش موجودة، فمش جوه الملف') : '';
+        toast('نسخة '+nm+' اتبعتت للمتصفح'+snapWarn+' — لو مش لاقيها، شوف في التنزيلات', snapMiss?'err':'ok');
       });
       $$('[data-snapdel]').forEach(b=>b.onclick=async ()=>{
         try{ await idbDel('snaps', b.dataset.snapdel); }catch(e){}
@@ -5018,13 +5027,15 @@ function projectFileName(){
 async function exportProjectFile(){
   if(!P) return;
   const out={kind:'mogamal-studio-project', v:1, at:Date.now(), project:clone(P), media:[]};
-  let total=0;
+  let total=0, missing=0;
   for(const m of (P.media||[])){
-    const b=blobs.get(m.id);
-    if(!b){ out.media.push({id:m.id, name:m.name, missing:true}); continue; }
+    const b=await blobForMedia(m);
+    if(!b){ out.media.push({id:m.id, name:m.name, missing:true}); missing++; continue; }
     total+=b.size;
     if(total>70*1024*1024){ toast('المشروع أكبر من 70 ميجا — لا يمكن داونلود المشروع كملف واحد','err'); return; }
-    out.media.push({id:m.id, name:m.name, mime:b.type||m.mime||'', data: await blobToDataURL(b)});
+    const d=await blobToDataURL(b);
+    if(!d){ out.media.push({id:m.id, name:m.name, missing:true}); missing++; continue; }
+    out.media.push({id:m.id, name:m.name, mime:b.type||m.mime||'', data:d});
   }
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
   const a=document.createElement('a');
@@ -5033,7 +5044,8 @@ async function exportProjectFile(){
   a.setAttribute('download',a.download);
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
-  toast('تم داونلود ملف المشروع ('+Math.round(blob.size/1024)+' كيلوبايت)','ok');
+  const miss = missing ? (' — بس '+missing+' من ملفات الوسايط مش موجود في الجهاز، فمش جوه الملف') : '';
+  toast('ملف المشروع ('+Math.round(blob.size/1024)+' كيلوبايت) اتبعت للمتصفح'+miss+'. لو مش لقيته، شوف في التنزيلات', missing?'err':'ok');
 }
 function importProjectFlow(){
   const f=document.createElement('input'); f.type='file'; f.accept='.json,application/json';
@@ -5923,7 +5935,7 @@ function libExportJSON(){
   a.download='mogamal-library.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),8000);
-  toast('تم داونلود ملف المكتبة ('+LIB.length+' عنصر)','ok');
+  toast('ملف المكتبة ('+LIB.length+' عنصر) اتبعت للمتصفح — لو مش لقيته، شوف في التنزيلات','ok');
 }
 async function libSendToMotion(){
   const blob=new Blob([JSON.stringify({kind:'mogamal-library', v:LIB_VERSION, at:Date.now(), items:LIB})],{type:'application/json'});
@@ -10137,7 +10149,7 @@ function pluginExportPack(){
   document.body.appendChild(a);
   a.click();
   setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} },4000);
-  toast('الحزمة نزلت — ابعتها لأي حد، وهو يدوس «إضافة من الجهاز»','ok');
+  toast('الحزمة اتبعتت للمتصفح — لو مش لاقيها، شوف في التنزيلات. وبعدها ابعتها لأي حد، وهو يدوس «إضافة من الجهاز»','ok');
   return pack;
 }
 async function pluginLoadAll(){
@@ -10276,7 +10288,7 @@ function pluginDialog(){
       pluginRenderList();
       const add=$('#plAdd'), file=$('#plFile'), st=$('#plStatus'), pk=$('#plPack');
       if(add && file) add.onclick=()=>file.click();
-      if(pk) pk.onclick=()=>{ const pack=pluginExportPack(); if(st && pack) st.textContent='نزلت: '+packFileName(); };
+      if(pk) pk.onclick=()=>{ const pack=pluginExportPack(); if(st && pack) st.textContent='اتبعتت للمتصفح: '+packFileName()+' — لو مش لاقيها، شوف في التنزيلات'; };
       if(file) file.onchange=async ()=>{
         const f=file.files && file.files[0]; if(!f) return;
         if(st) st.textContent='بقرأ الملف…';
