@@ -3329,12 +3329,14 @@ async function startVoiceover(){
     try{ const d=await probeAudio(REC.url); if(d && isFinite(d.duration) && d.duration>0.2) m.duration=d.duration; }catch(e){}
     if(!m.duration || !isFinite(m.duration) || m.duration<=0) m.duration=Math.max(0.4, elapsed);
     P.media.push(m); blobs.set(m.id, blob); urls.set(m.id, REC.url);
-    try{ await idbPut('media',{id:m.id, blob, name:m.name, mime:blob.type}); }catch(e){}
+    let kept=true;
+    try{ await idbPut('media',{id:m.id, blob, name:m.name, mime:blob.type}); }catch(e){ kept=false; }
     pushHistory('تسجيل تعليق صوتي');
     const tr=P.tracks.find(t=>t.kind==='audio' && t.name==='A3') || P.tracks.find(t=>t.kind==='audio');
     const c=addClipFromMedia(m.id, tr&&tr.id, REC.startedAt);
     renderLibrary(); renderInspector(); scheduleAutosave();
-    toast('تم حفظ التعليق الصوتي على '+(tr?tr.name:'A'),'ok');
+    if(kept) toast('تم حفظ التعليق الصوتي على '+(tr?tr.name:'A'),'ok');
+    else toast('التعليق الصوتي اتسجل على المسار '+(tr?tr.name:'A')+'، بس ما اتحفظش في المتصفح — هيضيع لو قفلت الصفحة. نزّل ملف المشروع لو محتاجه.','err');
     REC.mr=null; updateRecUI();
   };
   REC.mr.start(200);
@@ -9211,8 +9213,10 @@ function tplApply(t){
   const pn=$('#projName'); if(pn) pn.value=P.name;
   const rs=$('#ratioSel'); if(rs) rs.value=P.aspect;
   homeHide(); renderAll(); fitStage(); updateHistoryUI(); dirty=true;
-  persist(true);
-  toast('تم إنشاء مشروع من القالب: '+t.name,'ok');
+  persist(true).then(wroteT=>{
+    if(wroteT) toast('تم إنشاء مشروع من القالب: '+t.name,'ok');
+    else toast('تم إنشاء مشروع من القالب: '+t.name+' — بس ما اتحفظش في المتصفح، فهيضيع لو قفلت الصفحة.','err');
+  });
   setTimeout(()=>{ const s=P.clips.find(c=>c.kind==='slot'); if(s){ sel.clipId=s.id; renderTimeline(); renderInspector(); } },200);
 }
 /* ---------- placeholder slots ---------- */
@@ -10128,7 +10132,7 @@ function pluginBlockedNotice(tries){
       '<div style="color:var(--muted2);font-size:11.5px;margin-top:6px">مفيش حاجة ضاعت من شغلك. امسحها من هنا وخلاص.</div>'+
     '</div>',
     footer:[
-      {label:'امسحها', primary:true, onClick:async (c)=>{ for(const q of bad){ try{ await pluginRemove(q.id); }catch(e){} } c(); toast('اتمسحت','ok'); }},
+      {label:'امسحها', primary:true, onClick:async (c)=>{ let okN=0, badN=0; for(const q of bad){ let r=false; try{ r=await pluginRemove(q.id); }catch(e){ r=false; } if(r) okN++; else badN++; } c(); if(!badN) toast('اتمسحت','ok'); else if(!okN) toast('ما اتحذفتش ولا واحدة — نسخهم المحفوظة لسه على الجهاز. جرّب تاني.','err'); else toast('اتشال '+okN+'، و'+badN+' ما اتحذفوش — لسه على الجهاز. جرّب تاني.','err'); }},
       {label:'إغلاق', onClick:c=>c()}
     ]});
 }
@@ -10246,17 +10250,20 @@ async function pluginSetEnabled(id, on){
   pluginRefreshUI();
 }
 async function pluginRemove(id){
-  const i=PLUGINS.findIndex(x=>x.id===id); if(i<0) return;
+  const i=PLUGINS.findIndex(x=>x.id===id); if(i<0) return true;
   const p=PLUGINS[i];
   PLUGINS.splice(i,1);
   pluginLSWrite();
-  try{ await idbDel(PLUGIN_STORE, id); }catch(e){}
+  let gone=true;
+  try{ await idbDel(PLUGIN_STORE, id); }catch(e){ gone=false; }
   // drop the library entries this plugin added
   if(p.types){ /* items stay in LIB only while the plugin is loaded */ }
   const ids=new Set(PLUGIN_FX?[]:[]);
   await pluginLoadAll();
   pluginRefreshUI();
-  toast('تم حذف الإضافة: '+p.name,'ok');
+  if(gone) toast('تم حذف الإضافة: '+p.name,'ok');
+  else toast('الإضافة '+p.name+' ما اتحذفتش — نسختها المحفوظة لسه على الجهاز، وهي اللي بترجعها للقايمة. جرّب تاني.','err');
+  return gone;
 }
 function pluginRefreshUI(){
   const box=$('#plList');
@@ -11577,11 +11584,14 @@ function menuItem(id,title,sub){
 }
 function closeAllModals(){ $('#modalRoot').classList.remove('on'); $('#modalBox').innerHTML=''; }
 function newProjectFlow(){
-  const go=()=>{ const p=newProject('مشروع جديد'); P=p; sel.clipId=null; playing=false;
+  const go=async ()=>{ const p=newProject('مشروع جديد'); P=p; sel.clipId=null; playing=false;
     resetHistory();
     pool.forEach(el=>{ try{el.pause();}catch(e){} }); pool.clear();
     $('#projName').value=P.name; $('#ratioSel').value=P.aspect;
-    renderAll(); fitStage(); updateHistoryUI(); persist(true); toast('مشروع جديد','ok'); };
+    renderAll(); fitStage(); updateHistoryUI();
+    const wrote=await persist(true);
+    if(wrote) toast('مشروع جديد','ok');
+    else toast('مشروع جديد — بس ما اتحفظش في المتصفح، فهيضيع لو قفلت الصفحة.','err'); };
   if(P.clips.length){
     openModal({title:'مشروع جديد', body:'لديك مقاطع في المشروع الحالي. سيتم حفظ المشروع الحالي أولًا ثم بدء مشروع جديد.',
       footer:[{label:'إلغاء',onClick:c=>c()},{label:'متابعة',primary:true,onClick:async c=>{ await persist(true); c(); go(); }}]});
