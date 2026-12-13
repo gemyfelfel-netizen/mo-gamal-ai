@@ -7285,9 +7285,166 @@ function encLineHTML(fmtId, mode, aMime){
 }
 /* one list for the dialog and for the line under it: the offline MP4 writer is an extra choice
    on top of what MediaRecorder offers, and both places have to count it the same way. */
+
+/* ================= GIF EXPORT =================
+   A real GIF89a writer: 6x6x6 colour cube plus a grey ramp, nearest-colour match, LZW per frame,
+   NETSCAPE loop. No library. GIF is heavy, so the export is capped at 480 px on the long side,
+   12 fps and 15 seconds, and the dialog shows an estimate before he presses download. */
+function gifPaletteTable(){
+  const p=[]; const lv=[0,51,102,153,204,255];
+  for(let r=0;r<6;r++)for(let g=0;g<6;g++)for(let b=0;b<6;b++) p.push([lv[r],lv[g],lv[b]]);
+  for(let i=0;i<40;i++){ const v=Math.round(i*255/39); p.push([v,v,v]); }
+  while(p.length<256) p.push([0,0,0]);
+  return p;
+}
+const GIF_PAL=gifPaletteTable();
+function gifPaletteBytes(){
+  const out=new Uint8Array(768);
+  for(let i=0;i<256;i++){ out[i*3]=GIF_PAL[i][0]; out[i*3+1]=GIF_PAL[i][1]; out[i*3+2]=GIF_PAL[i][2]; }
+  return out;
+}
+function gifNearest(r,g,b,cache){
+  const key=((r>>3)<<10)|((g>>3)<<5)|(b>>3);
+  const hit=cache.get(key); if(hit!==undefined) return hit;
+  let best=0, bd=1e9;
+  for(let i=0;i<256;i++){
+    const q=GIF_PAL[i];
+    const d=(q[0]-r)*(q[0]-r)+(q[1]-g)*(q[1]-g)+(q[2]-b)*(q[2]-b);
+    if(d<bd){ bd=d; best=i; if(!d) break; }
+  }
+  cache.set(key,best); return best;
+}
+function gifIndices(rgba,w,h){
+  const out=new Uint8Array(w*h); const cache=new Map();
+  for(let i=0,p=0;i<rgba.length;i+=4,p++) out[p]=gifNearest(rgba[i],rgba[i+1],rgba[i+2],cache);
+  return out;
+}
+function gifLzw(indices,minCodeSize){
+  const clearCode=1<<minCodeSize, eoi=clearCode+1;
+  let codeSize=minCodeSize+1, next=eoi+1, dict=new Map();
+  const out=[]; let cur=0, curBits=0;
+  const emit=code=>{ cur|=code<<curBits; curBits+=codeSize;
+    while(curBits>=8){ out.push(cur&255); cur>>=8; curBits-=8; } };
+  emit(clearCode);
+  let prefix=indices[0];
+  for(let i=1;i<indices.length;i++){
+    const k=indices[i], key=prefix*4096+k, found=dict.get(key);
+    if(found!==undefined){ prefix=found; continue; }
+    emit(prefix); dict.set(key,next); next++;
+    if(next>(1<<codeSize) && codeSize<12) codeSize++;
+    if(next>=4095){ emit(clearCode); dict=new Map(); next=eoi+1; codeSize=minCodeSize+1; }
+    prefix=k;
+  }
+  emit(prefix); emit(eoi);
+  if(curBits>0) out.push(cur&255);
+  return out;
+}
+function gifBytes(w,h,frames,delayCs,loop){
+  const chunks=[];
+  const pushStr=t=>{ const a=new Uint8Array(t.length); for(let i=0;i<t.length;i++) a[i]=t.charCodeAt(i); chunks.push(a); };
+  const pushU16=v=>chunks.push(new Uint8Array([v&255,(v>>8)&255]));
+  pushStr('GIF89a'); pushU16(w); pushU16(h);
+  chunks.push(new Uint8Array([0xF7,0x00,0x00]));
+  chunks.push(gifPaletteBytes());
+  if(loop){ chunks.push(new Uint8Array([0x21,0xFF,0x0B])); pushStr('NETSCAPE2.0'); chunks.push(new Uint8Array([0x03,0x01,0x00,0x00,0x00])); }
+  for(const idx of frames){
+    chunks.push(new Uint8Array([0x21,0xF9,0x04,0x04])); pushU16(delayCs); chunks.push(new Uint8Array([0x00,0x00]));
+    chunks.push(new Uint8Array([0x2C])); pushU16(0); pushU16(0); pushU16(w); pushU16(h);
+    chunks.push(new Uint8Array([0x00]));
+    const data=gifLzw(idx,8);
+    chunks.push(new Uint8Array([8]));
+    for(let i=0;i<data.length;i+=255){ const blk=data.slice(i,i+255); chunks.push(new Uint8Array([blk.length])); chunks.push(new Uint8Array(blk)); }
+    chunks.push(new Uint8Array([0x00]));
+  }
+  pushStr(';');
+  let total=0; for(const c of chunks) total+=c.length;
+  const out=new Uint8Array(total); let off=0;
+  for(const c of chunks){ out.set(c,off); off+=c.length; }
+  return out;
+}
+const GIF_MAXSIDE=480, GIF_FPS=12, GIF_MAXSEC=15;
+function gifDims(){
+  const ar=(P.width||1920)/(P.height||1080);
+  let w=P.width||1920, h=P.height||1080;
+  if(w>=h){ if(w>GIF_MAXSIDE){ h=Math.max(2,Math.round(h*GIF_MAXSIDE/w)); w=GIF_MAXSIDE; } }
+  else { if(h>GIF_MAXSIDE){ w=Math.max(2,Math.round(w*GIF_MAXSIDE/h)); h=GIF_MAXSIDE; } }
+  return {w:Math.max(2,w), h:Math.max(2,h)};
+}
+function gifGrabCanvas(){
+  const d=gifDims();
+  const cv=document.createElement('canvas'); cv.width=d.w; cv.height=d.h;
+  const g=cv.getContext('2d',{willReadFrequently:true});
+  g.drawImage($('#previewCanvas'),0,0,d.w,d.h);
+  return {cv,g,w:d.w,h:d.h};
+}
+/* one frame encoded and multiplied: rough, but it tells him 2 MB from 40 MB */
+function gifEstimate(from,to){
+  try{
+    const d=gifDims();
+    renderFrame(Math.max(0,from||0));
+    const {g,w,h}=gifGrabCanvas();
+    const one=gifLzw(gifIndices(g.getImageData(0,0,w,h).data,w,h),8).length;
+    const span=Math.min(GIF_MAXSEC, Math.max(0.2,(to||duration())-(from||0)));
+    const frames=Math.max(1, Math.round(span*GIF_FPS));
+    return {mb:(one*frames*0.8)/1048576, frames:frames, w:w, h:h, span:span};
+  }catch(e){ return null; }
+}
+function gifEstimateLine(){
+  const el=$('#exGifEst'); if(!el) return;
+  const from=parseFloat(($('#exFrom')||{}).value)||0;
+  let to=parseFloat(($('#exTo')||{}).value); if(!isFinite(to)||to<=from) to=duration();
+  const e=gifEstimate(from,to);
+  if(!e){ el.textContent='مش قادر أقدّر الحجم دلوقتي'; return; }
+  el.textContent='≈ '+e.mb.toFixed(1)+' ميجا · '+e.frames+' إطار · '+e.w+'×'+e.h+' · '+e.span.toFixed(1)+' ثانية'+(e.span<((to||0)-(from||0))?' (أقصى '+GIF_MAXSEC+' ثانية)':'');
+}
+async function runGifExport(opts){
+  if(EXPORT.running){ toast('هناك داونلود جارٍ بالفعل','err'); return; }
+  EXPORT.running=true;
+  let from=Math.max(0,opts.from||0);
+  let to=opts.to||duration();
+  let capped=false;
+  if(to-from>GIF_MAXSEC){ to=from+GIF_MAXSEC; capped=true; }
+  const n=Math.max(1, Math.round((to-from)*GIF_FPS));
+  openModal({title:'تصدير GIF', wide:false, body:'<div id="gifProg" style="font-size:12.5px;line-height:2">بجهّز الإطارات… <b id="gifProgTxt" dir="ltr">0/'+n+'</b></div>', footer:[]});
+  try{
+    const d=gifDims();
+    const cv=document.createElement('canvas'); cv.width=d.w; cv.height=d.h;
+    const g=cv.getContext('2d',{willReadFrequently:true});
+    const src=$('#previewCanvas');
+    const frames=[];
+    for(let i=0;i<n;i++){
+      renderFrame(from + i/GIF_FPS);
+      await new Promise(r=>setTimeout(r,0));
+      g.clearRect(0,0,d.w,d.h);
+      g.drawImage(src,0,0,d.w,d.h);
+      frames.push(gifIndices(g.getImageData(0,0,d.w,d.h).data,d.w,d.h));
+      const tx=$('#gifProgTxt'); if(tx) tx.textContent=(i+1)+'/'+n;
+    }
+    const bytes=gifBytes(d.w,d.h,frames,Math.round(100/GIF_FPS),true);
+    const blob=new Blob([bytes],{type:'image/gif'});
+    if(EXPORT.url) URL.revokeObjectURL(EXPORT.url);
+    EXPORT.blob=blob; EXPORT.url=URL.createObjectURL(blob);
+    EXPORT.name=(opts.name||exportBaseName())+'.gif';
+    EXPORT.opts=Object.assign({},opts,{mime:'image/gif'});
+    closeAllModals();
+    openModal({title:'ملف GIF جاهز', wide:true, body:
+      '<div style="display:flex;flex-direction:column;gap:10px">'+
+        '<img src="'+EXPORT.url+'" style="width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:8px">'+
+        '<div style="font-size:12.5px;font-weight:600;color:#ffd479">الملف لسه ما اتحفظش على جهازك. دوس «داونلود» تحت عشان يتحفظ.</div>'+
+        '<div style="font-size:11.5px;color:var(--muted)" dir="ltr">'+esc(EXPORT.name)+' — '+fmtSize(blob.size)+' — '+d.w+'×'+d.h+' — '+GIF_FPS+' fps — '+frames.length+' إطار</div>'+
+        (capped?'<div style="font-size:11.5px;color:#fca5a5">GIF بيقف عند '+GIF_MAXSEC+' ثانية — اتصدّر من '+from.toFixed(1)+' لـ '+to.toFixed(1)+' بس. لو محتاج أطول، اصدّر أجزاء.</div>':'')+
+      '</div>',
+      footer:[{label:'إغلاق',onClick:c=>c()},
+              {label:'داونلود',primary:true,onClick:()=>{ if(!downloadExport()) toast('المتصفح رفض تسليم ملف الـ GIF، أو الصفحة ما قدرتش تبدأ التنزيل. شوف مجلد التنزيلات، وجرّب تاني.','err'); }}]});
+  }catch(e){
+    closeAllModals();
+    try{ vsFailModal('حصل خطأ أثناء تصدير GIF: '+((e&&e.message)||e)); }catch(_){ toast('تعذر تصدير GIF','err'); }
+  }finally{ EXPORT.running=false; }
+}
 function exportFormatList(){
   const list=exportFormats().slice();
   if(AIS_ENC.h264enc) list.push({id:'mp4opus', label:'MP4 (H.264 + AAC)', mime:'video/mp4', offline:true});
+  list.push({id:'gif', label:'GIF (صورة متحركة)', mime:'image/gif', gif:true});
   return list;
 }
 function refreshEncLine(){
@@ -7316,6 +7473,7 @@ function exportDialog(){
     '<div id="exVideoRows">'+
       '<div class="row"><label>الصيغة</label><div class="ctl"><select id="exFmt">'+
         fmts.map((f,i)=>'<option value="'+i+'">'+esc(f.label)+'</option>').join('')+'</select></div></div>'+
+      '<div class="row hide" id="exGifRow"><label>تقدير الحجم</label><div class="ctl"><span id="exGifEst" style="font-size:11.5px;color:var(--muted2)"></span></div></div>'+
       '<div class="row"><label>الدقة</label><div class="ctl"><select id="exRes" dir="ltr">'+
         RES_LIST.map(r=>{ const d=dimsForShort(r.h,ar); return '<option value="'+r.h+'"'+(r.h===defaultResShort(ar)?' selected':'')+'>'+r.label+' — '+d.w+'×'+d.h+'</option>'; }).join('')+
         '</select></div></div>'+
@@ -7365,6 +7523,7 @@ function exportDialog(){
                    name: ($('#exName')||{}).value||exportBaseName() };
       if(!opts.mime){ toast('هذه الصيغة غير مدعومة في متصفحك','err'); return; }
       c();
+      if(f.gif){ setTimeout(()=>runGifExport(opts),30); return; }
       if(opts.offline){ opts.audio = (mode!=='video'); setTimeout(()=>{
         Promise.resolve(exportOfflineMP4(opts)).catch(e=>{
           EXPORT.running=false;
@@ -7384,7 +7543,9 @@ function exportDialog(){
     setMode('av');
     $$('#exMode [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
     const q=$('#exQ'); if(q) q.onchange=()=>{ const r=$('#exBitRow'); if(r) r.classList.toggle('hide', q.value!=='custom'); };
-    const fx=$('#exFmt'); if(fx) fx.onchange=refreshEncLine;
+    const fx=$('#exFmt'); if(fx) fx.onchange=()=>{ refreshEncLine(); const f2=fmts[parseInt(fx.value,10)||0]; const row=$('#exGifRow'); if(row) row.classList.toggle('hide', !(f2&&f2.gif)); if(f2&&f2.gif) gifEstimateLine(); };
+    { const f0=fmts[parseInt(($('#exFmt')||{}).value,10)||0]; const row=$('#exGifRow'); if(row) row.classList.toggle('hide', !(f0&&f0.gif)); }
+    ['exFrom','exTo'].forEach(id=>{ const el=$('#'+id); if(el) el.addEventListener('input',()=>{ const f3=fmts[parseInt(($('#exFmt')||{}).value,10)||0]; if(f3&&f3.gif) gifEstimateLine(); }); });
     refreshEncLine();
     const pv=$('#exPreset');
     if(pv) pv.onchange=()=>{
