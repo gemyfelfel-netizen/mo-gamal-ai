@@ -5006,8 +5006,10 @@ async function openSnapshots(){
         if(!base) base='version';
         const nm=base+'-'+new Date(rec.at).toISOString().slice(0,16).replace(/[:T]/g,'')+'.mgstudio.json';
         const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nm;
-        document.body.appendChild(a); a.click(); a.remove();
+        let handed=false;
+        try{ document.body.appendChild(a); a.click(); a.remove(); handed=true; }catch(e){ handed=false; }
         setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); }catch(e){} }, 4000);
+        if(!handed){ toast('المتصفح رفض تسليم النسخة، أو الصفحة ما قدرتش تبدأ التنزيل. شوف مجلد التنزيلات، وجرّب تاني.','err'); return; }
         const snapWarn = snapMiss ? (' — بس '+snapMiss+' من ملفات الوسايط مش موجودة، فمش جوه الملف') : '';
         toast('نسخة '+nm+' اتبعتت للمتصفح'+snapWarn+' — لو مش لاقيها، شوف في التنزيلات', snapMiss?'err':'ok');
       });
@@ -5041,12 +5043,17 @@ async function exportProjectFile(){
     out.media.push({id:m.id, name:m.name, mime:b.type||m.mime||'', data:d});
   }
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download=projectFileName();
-  a.setAttribute('download',a.download);
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
+  let handed=false;
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=projectFileName();
+    a.setAttribute('download',a.download);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
+    handed=true;
+  }catch(e){ handed=false; }
+  if(!handed){ toast('المتصفح رفض تسليم ملف المشروع، أو الصفحة ما قدرتش تبدأ التنزيل. شوف مجلد التنزيلات، وجرّب تاني.','err'); return; }
   const miss = missing ? (' — بس '+missing+' من ملفات الوسايط مش موجود في الجهاز، فمش جوه الملف') : '';
   toast('ملف المشروع ('+Math.round(blob.size/1024)+' كيلوبايت) اتبعت للمتصفح'+miss+'. لو مش لقيته، شوف في التنزيلات', missing?'err':'ok');
 }
@@ -5188,8 +5195,8 @@ function sweepText(sw){
   if(sw.skipped) return ' — ملفات الوسايط مش متخزنة هنا، فمفيش حاجة اتشالت.';
   if(sw.failed && !sw.removed) return ' — بس ملفات الوسايط بتاعته لسه على الجهاز، والتنضيف ما تمش.';
   if(sw.failed) return ' — واتشال '+sw.removed+' ملف وسايط، و'+sw.failed+' ملف التنضيف بتاعهم فشل.';
-  if(!sw.removed) return ' — مفيش ملفات وسايط اتشالت: كلها مستخدمة في مشاريع تانية.';
-  return ' — واتشال معاه '+sw.removed+' ملف وسايط مبقاش مستخدم في مشروع تاني.';
+  if(!sw.removed) return ' — مفيش ملفات وسايط اتشالت: كلها مستخدمة في مشاريع أو نسخ محفوظة تانية.';
+  return ' — واتشال معاه '+sw.removed+' ملف وسايط مبقاش مستخدم في مشروع أو نسخة تانية.';
 }
 
 /* ---------- extract the audio of a video clip ---------- */
@@ -5962,8 +5969,10 @@ function libExportJSON(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   a.download='mogamal-library.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+  let handed=false;
+  try{ document.body.appendChild(a); a.click(); a.remove(); handed=true; }catch(e){ handed=false; }
+  setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); }catch(e){} },8000);
+  if(!handed){ toast('المتصفح رفض تسليم ملف المكتبة، أو الصفحة ما قدرتش تبدأ التنزيل. شوف مجلد التنزيلات، وجرّب تاني.','err'); return; }
   toast('ملف المكتبة ('+LIB.length+' عنصر) اتبعت للمتصفح — لو مش لقيته، شوف في التنزيلات','ok');
 }
 async function libSendToMotion(){
@@ -10177,8 +10186,9 @@ function pluginExportPack(){
   a.rel='noopener';
   a.style.display='none';
   document.body.appendChild(a);
-  a.click();
+  try{ a.click(); pack.handed=true; }catch(e){ pack.handed=false; }
   setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} },4000);
+  if(!pack.handed){ toast('المتصفح رفض تسليم الحزمة، أو الصفحة ما قدرتش تبدأ التنزيل. شوف مجلد التنزيلات، وجرّب تاني.','err'); return pack; }
   toast('الحزمة اتبعتت للمتصفح — لو مش لاقيها، شوف في التنزيلات. وبعدها ابعتها لأي حد، وهو يدوس «إضافة من الجهاز»','ok');
   return pack;
 }
@@ -10318,7 +10328,7 @@ function pluginDialog(){
       pluginRenderList();
       const add=$('#plAdd'), file=$('#plFile'), st=$('#plStatus'), pk=$('#plPack');
       if(add && file) add.onclick=()=>file.click();
-      if(pk) pk.onclick=()=>{ const pack=pluginExportPack(); if(st && pack) st.textContent='اتبعتت للمتصفح: '+packFileName()+' — لو مش لاقيها، شوف في التنزيلات'; };
+      if(pk) pk.onclick=()=>{ const pack=pluginExportPack(); if(st && pack) st.textContent = pack.handed ? ('اتبعتت للمتصفح: '+packFileName()+' — لو مش لاقيها، شوف في التنزيلات') : 'المتصفح ما بدأش تسليم الحزمة — شوف مجلد التنزيلات وجرّب تاني'; };
       if(file) file.onchange=async ()=>{
         const f=file.files && file.files[0]; if(!f) return;
         if(st) st.textContent='بقرأ الملف…';
