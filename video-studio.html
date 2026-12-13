@@ -5992,6 +5992,7 @@ async function libSendToMotion(){
   const blob=new Blob([JSON.stringify({kind:'mogamal-library', v:LIB_VERSION, at:Date.now(), items:LIB})],{type:'application/json'});
   const ok=await hoSend('project','mogamal-library.json','application/json',blob,'مكتبة المونتاج المشتركة — نفس العناصر تستخدمها إضافات الموشن');
   if(ok){ toast('تم إرسال المكتبة إلى الموشن','ok'); sentModal('تم الإرسال','mogamal-library.json','motion'); }
+  else toast('الإرسال ما تمش — المكتبة ما اتبعتتش للموشن. جرّب تاني.','err');
 }
 
 /* ---------- the library as it appears in the top-left tab strip ---------- */
@@ -9731,9 +9732,12 @@ function aiVertical(){
   pool.forEach(el=>{ try{ el.pause(); }catch(e){} }); pool.clear();
   const pn=$('#projName'); if(pn) pn.value=P.name;
   const rs=$('#ratioSel'); if(rs) rs.value=P.aspect;
-  renderAll(); fitStage(); dirty=true; persist(true);
-  aiOut('تم إنشاء نسخة رأسية 9:16 من المشروع. المقاطع تُعبّأ في الوسط مع خلفية المشروع، ويمكنك تكبير أي مقطع ليغطي الإطار.');
-  toast('نسخة رأسية جاهزة','ok');
+  renderAll(); fitStage(); dirty=true;
+  persist(true).then(wroteV=>{
+    aiOut('تم إنشاء نسخة رأسية 9:16 من المشروع. المقاطع تُعبّأ في الوسط مع خلفية المشروع، ويمكنك تكبير أي مقطع ليغطي الإطار.');
+    if(wroteV) toast('نسخة رأسية جاهزة','ok');
+    else toast('نسخة رأسية جاهزة — بس ما اتحفظتش في المتصفح، فهتضيع لو قفلت الصفحة.','err');
+  });
 }
 function aiChroma(){
   const c=selectedClip(); if(!c){ toast('اختر مقطعًا أولًا','err'); return; }
