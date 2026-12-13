@@ -12904,6 +12904,8 @@ document.addEventListener("click",(e)=>{
     const pop=document.getElementById("msPop"); if(!pop) return;
     const g=pop.querySelector(".grp"), ph=document.getElementById("msPh");
     if(g&&ph&&ph.parentNode){ ph.parentNode.replaceChild(g,ph); }
+    /* the group travels collapsed because fold() closes it; put it back that way */
+    if(g) g.open=false;
     popTitle=null;
     pop.remove();
   }
@@ -12932,6 +12934,9 @@ document.addEventListener("click",(e)=>{
       }
       pop.appendChild(g);
     }
+    /* fold() has just closed this group, and a closed details renders its body collapsed -
+       so the popover would show a title and nothing usable. Open it while it lives here. */
+    if(g) g.open=true;
     document.body.appendChild(pop);
   }
   function fold(){
