@@ -890,6 +890,32 @@ function toast(msg,kind){
   $('#toasts').appendChild(d);
   setTimeout(()=>{ d.style.transition='opacity .3s,transform .3s'; d.style.opacity='0'; d.style.transform='translateY(6px)'; setTimeout(()=>d.remove(),320); }, kind==='err'?4200:2400);
 }
+/* A server can answer with a bare token ("ip_daily", "too_many") instead of a sentence, and
+   those used to land on screen raw at the end of an Arabic label. Three cases, in this order:
+   anything that is not a bare token is a real message and passes through untouched; a token on
+   the allowance list is the connection's own quota, with the minutes when the server sent a
+   wait and without them when it did not; any other bare token says the step did not complete.
+   Same behaviour as the site root, so the two pages do not drift apart. */
+function msgWait(mins){
+  /* the wait as he would say it: a minute, two minutes, دقايق up to ten, then دقيقة again,
+     and hours once it passes an hour. Same wording as the other studios. */
+  let m=Math.max(1,Math.round(Number(mins)||0));
+  if(m>=60){ const h=Math.round(m/60); return h===1?'ساعة':h===2?'ساعتين':h+' ساعات'; }
+  if(m===1) return 'دقيقة';
+  if(m===2) return 'دقيقتين';
+  if(m<=10) return m+' دقايق';
+  return m+' دقيقة';
+}
+function vsSay(msg, meta){
+  const t=String(msg==null?'':msg).trim();
+  if(!/^[a-z0-9_\-]{2,24}$/i.test(t)) return t;
+  const ra=Number(meta&&meta.retryAfter)||0;
+  if(/^(ip_daily|quota|too_many|cap|busy|gap)$/i.test(t)){
+    return ra>0 ? 'الاتصال ده خلص اللي مسموح له دلوقتي، وبيرجع بعد حوالي '+msgWait(ra/60)+'. دي حصة الاتصال، مش حاجة عملتها انت.'
+                : 'الاتصال ده خلص اللي مسموح له دلوقتي. جرّب تاني بعد شوية.';
+  }
+  return 'حصلت مشكلة والخطوة دي ما تمّتش. جرّب تاني بعد شوية، ولو فضلت بتحصل قوليلي وأنا أتابعها.';
+}
 
 /* ---------------- constants ---------------- */
 const KIND_BY_MIME = m => !m ? null : (m.startsWith('video/')?'video': m.startsWith('audio/')?'audio': m.startsWith('image/')?'image': null);
@@ -3792,7 +3818,7 @@ function stopRecorder(rec, mime){
     if(rec && rec.state!=='inactive'){ rec.stop(); armStopWatch(mime); return; }
   }catch(e){
     EXPORT.recErr=e.name+': '+e.message; EXPORT.done=true; clearStopWatch();
-    exportFail('مسجل الفيديو ما قدرش يقفل التسجيل: '+EXPORT.recErr,'مفيش ملف اتعمل.');
+    exportFail('مسجل الفيديو ما قدرش يقفل التسجيل: '+vsSay(EXPORT.recErr),'مفيش ملف اتعمل.');
     return;
   }
   /* already inactive and no stop event ever arrived: finish from what is in hand */
@@ -4002,7 +4028,7 @@ async function runExport(opts, retry){
   let rec=null;
   try{ rec=new MediaRecorder(stream, {mimeType:opts.mime, videoBitsPerSecond:opts.bitrate, audioBitsPerSecond:(opts.audioBitrate||128000)}); }
   catch(e){
-    toast('تعذر بدء التسجيل: '+(e.message||''),'err');
+    toast('تعذر بدء التسجيل: '+vsSay(e&&e.message),'err');
     unrouteAudio(); EXPORT.running=false; return;
   }
   EXPORT.rec=rec; EXPORT.stream=stream; EXPORT.stage='rec';
@@ -4015,7 +4041,7 @@ async function runExport(opts, retry){
   rec.onerror=(ev)=>{ const er=ev&&ev.error;
     EXPORT.recErr=(er&&(er.name||er.message))||'MediaRecorder error';
     EXPORT.done=true; clearStopWatch();
-    exportFail('مسجل الفيديو وقف فجأة: '+EXPORT.recErr,
+    exportFail('مسجل الفيديو وقف فجأة: '+vsSay(EXPORT.recErr),
       'السجل ما كتبش الملف، فمفيش ملف اتعمل. جرّب الداونلود تاني، ولو اتكرر ابعتلي اسم الخطأ اللي فوق.'); };
 
   EXPORT.closeProg=openModal({title:'جارٍ تجهيز الملف…', wide:false, body:
@@ -4597,7 +4623,7 @@ async function ttsGenerate(){
       else if(res.status===429 && /cap/i.test(code)){ ttsStatus('وصلت لحد الصوت اليومي (30 طلبًا). جرّب غدًا.','err'); }
       else if(res.status===429){ ttsStatus('طلبات كثيرة الآن — انتظر '+(j&&j.retry_after?j.retry_after+' ثانية':'قليلًا')+' ثم أعد المحاولة.','err'); }
       else if(res.status===503){ ttsStatus('الخدمة بلا مفاتيح على السيرفر (503 no_keys) — هذه مشكلة إعداد هناك، لا في الصفحة.','err'); }
-      else ttsStatus('فشل الطلب ('+res.status+') '+(code||''),'err');
+      else ttsStatus('فشل الطلب ('+res.status+') '+vsSay(code,{retryAfter:j&&j.retry_after}),'err');
       return;
     }
     if(!j || !j.audio){ ttsStatus('الخدمة ردّت بدون صوت — الرد لا يحتوي حقل audio.','err'); return; }
@@ -4608,7 +4634,8 @@ async function ttsGenerate(){
     renderLibAlt('audio');
     await addAudioBlobToTimeline(blob,'صوت آلي',at);
   }catch(e){
-    ttsStatus('تعذر الوصول للخدمة: '+(e&&e.message?e.message:e)+' — تحقق من الشبكة أو من أن الصفحة تُفتح من الموقع نفسه.','err');
+    const raw=(e&&e.message)?e.message:e, said=vsSay(raw);
+    ttsStatus('تعذر الوصول للخدمة: '+said+(said===raw?' — تحقق من الشبكة أو من أن الصفحة تُفتح من الموقع نفسه.':''),'err');
   }finally{
     TTS_BUSY=false;
     const b=$('#ttsGo'); if(b){ b.disabled=false; b.textContent='توليد وإضافة للمسار'; }
@@ -7616,7 +7643,7 @@ async function runGifExport(opts){
               {label:'داونلود',primary:true,onClick:()=>{ if(!downloadExport()) toast('المتصفح رفض تسليم ملف الـ GIF، أو الصفحة ما قدرتش تبدأ التنزيل. شوف مجلد التنزيلات، وجرّب تاني.','err'); }}]});
   }catch(e){
     closeAllModals();
-    try{ vsFailModal('حصل خطأ أثناء تصدير GIF: '+((e&&e.message)||e)); }catch(_){ toast('تعذر تصدير GIF','err'); }
+    try{ vsFailModal('حصل خطأ أثناء تصدير GIF: '+vsSay((e&&e.message)||e)); }catch(_){ toast('تعذر تصدير GIF','err'); }
   }finally{
     EXPORT.running=false;
     try{ renderFrame(cur); }catch(e){}
@@ -7709,7 +7736,7 @@ function exportDialog(){
       if(opts.offline){ opts.audio = (mode!=='video'); setTimeout(()=>{
         Promise.resolve(exportOfflineMP4(opts)).catch(e=>{
           EXPORT.running=false;
-          vsFailModal('حصل خطأ أثناء التصدير: '+((e&&e.message)||e));
+          vsFailModal('حصل خطأ أثناء التصدير: '+vsSay((e&&e.message)||e));
         });
       },30); return; }
       setTimeout(()=>runExport(opts),30);
@@ -8176,7 +8203,7 @@ async function exportSteppedWebM(opts){
     return true;
   }catch(e){
     console.error('[vs-stepped] failed',e);
-    toast('التصدير المُدرَّج فشل: '+((e&&e.message)||e),'err');
+    toast('التصدير المُدرَّج فشل: '+vsSay((e&&e.message)||e),'err');
     return null;
   }finally{
     EXPORT.running=false;
@@ -8269,7 +8296,7 @@ async function exportOfflineMP4(opts){
     try{ for(const [,el] of pool){ if(el && el.dataset && el.dataset.vsWasUnmuted){ el.muted=false; delete el.dataset.vsWasUnmuted; } } }catch(_){}
     try{ syncAll(cur,false); renderFrame(cur); }catch(_){}
     if(EXPORT.userCancel) vsCancelModal();
-    else vsFailModal('حصل خطأ أثناء التصدير: '+((e&&e.message)||e));
+    else vsFailModal('حصل خطأ أثناء التصدير: '+vsSay((e&&e.message)||e));
     return null;
   }
 }
@@ -8530,7 +8557,7 @@ async function exportOfflineMP4Inner(opts){
   EXPORT.running=false;
   if(EXPORT.cancel || EXPORT.err || !vSamples.length || !desc){
     if(EXPORT.userCancel) vsCancelModal();
-    else if(EXPORT.err) vsFailModal(EXPORT.err);
+    else if(EXPORT.err) vsFailModal(vsSay(EXPORT.err));
     else vsKillModal();
     return null;
   }
@@ -10661,7 +10688,7 @@ function packFromProject(){
 }
 function pluginExportPack(){
   let pack=null;
-  try{ pack=packFromProject(); }catch(e){ toast('مش قادر أعمل الحزمة: '+(e.message||''),'err'); return null; }
+  try{ pack=packFromProject(); }catch(e){ toast('مش قادر أعمل الحزمة: '+vsSay(e&&e.message),'err'); return null; }
   const blob=new Blob([JSON.stringify(pack,null,2)],{type:'application/json'});
   let a=null;
   try{
@@ -12532,6 +12559,7 @@ window.STUDIO = {
     return {ms:+(performance.now()-t0).toFixed(1), w:canvas.width, h:canvas.height};
   },
   pixel(x,y){ const d=ctx.getImageData(Math.round(x),Math.round(y),1,1).data; return [d[0],d[1],d[2],d[3]]; },
+  say(msg,meta){ return vsSay(msg,meta); },   // debug: what a raw server message turns into on screen
   historyDepth(){ return {undo:undoStack.length, redo:redoStack.length}; },
   active(){ const out=[]; for(const [cid,el] of pool){ const c=clipById(cid); out.push({name:c?c.name:null, t:Math.round((el.currentTime||0)*100)/100, paused:!!el.paused, volume:Math.round((el.volume||0)*100)/100, rate:Math.round((el.playbackRate||1)*100)/100, ready:el.readyState||0}); } return out; },
   mutedTracks(){ return P.tracks.filter(t=>t.muted||t.hidden).map(t=>t.id); },
