@@ -79,6 +79,8 @@
   #stage.webgl-error #webglError{display:flex}
   /* no 3D view: the part labels would float across the message and make it hard to read */
   #stage.webgl-error .plabel{display:none!important}
+  /* and the hint strip: every instruction on it needs the 3D view */
+  #stage.webgl-error #hint{display:none}
   #hint{position:absolute;inset-inline-start:10px;bottom:10px;font-size:11px;color:#7f8ba3;background:rgba(8,11,20,.72);
     border:1px solid var(--line);border-radius:8px;padding:4px 8px;pointer-events:none;max-width:calc(100% - 20px)}
   #toast{position:absolute;top:10px;inset-inline-start:50%;transform:translateX(-50%);background:rgba(15,23,39,.97);
