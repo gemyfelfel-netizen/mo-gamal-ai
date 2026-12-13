@@ -791,8 +791,8 @@ function buildStyleGrid() {
     const card = document.createElement("button");
     card.className = "scard" + (state.style && state.style.id === st.id ? " on" : "");
     card.dataset.id = st.id;
-    card.innerHTML = (st.tag ? '<span class="tag">' + esc(st.tag) + "</span>" : "") +
-      '<canvas width="200" height="104"></canvas><b>' + esc(st.name) + "</b>";
+    card.innerHTML = (st.tag ? '<span class="tag">' + esc(t(st.tag)) + "</span>" : "") +
+      '<canvas width="200" height="104"></canvas><b>' + esc(t(st.name)) + "</b>";
     card.addEventListener("click", () => pickStyle(st.id));
     grid.appendChild(card);
     const ps = makeStyle(st);
@@ -809,7 +809,7 @@ function pickStyle(id) {
   state.style = makeStyle(mine ? Object.assign({}, st, mine) : st);
   state.style.y = keepY;
   document.querySelectorAll(".scard").forEach((c) => c.classList.toggle("on", c.dataset.id === id));
-  $("styleName").textContent = st.name;
+  $("styleName").textContent = t(st.name);
   buildProps();
   drawStage(true); saveProject();
 }
@@ -1475,6 +1475,23 @@ const STR = {
     restored: "رجّعت شغلك اللي قبل كده ({n} كابشن). ارفع نفس الفيديو."
   },
   en: {
+    "كلمة كلمة": "Word by word",
+    "هيرموزي": "Hormozi",
+    "كاريوكي": "Karaoke",
+    "نيون": "Neon",
+    "بوكس أسود": "Black box",
+    "أوت لاين": "Outline",
+    "تدرّج": "Gradient",
+    "قلم ماركر": "Marker",
+    "سينمائي": "Cinematic",
+    "بوب آرت": "Pop art",
+    "سكرول": "Scroll",
+    "زوم بانش": "Zoom punch",
+    "موجة": "Wave",
+    "بلور": "Blur",
+    "شيك": "Sleek",
+    "نار": "Fire",
+    "ترند": "Trending",
     /* shell + header */
     sub: "Caption Studio", ready: "Ready", pick: "Upload video", auto: "Auto captions",
     export: "Download video", srtT: "Download an SRT file",
@@ -1585,6 +1602,8 @@ function applyLang(lang) {
   });
   document.querySelectorAll("#langBtn button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
   /* everything drawn in JS is rebuilt from the dictionary */
+  if (typeof buildStyleGrid === "function") buildStyleGrid();
+  try { const _sn = document.querySelector("#styleName"); if (_sn && state && state.style) _sn.textContent = t(state.style.name); } catch (e) {}
   if (typeof buildFontList === "function") buildFontList();
   if (typeof buildProps === "function") buildProps();
   if (typeof renderChips === "function") renderChips();
