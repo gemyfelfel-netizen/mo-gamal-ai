@@ -5553,13 +5553,14 @@ function kbDissolve(o){
   return o;
 }
 const PRESETS=[
- {id:"kbIn",ar:"دفع للداخل",en:"Push in",run(o){ kbApply(o,"in"); }},
- {id:"kbOut",ar:"سحب للخارج",en:"Pull out",run(o){ kbApply(o,"out"); }},
- {id:"kbLeft",ar:"تحريك لليسار",en:"Pan left",run(o){ kbApply(o,"left"); }},
- {id:"kbRight",ar:"تحريك لليمين",en:"Pan right",run(o){ kbApply(o,"right"); }},
- {id:"kbUp",ar:"صعود",en:"Drift up",run(o){ kbApply(o,"up"); }},
- {id:"kbDown",ar:"هبوط",en:"Drift down",run(o){ kbApply(o,"down"); }},
- {id:"xfade",ar:"ديزولف بين صورتين",en:"Cross-dissolve",run(o){ kbDissolve(o); }},
+ {id:"kbIn",ar:"زووم لجوه",en:"Zoom in",run(o){ if(window.msImgMove) window.msImgMove(o,"im_zoom_in"); }},
+ {id:"kbOut",ar:"زووم لبرّه",en:"Zoom out",run(o){ if(window.msImgMove) window.msImgMove(o,"im_zoom_out"); }},
+ {id:"kbLeft",ar:"تحريك للشمال",en:"Pan left",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_left"); }},
+ {id:"kbRight",ar:"تحريك لليمين",en:"Pan right",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_right"); }},
+ {id:"kbUp",ar:"تحريك لفوق",en:"Pan up",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_up"); }},
+ {id:"kbDown",ar:"تحريك لتحت",en:"Pan down",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_down"); }},
+ {id:"kbDiag",ar:"دفع قطري",en:"Diagonal push",run(o){ if(window.msImgMove) window.msImgMove(o,"im_diag"); }},
+ {id:"xfade",ar:"ديزولف",en:"Cross-dissolve",run(o){ kbDissolve(o); }},
  {id:"smooth",ar:"افتتاحية ناعمة",en:"Smooth Intro",run(o){
    o.kf={}; o.anim={inT:"fade",outT:"fade",unit:"block",dur:0.8,delay:0,stagger:0,ease:"inout"};
    kfSet(o,"sx",[[o.start,0.86],[o.start+0.9,1,"out"]]);
@@ -14934,10 +14935,12 @@ async function dpShow(){
   }
 
   const IMG_MOVES=[
-    {id:"im_zoom_in",  ar:"زووم بطيء لجوه", en:"Slow zoom in",  run(o,put){ zoomRun(o,put,1); }},
-    {id:"im_zoom_out", ar:"زووم بطيء لبرّه", en:"Slow zoom out", run(o,put){ zoomRun(o,put,-1); }},
+    {id:"im_zoom_in",  ar:"زووم لجوه", en:"Zoom in",  run(o,put){ zoomRun(o,put,1); }},
+    {id:"im_zoom_out", ar:"زووم لبرّه", en:"Zoom out", run(o,put){ zoomRun(o,put,-1); }},
     {id:"im_pan_right",ar:"تحريك لليمين",   en:"Pan right",     run(o,put){ panRun(o,put,1,0,false); }},
     {id:"im_pan_left", ar:"تحريك للشمال",   en:"Pan left",      run(o,put){ panRun(o,put,-1,0,false); }},
+    {id:"im_pan_up",   ar:"تحريك لفوق", en:"Pan up",      run(o,put){ panRun(o,put,0,-1,false); }},
+    {id:"im_pan_down", ar:"تحريك لتحت", en:"Pan down",    run(o,put){ panRun(o,put,0,1,false); }},
     {id:"im_diag",     ar:"دفع قطري",       en:"Diagonal push", run(o,put){ panRun(o,put,1,-1,true); }}
   ];
 
@@ -14954,6 +14957,8 @@ async function dpShow(){
     toast(L("اتطبقت: ","Applied: ")+(LANG==="en"?p.en:p.ar));
     return true;
   }
+  /* one implementation, two doors: the preset table above calls this, and so does the library pane */
+  try{ window.msImgMove=imgApplyTo; }catch(e){}
 
   /* ---------------------------------------------------------------- library pane ---- */
   function libBlock(){
