@@ -2376,7 +2376,7 @@ function textAnim(tx, local, dur){
 function plateDefaults(){
   const portrait=(P && P.height>P.width);
   return { on:true, w: portrait?0.86:0.46, x: portrait?0.50:0.70, y: portrait?0.74:0.80,
-           bar:'#0b0d12', barA:0.82, accent:'#22d3ee', accentOn:true, font:'Cairo',
+           bar:'#171b24', barA:0.82, edge:0.18, accent:'#22d3ee', accentOn:true, font:'Cairo',
            name:'محمد جمال', sub:'سكربت كاتب التعليق', nameColor:'#ffffff', subColor:'#a5b4fc', reveal:0.5 };
 }
 function drawNamePlate(ctx, c, t, W, H, tx){
@@ -2397,11 +2397,20 @@ function drawNamePlate(ctx, c, t, W, H, tx){
   const r=Math.min(ph*0.20, pw*0.05);
   ctx.save();
   ctx.globalAlpha=alpha*clamp(p.barA==null?0.82:p.barA,0,1);
-  ctx.fillStyle=p.bar||'#0b0d12';
+  ctx.fillStyle=p.bar||'#171b24';
   roundRect(ctx,x,y,pw,ph,r); ctx.fill();
   const g=ctx.createLinearGradient(0,y,0,y+ph*0.35);
-  g.addColorStop(0,'rgba(255,255,255,0.10)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  g.addColorStop(0,'rgba(255,255,255,0.14)'); g.addColorStop(1,'rgba(255,255,255,0)');
   ctx.fillStyle=g; roundRect(ctx,x,y,pw,ph*0.35,r); ctx.fill();
+  /* hairline edge: on a black scene the fill alone sits two to nine levels above the canvas, which
+     reads as nothing. The edge gives the plate a boundary at any background without making it a slab. */
+  const edge=(p.edge==null?0.18:p.edge);
+  if(edge>0){
+    ctx.strokeStyle='rgba(255,255,255,'+edge+')';
+    ctx.lineWidth=Math.max(1, ph*0.010);
+    const e=ctx.lineWidth/2;
+    roundRect(ctx,x+e,y+e,pw-ctx.lineWidth,ph-ctx.lineWidth,r); ctx.stroke();
+  }
   ctx.restore();
   const stripeW=(p.accentOn!==false) ? Math.max(3, pw*0.009) : 0;
   if(stripeW){
