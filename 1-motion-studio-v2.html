@@ -1758,9 +1758,10 @@ function baseObj(type,extra){
   };
   return Object.assign(o,extra||{});
 }
+let BATCH=false;
 function addObject(o,silent){
   S.proj.objects.push(o);
-  if(!silent){ S.sel=o.id; pushHistory(); renderAll(); }
+  if(!silent&&!BATCH){ S.sel=o.id; pushHistory(); renderAll(); }
   return o;
 }
 function deleteObj(id){
@@ -13258,12 +13259,82 @@ document.addEventListener("click",(e)=>{
         '<div class="scgrid2">'+
           '<div class="scblock"><div class="scsideh">'+esc(t("scDialogue"))+' <button class="sbtn" id="scAddDl">+</button></div>'+dl+'</div>'+
           '<div class="scblock"><div class="scsideh">'+esc(t("scStoryboard"))+' <button class="sbtn" id="scAddSb">+</button></div>'+sb+'</div>'+
+          '<div class="scblock"><div class="scsideh">'+L("من المشهد للكتابة","Scene to text")+'</div>'+
+            '<label class="scfld" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="scTtOnly"><span>'+L("هذا المشهد فقط","This scene only")+'</span></label>'+
+            '<button class="tbtn" id="scTtBtn" style="width:100%">'+L("عنوان + كابشن","Title + captions")+'</button>'+
+          '</div>'+
         '</div>'+
         field(t("scPrompt"),'<textarea class="scin scta" id="scPrompt" rows="2" placeholder="'+esc(t("scPromptPh"))+'">'+esc(sc.visual_prompt||"")+'</textarea>')+
       '</div>'+
     '</div>';
     scBind();
   }
+  /* ---------- scenes become real layers ----------
+     A scene carries a heading and dialogue that the renderer never draws. This
+     turns them into layers inside that scene: a title from the heading, and one
+     caption layer holding a cue per dialogue line, spread across the scene.
+     Each scene is marked once converted, so a second run does not duplicate
+     anything, and the whole batch is one history entry: one undo takes it back. */
+  function ttCues(lines,dur){
+    const n=lines.length, pad=Math.min(0.4,dur*0.05);
+    const span=Math.max(0.6,dur-pad*2), each=span/n;
+    return lines.map(function(txt,k){
+      const a=pad+each*k;
+      const b=Math.min(dur,a+Math.max(0.6,each*0.9));
+      return {t0:r2(a), t1:r2(Math.max(a+0.3,b)), text:txt};
+    });
+  }
+  function scMakeText(opts){
+    opts=opts||{};
+    const list=scList()||[];
+    if(!list.length){ toast(L("مفيش مشاهد لتحويلها","There are no scenes to convert")); return null; }
+    const targets=opts.only?[scIx()]:list.map(function(_,i){return i;});
+    const keep={objs:S.proj.objects, dur:S.proj.duration, t:S.time, sel:S.sel};
+    let titles=0, caps=0, done=0, skipped=0;
+    BATCH=true;
+    try{
+      targets.forEach(function(i){
+        const sc=list[i]; if(!sc) return;
+        if(sc.ttDone){ skipped++; return; }
+        const dur=Math.max(0.4,+sc.duration_sec||keep.dur||10);
+        S.proj.objects=(sc.objects||(sc.objects=[]));
+        S.proj.duration=dur;
+        let made=0;
+        const head=String(sc.heading||"").trim();
+        if(head){
+          addTextObj(head,{start:0,end:Math.min(dur,Math.max(1.4,dur*0.4)),name:head.slice(0,16)});
+          titles++; made++;
+        }
+        const lines=(sc.dialogue||[]).map(function(d){ return String((d&&d.line)||"").trim(); }).filter(Boolean);
+        if(lines.length){
+          const cues=ttCues(lines,dur);
+          addCaptionObj({cues:cues,start:0,end:dur});
+          caps+=cues.length; made++;
+        }
+        /* a scene with nothing in it stays unconverted, so filling it in later and
+           running again still picks it up */
+        if(made){ sc.ttDone=1; done++; }
+      });
+    } finally {
+      BATCH=false;
+      /* undo can leave S.proj.objects pointing at an array no scene owns; re-link it to the
+         current scene so the new layers are the ones the stage draws */
+      const back=(S.proj.scenes&&S.proj.scenes[S.proj.scene])?S.proj.scenes[S.proj.scene].objects:keep.objs;
+      S.proj.objects=back||keep.objs; S.proj.duration=keep.dur; S.time=keep.t; S.sel=keep.sel;
+    }
+    if(titles||caps){
+      pushHistory(); renderAll(true); scRender();
+      const msg=L("اتعمل "+titles+" عنوان و"+caps+" سطر كابشن في "+done+" مشهد",
+                  "Created "+titles+" title"+(titles===1?"":"s")+" and "+caps+" caption line"+(caps===1?"":"s")+" across "+done+" scene"+(done===1?"":"s"));
+      toast(skipped? msg+" · "+L("اتخطينا "+skipped+" معمول قبل كده","skipped "+skipped+" already done") : msg);
+      return {titles:titles,caps:caps,scenes:done,skipped:skipped};
+    }
+    toast(skipped? L("المشاهد دي متعمولة قبل كده — مفيش حاجة اتضافت","These scenes were already converted - nothing added")
+                 : L("المشاهد دي مفيهاش عنوان ولا حوار","These scenes have no heading and no dialogue"));
+    return {titles:0,caps:0,scenes:0,skipped:skipped};
+  }
+  if(window.__motion){ window.__motion.scMakeText=scMakeText; }
+
   function scBind(){
     const v=document.getElementById("wsScene"); if(!v) return;
     const q=(s)=>v.querySelector(s);
@@ -13289,6 +13360,7 @@ document.addEventListener("click",(e)=>{
       ts.onchange=()=>{ const v=Math.max(0.1,Math.min(2,+ts.value||0.5)); scSet("transition_sec",v); }; }
     q("#scAddDl").onclick=()=>{ const sc=scNow(); sc.dialogue.push({speaker:"",line:""}); pushHistory(); scRender(); };
     q("#scAddSb").onclick=()=>{ const sc=scNow(); sc.storyboard.push(""); pushHistory(); scRender(); };
+    const ttb=q("#scTtBtn"); if(ttb) ttb.onclick=()=>{ const cb=q("#scTtOnly"); scMakeText({only:!!(cb&&cb.checked)}); };
     v.querySelectorAll("[data-dl]").forEach(el=>{
       el.oninput=()=>{ const sc=scNow(); const d=sc.dialogue[+el.dataset.dl]; if(d) d[el.dataset.f]=el.value; };
     });
