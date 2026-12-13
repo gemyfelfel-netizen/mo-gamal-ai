@@ -9643,7 +9643,7 @@ function installPluginSource(src, meta){
   if(head.startsWith("{")){
     kind="json";
     let obj=null;
-    try{ obj=JSON.parse(text); }catch(e){ return {ok:false, error:(LANG==="ar"?"ملف JSON فيه غلط في الصيغة: ":"Invalid JSON: ")+e.message}; }
+    try{ obj=JSON.parse(text); }catch(e){ return {ok:false, error:(LANG==="ar"?"ملف JSON فيه غلط في الصيغة — راجع الأقواس والفواصل.":"Invalid JSON: "+e.message)}; }
     if(!obj||obj.type!=="mogamal-preset")
       return {ok:false, error:(LANG==="ar"?"ملف JSON مش من نوع mogamal-preset.":"Not a mogamal-preset JSON file.")};
     const presets=(obj.presets||[]).filter(p=>p&&p.name&&Array.isArray(p.keys)&&p.keys.length);
@@ -9661,7 +9661,7 @@ function installPluginSource(src, meta){
     const fn=new Function("MOGAMAL","console",text);
     fn(col.api, window.console);
   }catch(e){
-    return {ok:false, error:(LANG==="ar"?"الملف مش بلجن صالح — الكود وقع: ":"Not a valid plugin - it threw: ")+(e&&e.message||e)};
+    return {ok:false, error:(LANG==="ar"?"الملف مش بلجن صالح — الكود وقع وأنا بجرّبه.":"Not a valid plugin - it threw: "+(e&&e.message||e))};
   }
   const n=col.got.fx.length+col.got.presets.length+col.got.shapes.length;
   if(!n) return {ok:false, error:(LANG==="ar"?"الملف اشتغل بس ماسجّلش حاجة. لازم ينادي MOGAMAL.plugin({...}).":"It ran but registered nothing. It must call MOGAMAL.plugin({...}).")};
@@ -9935,7 +9935,7 @@ function paintPluginList(){
       '<label class="plugchk"><input type="checkbox" data-pen="'+p.id+'"'+(p.enabled?" checked":"")+'></label>'+
       '<div class="plugmeta"><b>'+esc(p.name)+'</b>'+
         '<span class="mini">v'+esc(p.version||"1.0")+(p.author?" · "+esc(p.author):"")+' · '+(p.kind==="json"?(LANG==="ar"?"برستات":"presets"):(LANG==="ar"?"كود":"code"))+
-        (p.counts?(" · "+p.counts.fx+" fx · "+p.counts.presets+" preset · "+p.counts.shapes+" shape"):"")+'</span></div>'+
+        (p.counts?(" · "+p.counts.fx+(LANG==="ar"?" مؤثر":" fx")+" · "+p.counts.presets+(LANG==="ar"?" برست":" preset")+" · "+p.counts.shapes+(LANG==="ar"?" شكل":" shape")):"")+'</span></div>'+
       '<button class="sbtn warn" data-pdel="'+p.id+'">'+(LANG==="ar"?"إزالة":"Remove")+'</button>'+
     '</div>').join("");
   box.querySelectorAll("[data-pen]").forEach(cb=>{
