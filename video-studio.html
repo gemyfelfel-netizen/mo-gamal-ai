@@ -1985,7 +1985,27 @@ function deleteTrackFlow(tr){
     if(c.text && c.text.plate){
       items.push({sep:true},
         {label:'تعديل بلاكة الاسم', act:()=>namePlateDialog(c)},
-        {label:'إطفاء البلاكة (نص عادي)', act:()=>{ pushHistory('إطفاء البلاكة'); c.text.plate.on=false; renderAll(); scheduleAutosave(); dirty=true; toast('البلاكة اتطفيت — النص رجع عادي','ok'); }});
+        {label:'إطفاء البلاكة (نص عادي)', act:()=>{
+          pushHistory('إطفاء البلاكة');
+          const pl=Object.assign(plateDefaults(), c.text.plate||{});
+          const words=[pl.name, pl.sub].filter(x=>String(x||'').trim()).join('\n');
+          /* the words live in the plate fields, so switching the plate off has to carry them over or the
+             layer is left with nothing to draw */
+          if(!String(c.text.content||'').trim()) c.text.content=words;
+          c.text.plate.on=false;
+          if(!c.text.size || c.text.size<24) c.text.size=64;
+          if(!c.text.align) c.text.align='right';
+          /* keep the words where they were: the plate sat at (x,y) of the frame, and a text clip is
+             positioned by its offset from the centre */
+          c.transform=c.transform||{x:0,y:0,scale:1,rotation:0,opacity:1,flipH:false,flipV:false};
+          const pwid=P.width*(pl.w==null?0.46:pl.w), pxc=P.width*(pl.x==null?0.70:pl.x);
+          const half=P.width*0.43;                       /* the text block is 86% wide, right-aligned */
+          c.transform.x=(pxc+pwid/2)-half-P.width/2;      /* its right edge lands where the plate's did */
+          c.transform.y=(P.height*(pl.y==null?0.80:pl.y))-P.height/2;
+          c.name=(pl.name||'نص');
+          renderAll(); scheduleAutosave(); dirty=true;
+          toast('البلاكة اتطفيت — الكلام بقى نص عادي على نفس المقطع: «'+(pl.name||'')+(pl.sub?' / '+pl.sub:'')+'»','ok');
+        }});
     }
     if(isVideo){
       items.push({sep:true},
