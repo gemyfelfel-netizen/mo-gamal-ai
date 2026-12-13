@@ -5260,7 +5260,8 @@ async function extractAudioFromClip(clip){
   P.media.push(md);
   blobs.set(md.id, file);
   try{ urls.set(md.id, URL.createObjectURL(file)); }catch(e){}
-  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:'audio/wav'}); }catch(e){}
+  let keptAudio=true;
+  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:'audio/wav'}); }catch(e){ keptAudio=false; }
   const tr=freeAudioTrack();
   const nc={ id:uid('c'), kind:'audio', mediaId:md.id, trackId:tr.id,
              start:c.start, duration:c.duration, inPoint:c.inPoint||0, speed:c.speed||1,
@@ -5271,7 +5272,8 @@ async function extractAudioFromClip(clip){
   P.clips.push(nc);
   sel.clipId=nc.id;
   renderAll(); scheduleAutosave(); dirty=true;
-  toast('تم استخراج الصوت إلى المسار '+tr.name+' — الفيديو كما هو','ok');
+  if(keptAudio) toast('تم استخراج الصوت إلى المسار '+tr.name+' — الفيديو كما هو','ok');
+  else toast('الصوت اتحط على المسار '+tr.name+'، بس ملف الصوت ما اتحفظش في المتصفح — هيبان ناقص لو قفلت الصفحة. نزّل ملف المشروع لو محتاجه.','err');
   return nc;
 }
 
@@ -5381,7 +5383,8 @@ async function importHandoffRecordInner(rec){
   P.media.push(md);
   blobs.set(md.id,file);
   try{ urls.set(md.id, URL.createObjectURL(file)); }catch(e){}
-  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:mime}); }catch(e){}
+  let keptRecv=true;
+  try{ await idbPut('media',{id:md.id, blob:file, name:name, mime:mime}); }catch(e){ keptRecv=false; }
   const tr=kind==='audio'?freeAudioTrack():mediaKindTrack(md);
   if(tr){
     const st=freeStart(tr.id, Math.max(0,cur), md.duration);
@@ -5393,7 +5396,8 @@ async function importHandoffRecordInner(rec){
   }
   hoMarkConsumed(rec.id);
   renderAll(); scheduleAutosave(); dirty=true;
-  toast('تم استيراد '+name+' من '+hoPageLabel(rec.source),'ok');
+  if(keptRecv) toast('تم استيراد '+name+' من '+hoPageLabel(rec.source),'ok');
+  else toast('تم استيراد '+name+' من '+hoPageLabel(rec.source)+'، بس الملف نفسه ما اتحفظش في المتصفح — هيتوه لو قفلت الصفحة. نزّل ملف المشروع لو محتاجه.','err');
   renderHandoffList();
   return true;
 }
@@ -5470,6 +5474,7 @@ function handoffPanel(){
         for(const r of rows){ if(hoMarkConsumed(r.id)) okN++; else badN++; }
         renderHandoffList();
         if(!badN) toast('تم مسح الوارد القديم','ok');
+        else if(!okN) toast('ما اتمسحش حاجة — '+badN+' لسه في الوارد. جرّب تاني.','err');
         else toast('اتمسح '+okN+'، و'+badN+' لسه في الوارد — جرّب تاني.','err'); };
       renderHandoffList();
     }});
