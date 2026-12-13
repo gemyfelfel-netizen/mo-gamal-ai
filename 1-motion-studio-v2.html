@@ -5820,6 +5820,17 @@ function buildLibrary(){
   const pa=$("#paneAddons"); if(pa) pa.dataset.built="0";
   buildAddonsPane();
 }
+/* the project length can change long after the pane was built, and the warning has to
+   follow it - the quiet direction (a take now running past the end) is the one that
+   loses the visitor's audio without telling him */
+function syncAudioOverNote(){
+  const p=$("#paneAudio"); if(!p) return;
+  const el=p.querySelector("[data-audover]"); if(!el) return;
+  const a=S.proj&&S.proj.audio;
+  const end=a?((a.start||0)+Math.max(0,a.outPoint-a.inPoint)):0;
+  el.style.display=(a&&end>S.proj.duration+0.01)?"block":"none";
+}
+window.syncAudioOverNote=syncAudioOverNote;
 function buildAudioPane(){
   const p=$("#paneAudio");
   const a=S.proj&&S.proj.audio;
@@ -5831,9 +5842,8 @@ function buildAudioPane(){
    (a? '<div class="grp" style="margin-bottom:8px"><div class="body" style="border:0">'+
         '<div class="row"><span class="ico" style="color:var(--warn)">♪</span><b style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis">'+esc(a.name)+'</b></div>'+
         '<div class="mini">'+esc(t("audioLen"))+': '+fmtLen(a.dur)+'</div>'+
-        (function(){ const end=(a.start||0)+Math.max(0,a.outPoint-a.inPoint);
-          return (end>S.proj.duration+0.01)
-            ? '<div class="mini" style="color:var(--warn);margin:2px 0 3px">'+esc(t("audioOver"))+'</div>' : ''; })()+
+        '<div class="mini" data-audover style="color:var(--warn);margin:2px 0 3px;display:'+
+          (((a.start||0)+Math.max(0,a.outPoint-a.inPoint))>S.proj.duration+0.01?'block':'none')+'">'+esc(t("audioOver"))+'</div>'+
         '<div class="row"><span class="lbl">'+esc(t("volume"))+'</span><input type="range" id="audVol" min="0" max="1" step="0.01" value="'+a.vol+'"></div>'+
         '<div class="row"><span class="lbl">'+esc(t("trim"))+'</span><input type="range" id="audIn" min="0" max="'+Math.max(0,a.dur-0.2).toFixed(2)+'" step="0.05" value="'+a.inPoint+'">'+
           '<span class="val" id="audInV">'+a.inPoint.toFixed(1)+'</span></div>'+
@@ -10671,6 +10681,7 @@ function wireEvents(){
     if(S.time>v) S.time=v;
     pushHistory(); renderAll();
     const real=S.proj.duration;
+    try{ syncAudioOverNote(); }catch(e){}
     const di=$("#durIn"); if(di) di.value=real;
     const tl=$("#timeLbl"); if(tl) tl.innerHTML="<b>"+fmtT(S.time)+"</b> / "+fmtT(real);
     const exd=$("#exDur"); if(exd) exd.textContent=fmtT(real);
