@@ -5555,8 +5555,8 @@ function kbDissolve(o){
 const PRESETS=[
  {id:"kbIn",ar:"زووم لجوه",en:"Zoom in",run(o){ if(window.msImgMove) window.msImgMove(o,"im_zoom_in"); }},
  {id:"kbOut",ar:"زووم لبرّه",en:"Zoom out",run(o){ if(window.msImgMove) window.msImgMove(o,"im_zoom_out"); }},
- {id:"kbLeft",ar:"تحريك للشمال",en:"Pan left",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_left"); }},
- {id:"kbRight",ar:"تحريك لليمين",en:"Pan right",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_right"); }},
+ {id:"kbLeft",ar:"سحب لليسار",en:"Pan left",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_left"); }},
+ {id:"kbRight",ar:"سحب لليمين",en:"Pan right",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_right"); }},
  {id:"kbUp",ar:"تحريك لفوق",en:"Pan up",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_up"); }},
  {id:"kbDown",ar:"تحريك لتحت",en:"Pan down",run(o){ if(window.msImgMove) window.msImgMove(o,"im_pan_down"); }},
  {id:"kbDiag",ar:"دفع قطري",en:"Diagonal push",run(o){ if(window.msImgMove) window.msImgMove(o,"im_diag"); }},
@@ -7128,7 +7128,13 @@ function renderInspector(){
 
   /* presets */
   let ph='<div class="mini" style="margin-bottom:6px">'+esc(t("presetHint"))+'</div><div class="btns">';
-  PRESETS.forEach(p=>{ ph+='<button class="sbtn" data-preset="'+p.id+'">'+esc(LANG==="ar"?p.ar:p.en)+'</button>'; });
+  /* The move presets refuse anything that is not a still (imgApplyTo says so in Arabic), so they are
+     not offered on other layer types - a button that exists only to say no is its own defect. */
+  PRESETS.forEach(p=>{
+    const forImage=/^kb|^xfade/.test(p.id);
+    if(forImage && o.type!=="image") return;
+    ph+='<button class="sbtn" data-preset="'+p.id+'">'+esc(LANG==="ar"?p.ar:p.en)+'</button>';
+  });
   ph+='</div>';
   html+=sec(t("presetsG"),'<path d="M12 3l2.6 5.6L21 9.5l-4.5 4.2 1.2 6.3L12 17l-5.7 3 1.2-6.3L3 9.5l6.4-.9z"/>',ph);
 
@@ -14937,8 +14943,8 @@ async function dpShow(){
   const IMG_MOVES=[
     {id:"im_zoom_in",  ar:"زووم لجوه", en:"Zoom in",  run(o,put){ zoomRun(o,put,1); }},
     {id:"im_zoom_out", ar:"زووم لبرّه", en:"Zoom out", run(o,put){ zoomRun(o,put,-1); }},
-    {id:"im_pan_right",ar:"تحريك لليمين",   en:"Pan right",     run(o,put){ panRun(o,put,1,0,false); }},
-    {id:"im_pan_left", ar:"تحريك للشمال",   en:"Pan left",      run(o,put){ panRun(o,put,-1,0,false); }},
+    {id:"im_pan_right",ar:"سحب لليمين",   en:"Pan right",     run(o,put){ panRun(o,put,1,0,false); }},
+    {id:"im_pan_left", ar:"سحب لليسار",   en:"Pan left",      run(o,put){ panRun(o,put,-1,0,false); }},
     {id:"im_pan_up",   ar:"تحريك لفوق", en:"Pan up",      run(o,put){ panRun(o,put,0,-1,false); }},
     {id:"im_pan_down", ar:"تحريك لتحت", en:"Pan down",    run(o,put){ panRun(o,put,0,1,false); }},
     {id:"im_diag",     ar:"دفع قطري",       en:"Diagonal push", run(o,put){ panRun(o,put,1,-1,true); }}
