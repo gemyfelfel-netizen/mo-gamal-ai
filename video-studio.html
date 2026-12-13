@@ -956,7 +956,7 @@ function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
 let P = null;
 let sel = { clipId:null };
 let playing=false, cur=0;
-let pps=56, snapOn=true, viewMode='grid', libFilter='all', libSearch='';
+let pps=56, snapOn=true, beatSnapOn=false, viewMode='grid', libFilter='all', libSearch='';
 const PROXY={on:true, scale:0.5};   // preview renders at half resolution while playing
 let clipClipboard=null;
 const blobs = new Map();   // mediaId -> File/Blob
@@ -1620,6 +1620,16 @@ function snapValue(t, excludeId){
   const thr=8/pps;
   const cands=[0, cur];
   for(const c of P.clips){ if(c.id===excludeId) continue; cands.push(c.start, c.start+c.duration); }
+  if(beatSnapOn){
+    for(const c of P.clips){
+      if(c.id===excludeId) continue;      /* the clip being dragged carries its own beats with it */
+      const m=mediaById(c.mediaId); if(!m) continue;
+      const rec=WAVES.get(m.id); const ons=rec&&rec.onsets; if(!ons||!ons.length) continue;
+      const sp=c.speed||1, ip=c.inPoint||0, lo=c.start-thr, hi=c.start+c.duration+thr;
+      if(t<lo-0.25 || t>hi+0.25) continue;
+      for(const on of ons){ const v=c.start+(on-ip)/sp; if(v>=lo && v<=hi) cands.push(v); }
+    }
+  }
   let best=null, bd=thr;
   for(const v of cands){ const d=Math.abs(v-t); if(d<bd){ bd=d; best=v; } }
   if(best!=null){ showSnapLine(best); return best; }
@@ -5513,6 +5523,58 @@ function clipProperties(c){
 
 /* ================= waveforms on clips ================= */
 const WAVES=new Map();
+/* Onsets: energy transients on the buffer the waveform already decoded. No library, no tempo grid - it
+   marks the moments a percussive hit or a hard attack lands, which is what a cut wants to sit on.
+   Yields every ~4 s of audio so a long track does not freeze the timeline while it is analysed. */
+async function detectOnsets(buf){
+  const sr=buf.sampleRate||44100;
+  const ch=Math.min(2, buf.numberOfChannels||1);
+  const data=[]; for(let i=0;i<ch;i++) data.push(buf.getChannelData(i));
+  const hop=Math.max(64, Math.round(sr*0.0116));
+  const n=Math.floor((buf.length||0)/hop);
+  if(n<8) return {onsets:[], note:'short'};
+  const energy=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const off=i*hop; let acc=0, cnt=0;
+    for(let j=0;j<hop;j+=4){
+      let v=0; for(let c=0;c<ch;c++) v+=data[c][off+j]||0;
+      v/=ch; acc+=v*v; cnt++;
+    }
+    energy[i]=Math.sqrt(acc/Math.max(1,cnt));
+    if((i&1023)===1023) await new Promise(r=>setTimeout(r,0));
+  }
+  let peak=0; for(let i=0;i<n;i++) if(energy[i]>peak) peak=energy[i];
+  if(peak<0.002) return {onsets:[], note:'silent'};
+  const flux=new Float32Array(n);
+  for(let i=1;i<n;i++){ const d=energy[i]-energy[i-1]; flux[i]=d>0?d:0; }
+  let mean=0; for(let i=0;i<n;i++) mean+=flux[i]; mean/=n;
+  let varr=0; for(let i=0;i<n;i++){ const d=flux[i]-mean; varr+=d*d; }
+  const sd=Math.sqrt(varr/n);
+  const thr=Math.max(mean+1.5*sd, peak*0.06);
+  const found=[];
+  const minGapFrames=Math.max(1, Math.round(0.12*sr/hop));
+  let lastIdx=-1e9;
+  for(let i=1;i<n-1;i++){
+    if(flux[i]<thr) continue;
+    if(flux[i]<flux[i-1] || flux[i]<flux[i+1]) continue;
+    /* a real hit lifts the level; a steady tone ripples inside its own frame and must not count */
+    if(energy[i] < energy[i-1]*1.35) continue;
+    if(i-lastIdx<minGapFrames){
+      if(found.length && flux[i]>found[found.length-1].strength){ found[found.length-1]={t:i*hop/sr, strength:flux[i]}; lastIdx=i; }
+      continue;
+    }
+    found.push({t:i*hop/sr, strength:flux[i]}); lastIdx=i;
+  }
+  if(found.length<4) return {onsets:[], note:'few'};
+  const gaps=[]; for(let i=1;i<found.length;i++) gaps.push(found[i].t-found[i-1].t);
+  gaps.sort((a,b)=>a-b);
+  const median=gaps.length?gaps[Math.floor(gaps.length/2)]:0;
+  if(!median || median<0.2 || median>2) return {onsets:[], note:'irregular'};
+  let keep=found;
+  if(keep.length>2000) keep=keep.slice().sort((a,b)=>b.strength-a.strength).slice(0,2000);
+  keep.sort((a,b)=>a.t-b.t);
+  return {onsets:keep.map(k=>Math.round(k.t*1000)/1000), note:'ok'};
+}
 async function waveForMedia(m){
   if(!m) return null;
   if(WAVES.has(m.id)) return WAVES.get(m.id);
@@ -5540,6 +5602,8 @@ async function waveForMedia(m){
     WAVES.set(m.id, rec);
     m.__waveLoading=false;
     renderTimeline();
+    try{ const det=await detectOnsets(buf); rec.onsets=det.onsets; rec.onsetNote=det.note; if(det.onsets.length) renderTimeline(); }
+    catch(e){ rec.onsets=[]; rec.onsetNote='error'; }
     return rec;
   }catch(e){
     m.__waveLoading=false;
@@ -5567,6 +5631,15 @@ function paintWave(cv, c, m){
     }
     const sp=(typeof speedAt==='function') ? (speedAt(c, Math.min(c.duration, local))||1) : (c.speed||1);
     st += dt*sp;
+  }
+  const ons=rec.onsets;
+  if(ons && ons.length){
+    const ip=c.inPoint||0, sp2=c.speed||1, th=Math.max(3, Math.round(H*0.22));
+    g.fillStyle='rgba(255,212,121,.9)';
+    for(const on of ons){
+      const x=Math.round((on-ip)/sp2*pps);
+      if(x>=0 && x<W) g.fillRect(x,0,1,th);
+    }
   }
 }
 
@@ -9548,6 +9621,7 @@ function aiPanel(){
     live('قص الصمت','يقيس مستوى الصوت الفعلي ويحذف الفترات الصامتة من المقطع الصوتي أو الفيديو.','قص الصمت',()=>aiSilence()),
     live('اقتراح عنوان ووصف','يبني عناوين ووصفًا من نص الفيديو والترجمة الموجودة، محليًا بدون إرسال أي شيء.','اقترح',()=>aiSuggest()),
     live('ملخص الفيديو','يستخرج أهم الجمل من الترجمات والنصوص ويرتّبها كملخص.','لخّص',()=>aiSummary()),
+    live('ضربات الموسيقى','يحلّل صوت المقطع المحدد ويكتشف الضربات، عشان القص يسنب على الموسيقى.','احسب الضربات',()=>aiOnsets()),
     live('انتقالات تلقائية','يضع انتقالًا موحّدًا عند كل نقطة قطع على المسار الرئيسي.','طبّق',()=>aiAutoTransitions()),
     live('نسخة رأسية 9:16','ينشئ نسخة من المشروع بنسبة رأسية مع تعبئة الخلفية، بنفس المقاطع.','أنشئ نسخة',()=>aiVertical()),
     live('إزالة الخلفية الخضراء','يشغّل الكروم كي بلون أخضر على المقطع المحدد.','شغّل',()=>aiChroma()),
@@ -9752,6 +9826,26 @@ function aiVertical(){
     if(wroteV) toast('نسخة رأسية جاهزة','ok');
     else toast('نسخة رأسية جاهزة — بس ما اتحفظتش في المتصفح، فهتضيع لو قفلت الصفحة.','err');
   });
+}
+async function aiOnsets(){
+  const c=selectedClip();
+  if(!c){ toast('اختر مقطع صوت أو فيديو الأول','err'); return; }
+  const m=mediaById(c.mediaId);
+  if(!m){ toast('المقطع ده مش ملف وسايط','err'); return; }
+  aiOut('بحلّل الصوت وبدوّر على الضربات…');
+  const rec=await waveForMedia(m);
+  if(!rec){ toast('مش قادر أقرا صوت الملف ده — يمكن الملف ما فيهوش مسار صوت.','err'); return; }
+  const ons=rec.onsets;
+  if(ons===undefined){ toast('التحليل لسه شغال — جرّب تاني بعد لحظة.','err'); return; }
+  if(!ons.length){
+    const why = rec.onsetNote==='silent' ? 'الصوت ساكت أو ضعيف جدًا'
+      : rec.onsetNote==='irregular' ? 'الضربات مش منتظمة كفاية'
+      : 'مفيش ضربات واضحة';
+    toast(why+' في المقطع ده — السناب على الضربات اتفضل مقفول.','err');
+    return;
+  }
+  toast('لقت '+ons.length+' ضربة — السناب على الضربات بقى شغال، شغّله من التايم لاين جنب السناب العادي.','ok');
+  renderTimeline();
 }
 function aiChroma(){
   const c=selectedClip(); if(!c){ toast('اختر مقطعًا أولًا','err'); return; }
@@ -11914,6 +12008,21 @@ function renderAll(){
   const bp=$('#btnProxy');
   if(bp){ bp.classList.toggle('active', PROXY.on); bp.onclick=()=>toggleProxy(); }
   $('#btnSnap').onclick=()=>{ snapOn=!snapOn; $('#btnSnap').classList.toggle('active',snapOn); toast(snapOn?'المحاذاة التلقائية مفعّلة':'المحاذاة التلقائية متوقفة'); };
+  (function beatToggle(){
+    const base=$('#btnSnap'); if(!base || !base.parentNode) return;
+    try{ beatSnapOn = lsGet('beatSnap')==='1'; }catch(e){ beatSnapOn=false; }
+    const b=document.createElement('button');
+    b.className='tbtn'+(beatSnapOn?' active':''); b.id='btnBeatSnap';
+    b.title='السناب على ضربات الصوت — يحتاج «احسب الضربات» من لوحة الأدوات أول';
+    b.textContent='سناب الضربات';
+    b.onclick=()=>{
+      beatSnapOn=!beatSnapOn;
+      try{ lsSet('beatSnap', beatSnapOn?'1':'0'); }catch(e){}
+      b.classList.toggle('active', beatSnapOn);
+      toast(beatSnapOn?'السناب على الضربات مفعّل':'السناب على الضربات متوقف');
+    };
+    base.parentNode.insertBefore(b, base.nextSibling);
+  })();
   $('#toolSelect').onclick=()=>{ $('#toolSelect').classList.add('active'); };
   $('#btnAddTrack').onclick=addTrackFlow;
   $('#btnZoomIn').onclick=()=>setZoom(pps*1.3);
