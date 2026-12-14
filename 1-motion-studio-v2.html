@@ -6211,6 +6211,7 @@ function audCardHTML(a,ix){
       '<span class="mini">'+esc(L2("ث","s"))+'</span></div>'+
     '<div class="btns"><button class="sbtn" data-aud-field="voice" data-aud-track="'+id+'" aria-pressed="'+(a.role==="voice")+'">'+esc(L2("صوت","Voice"))+(a.role==="voice"?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="duck" data-aud-track="'+id+'" aria-pressed="'+(!!a.duck)+'">'+esc(L2("تخفيض تحت الصوت","Duck"))+(a.duck?" ✓":"")+'</button>'+
+      '<input type="number" min="0" max="100" step="5" value="'+Math.round((a.duckAmt==null?0.25:a.duckAmt)*100)+'" data-aud-field="duckAmt" data-aud-track="'+id+'" style="width:58px" title="'+esc(L2("مقدار التخفيض %","Duck amount %"))+'">'+
     '<button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
       '<button class="sbtn" data-aud-field="mute" data-aud-track="'+id+'" aria-pressed="'+(!!a.muted)+'">'+esc(t("mute"))+(a.muted?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="solo" data-aud-track="'+id+'" aria-pressed="'+(!!a.solo)+'">'+esc(L2("عزل","Solo"))+(a.solo?" ✓":"")+'</button>'+
@@ -6245,6 +6246,10 @@ function wireAudioPane(){
       const v=Math.max(0,Math.min(5,+el.value||0));
       a[f]=v; renderTimeline(); applyLiveGain(); return;
     }
+    if(f==="duckAmt"){
+      a.duckAmt=Math.max(0,Math.min(1,(+el.value||0)/100));
+      applyLiveGain(); return;
+    }
     if(f!=="vol"&&f!=="in"&&f!=="out") return;
     const card=el.closest("[data-audcard]"), span=card&&card.querySelector('[data-aud-val="'+f+'"]');
     if(f==="vol"){ a.vol=+el.value; if(span) span.textContent=Math.round(a.vol*100)+"%"; applyLiveGain(); return; }
@@ -6253,7 +6258,7 @@ function wireAudioPane(){
   });
   p.addEventListener("change",e=>{
     const el=e.target.closest("[data-aud-field]"); if(!el||!el.dataset.audTrack) return;
-    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out"||f==="fadeIn"||f==="fadeOut") pushHistory();
+    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out"||f==="fadeIn"||f==="fadeOut"||f==="duckAmt") pushHistory();
   });
 }
 function buildAudioPane(){
@@ -9624,6 +9629,10 @@ function startRecordSources(list){
     try{ n.src.start(0,Math.max(0,n.t.inPoint),dur); }catch(e){}
   }
 }
+/* The stepped MP4 encoder feeds from this mixdown, so it carries the same per-track gain, fades and
+   ducking by construction rather than by a second implementation. That route is unreachable from the
+   UI on a machine without AAC (the format is gated on it in openExportModal), so its output is not
+   proven from a file the way the WebM route is - it is the same samples by the same function. */
 async function msMp4AudioBuffer(dur, SR){
   const soloOn=soloActive(), total=Math.max(1,Math.floor(dur*SR));
   const jobs=[];
