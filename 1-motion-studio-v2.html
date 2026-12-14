@@ -1411,7 +1411,7 @@ ar:{
  mp4Unsupported:"MP4 مش مدعوم في المتصفح ده — استخدم WebM",
  gifNote:"GIF بيطلع بحجم أصغر ودقة أقل ومفيش صوت",
  webmNote:"WebM بجودة عالية مع الصوت",
- mp4Note:"MP4 بصيغة H.264 مع الصوت — مناسب ليوتيوب وفيسبوك",
+
  realtimeNote:"التصدير بيتم في وقت حقيقي — سيب الصفحة مفتوحة",
  helpTitle:"اختصارات", helpBody:"Space تشغيل/إيقاف · Delete حذف · Ctrl+Z تراجع · Ctrl+Shift+Z إعادة · Ctrl+D تكرار · Ctrl+S حفظ · Ctrl+E تصدير · أسهم تحريك العنصر · Shift+أسهم تحريك أسرع · + / - تكبير الكانفس · K إضافة كي فريم · Esc إلغاء التحديد",
  ok:"تم", yes:"نعم", no:"لا", apply:"تطبيق",
@@ -1510,7 +1510,7 @@ en:{
  mp4Unsupported:"MP4 is not supported in this browser — use WebM",
  gifNote:"GIF exports smaller, lower resolution, no audio",
  webmNote:"WebM: high quality with audio",
- mp4Note:"MP4: H.264 with audio — works on YouTube and Facebook",
+
  realtimeNote:"Export records in real time — keep this page open",
  helpTitle:"Shortcuts", helpBody:"Space play/pause · Delete remove · Ctrl+Z undo · Ctrl+Shift+Z redo · Ctrl+D duplicate · Ctrl+S save · Ctrl+E export · Arrows nudge · Shift+Arrows nudge faster · + / - canvas zoom · K add keyframe · Esc deselect",
  ok:"Done", yes:"Yes", no:"No", apply:"Apply",
@@ -1726,6 +1726,13 @@ function migrateAudio(){
     if(t.solo===undefined) t.solo=false;
     if(t.muted===undefined) t.muted=false;
     if(t.vol===undefined) t.vol=1;
+    if(t.fadeIn===undefined) t.fadeIn=0;
+    if(t.fadeOut===undefined) t.fadeOut=0;
+    if(t.role===undefined) t.role="";
+    if(t.duck===undefined) t.duck=false;
+    if(t.duckAmt===undefined) t.duckAmt=0.25;
+    if(t.attack===undefined) t.attack=0.08;
+    if(t.release===undefined) t.release=0.25;
   }
   return p.audios[0]||null;
 }
@@ -6198,7 +6205,13 @@ function audCardHTML(a,ix){
     '<div class="row"><span class="lbl"></span><input type="range" data-aud-field="out" data-aud-track="'+id+'"'+
       (first?' id="audOut"':'')+' min="0" max="'+a.dur.toFixed(2)+'" step="0.05" value="'+a.outPoint+'">'+
       '<span class="val" data-aud-val="out">'+a.outPoint.toFixed(1)+'</span></div>'+
-    '<div class="btns"><button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
+    '<div class="row"><span class="lbl">'+esc(L2("تلاشي","Fade"))+'</span>'+
+      '<input type="number" min="0" max="5" step="0.1" value="'+(a.fadeIn||0)+'" data-aud-field="fadeIn" data-aud-track="'+id+'" style="width:52px" title="'+esc(L2("تلاشي الدخول","Fade in"))+'">'+
+      '<input type="number" min="0" max="5" step="0.1" value="'+(a.fadeOut||0)+'" data-aud-field="fadeOut" data-aud-track="'+id+'" style="width:52px" title="'+esc(L2("تلاشي الخروج","Fade out"))+'">'+
+      '<span class="mini">'+esc(L2("ث","s"))+'</span></div>'+
+    '<div class="btns"><button class="sbtn" data-aud-field="voice" data-aud-track="'+id+'" aria-pressed="'+(a.role==="voice")+'">'+esc(L2("صوت","Voice"))+(a.role==="voice"?" ✓":"")+'</button>'+
+      '<button class="sbtn" data-aud-field="duck" data-aud-track="'+id+'" aria-pressed="'+(!!a.duck)+'">'+esc(L2("تخفيض تحت الصوت","Duck"))+(a.duck?" ✓":"")+'</button>'+
+    '<button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
       '<button class="sbtn" data-aud-field="mute" data-aud-track="'+id+'" aria-pressed="'+(!!a.muted)+'">'+esc(t("mute"))+(a.muted?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="solo" data-aud-track="'+id+'" aria-pressed="'+(!!a.solo)+'">'+esc(L2("عزل","Solo"))+(a.solo?" ✓":"")+'</button>'+
     '</div></div></div>';
@@ -6219,13 +6232,20 @@ function wireAudioPane(){
     if(f==="replace"){ AUD_PENDING_REPLACE=a.id; $("#fileAudio").click(); return; }
     if(f==="mute") a.muted=!a.muted;
     else if(f==="solo") a.solo=!a.solo;
+    else if(f==="voice") a.role=(a.role==="voice")?"":"voice";
+    else if(f==="duck") a.duck=!a.duck;
     else return;
     pushHistory(); buildAudioPane(); renderTimeline(); applyLiveGain();
   });
   p.addEventListener("input",e=>{
     const el=e.target.closest("[data-aud-field]"); if(!el||!el.dataset.audTrack) return;
-    const f=el.dataset.audField; if(f!=="vol"&&f!=="in"&&f!=="out") return;
+    const f=el.dataset.audField;
     const a=audTrackById(el.dataset.audTrack); if(!a) return;
+    if(f==="fadeIn"||f==="fadeOut"){
+      const v=Math.max(0,Math.min(5,+el.value||0));
+      a[f]=v; renderTimeline(); applyLiveGain(); return;
+    }
+    if(f!=="vol"&&f!=="in"&&f!=="out") return;
     const card=el.closest("[data-audcard]"), span=card&&card.querySelector('[data-aud-val="'+f+'"]');
     if(f==="vol"){ a.vol=+el.value; if(span) span.textContent=Math.round(a.vol*100)+"%"; applyLiveGain(); return; }
     if(f==="in"){ a.inPoint=Math.min(+el.value,a.outPoint-0.2); if(span) span.textContent=a.inPoint.toFixed(1); renderTimeline(); return; }
@@ -6233,7 +6253,7 @@ function wireAudioPane(){
   });
   p.addEventListener("change",e=>{
     const el=e.target.closest("[data-aud-field]"); if(!el||!el.dataset.audTrack) return;
-    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out") pushHistory();
+    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out"||f==="fadeIn"||f==="fadeOut") pushHistory();
   });
 }
 function buildAudioPane(){
@@ -8526,6 +8546,82 @@ function analyzeAudio(ab){
    A track is audible when it is not muted, and when nothing is soloed or it is one of the
    soloed ones. Its level is its own vol. Preview and both exports call these two functions,
    so what he hears and what lands in the file cannot drift apart. */
+/* ---- build B: fades and ducking, in the one place a track's gain is decided ----
+   trackGain() answers "may this track be heard, and how loud is it set". Everything that
+   changes over time - the fade at each end, the duck under a voice - multiplies that same
+   number here, so preview and both exports cannot drift apart: they all call trackGainAt(). */
+function trackSpan(t){
+  const a=Math.max(0,t.start||0);
+  const len=Math.max(0.05,(t.outPoint||0)-(t.inPoint||0));
+  return {a:a,b:a+len};
+}
+/* the stretches of the timeline where a voice track is sounding, merged so two voices do not
+   make the music flicker between two duck depths */
+function voiceWindows(){
+  const raw=[];
+  for(const t of audios()){
+    if(!t||t.role!=="voice"||t.muted) continue;
+    raw.push(trackSpan(t));
+  }
+  raw.sort((x,y)=>x.a-y.a);
+  const merged=[];
+  for(const w of raw){
+    const last=merged[merged.length-1];
+    if(last&&w.a<=last.b+0.001) last.b=Math.max(last.b,w.b);
+    else merged.push({a:w.a,b:w.b});
+  }
+  return merged;
+}
+function fadeFactorAt(t,tp){
+  const s=trackSpan(t), len=s.b-s.a;
+  const fi=Math.max(0,Math.min(t.fadeIn||0,len));
+  const fo=Math.max(0,Math.min(t.fadeOut||0,len));
+  let f=1;
+  if(fi>0&&tp<s.a+fi) f=Math.min(f,Math.max(0,(tp-s.a)/fi));
+  if(fo>0&&tp>s.b-fo) f=Math.min(f,Math.max(0,(s.b-tp)/fo));
+  return f;
+}
+/* amount is the fraction of the level that is left while ducked: 0.25 is about -12 dB */
+function duckFactorAt(tp,wins,amount,attack,release){
+  if(!wins||!wins.length) return 1;
+  const d=Math.max(0,Math.min(1,amount==null?0.25:amount));
+  if(d>=1) return 1;
+  const atk=Math.max(0.005,attack==null?0.08:attack);
+  const rel=Math.max(0.005,release==null?0.25:release);
+  let f=1;
+  for(const w of wins){
+    const up=Math.max(0,Math.min(1,(tp-(w.a-atk))/atk));
+    const down=tp<=w.b?1:Math.max(0,1-(tp-w.b)/rel);
+    const k=Math.min(up,down);
+    if(k>0) f=Math.min(f,1-k*(1-d));
+  }
+  return f;
+}
+/* the one gain a track has at a moment on the timeline */
+function trackGainAt(t,tp,soloOn,wins){
+  const base=trackGain(t,soloOn);
+  if(!(base>0)) return 0;
+  let g=base*fadeFactorAt(t,tp);
+  if(t.duck&&wins&&wins.length)
+    g*=duckFactorAt(tp,wins,t.duckAmt,t.attack,t.release);
+  return g>0?g:0;
+}
+/* sample the same function into a gain curve, so a fade or a duck is heard while playing */
+function scheduleTrackGain(g,t,ctx,from,to){
+  const wins=voiceWindows(), soloOn=soloActive();
+  try{ g.gain.cancelScheduledValues(ctx.currentTime); }catch(e){}
+  const step=0.02;
+  let first=true;
+  for(let tp=from;tp<=to+1e-6;tp+=step){
+    const v=trackGainAt(t,tp,soloOn,wins);
+    const at=ctx.currentTime+Math.max(0,tp-from);
+    try{
+      if(first){ g.gain.setValueAtTime(v,at); first=false; }
+      else g.gain.linearRampToValueAtTime(v,at);
+    }catch(e){ break; }
+  }
+  if(first){ try{ g.gain.setValueAtTime(trackGainAt(t,from,soloOn,wins),ctx.currentTime); }catch(e){} }
+}
 function soloActive(){ return audios().some(t=>t&&t.solo); }
 function trackGain(t,soloOn){
   if(!t) return 0;
@@ -8542,21 +8638,22 @@ function stopTrackSources(){
 }
 function startTrackSources(ctx,from){
   stopTrackSources();
-  const soloOn=soloActive();
+  const soloOn=soloActive(), wins=voiceWindows();
   for(const t of audios()){
     const buf=audBufFor(t);
     if(!buf) continue;
-    const gv=trackGain(t,soloOn);
-    if(!(gv>0)) continue;
     const off=t.inPoint+(from-(t.start||0));
     if(!(off>=t.inPoint-0.01&&off<t.outPoint)) continue;
+    if(!(trackGain(t,soloOn)>0)) continue;
     try{
       const src=ctx.createBufferSource(); src.buffer=buf;
-      const g=ctx.createGain(); g.gain.value=gv;
+      const g=ctx.createGain(); g.gain.value=0;
       src.connect(g); g.connect(ctx.destination);
+      const until=(t.start||0)+((t.outPoint-t.inPoint));
+      scheduleTrackGain(g,t,ctx,from,until);
       src.start(0,Math.max(0,off));
       src.stop(ctx.currentTime+Math.max(0.05,t.outPoint-off));
-      AUDNODES.push({id:t.id,src,g});
+      AUDNODES.push({id:t.id,src,g,from:from});
     }catch(e){}
   }
   return AUDNODES.length;
@@ -8564,10 +8661,12 @@ function startTrackSources(ctx,from){
 /* a level, a mute or a solo changed while the transport is running is heard at once */
 function applyLiveGain(){
   if(!AUDNODES.length) return;
-  const soloOn=soloActive();
+  const ctx=actx();
   for(const n of AUDNODES){
     const t=audTrackById(n.id); if(!t) continue;
-    try{ n.g.gain.value=trackGain(t,soloOn); }catch(e){}
+    const from=Math.max(n.from||0,S.time||0);
+    const until=(t.start||0)+((t.outPoint-t.inPoint));
+    scheduleTrackGain(n.g,t,ctx,from,until);
   }
 }
 function stopPlayback(){
@@ -8676,18 +8775,31 @@ function openExportModal(){
    '<div class="mf"><button class="sbtn" id="exCancel">'+esc(t("cancel"))+'</button>'+
    '<button class="tbtn primary" id="exGo">'+esc(t("startExport"))+'</button></div>';
   $("#modalWrap").classList.add("on");
+  if(!$("#modalWrap").dataset.exBackdrop){
+    $("#modalWrap").dataset.exBackdrop="1";
+    $("#modalWrap").addEventListener("click",e=>{
+      if(e.target&&e.target.id==="modalWrap"&&$("#exGo")) closeExportDialog();
+    });
+  }
   const note=()=>{
     const f=$("#exFmt").value;
-    $("#exNote").textContent = f==="gif"? t("gifNote") : f==="mp4"? t("mp4Note") : t("webmNote");
+    $("#exNote").textContent = f==="gif"? t("gifNote") : t("webmNote");
     const gif=f==="gif";
     $("#exResRow").style.display=gif?"none":"";
     $("#exFpsRow").style.display=gif?"":"";
   };
   $("#exFmt").onchange=note; note(); scheduleMotionScan();
-  $("#exCancel").onclick=()=>{ $("#modalWrap").classList.remove("on"); };
+  $("#exCancel").onclick=()=>closeExportDialog();
   $("#exGo").onclick=()=>startExport();
 }
 function closeModal(){ $("#modalWrap").classList.remove("on"); }
+/* The export dialog rebound its own close button to "abort" when an export started and never put the
+   close back, so after every export the overlay stayed up and swallowed the whole studio. There is
+   now one way out of it, and it both aborts a running export and closes the dialog. */
+function closeExportDialog(){
+  EXPORT.abort=true;
+  const w=$("#modalWrap"); if(w) w.classList.remove("on");
+}
 function exBtn(v){ const b=$("#exGo"); if(b) b.disabled=v; }
 async function startExport(){
   const fmt=$("#exFmt").value;
@@ -8695,7 +8807,7 @@ async function startExport(){
   const size=exportSizes().find(s=>s.k===resK)||exportSizes()[0];
   exBtn(true);
   $("#exCancel").textContent=t("close");
-  $("#exCancel").onclick=()=>{ EXPORT.abort=true; };
+  $("#exCancel").onclick=()=>closeExportDialog();
   $("#exProgWrap").classList.remove("hide");
   $("#exStat").classList.remove("hide");
   $("#exStat").textContent=t("prepare");
@@ -9490,16 +9602,18 @@ function audibleTracks(){
   const soloOn=soloActive();
   return audios().filter(t=>audBufFor(t)&&trackGain(t,soloOn)>0);
 }
-function connectTrackSources(ctx,dest){
+function connectTrackSources(ctx,dest,from,dur){
   const soloOn=soloActive(), out=[];
+  const f=from==null?0:from;
   for(const t of audios()){
     const buf=audBufFor(t);
     if(!buf) continue;
-    const gv=trackGain(t,soloOn);
-    if(!(gv>0)) continue;
+    if(!(trackGain(t,soloOn)>0)) continue;
     const src=ctx.createBufferSource(); src.buffer=buf;
-    const g=ctx.createGain(); g.gain.value=gv;
+    const g=ctx.createGain(); g.gain.value=0;
     src.connect(g); g.connect(dest);
+    const until=(t.start||0)+((t.outPoint-t.inPoint));
+    scheduleTrackGain(g,t,ctx,f,Math.min(until,dur==null?until:f+dur));
     out.push({t,src,g});
   }
   return out;
@@ -9520,12 +9634,13 @@ async function msMp4AudioBuffer(dur, SR){
     const delay=Math.max(0,(t.start||0)-EXR.from);
     const len=Math.min(t.outPoint-offset, dur-delay);
     if(!(len>0.05)) continue;
-    jobs.push({buf,gv,offset,delay,len});
+    jobs.push({t,buf,gv,offset,delay,len});
   }
   if(!jobs.length) return null;   /* no audio: the caller writes a video with no audio track */
   let CH=1;
   for(const j of jobs) CH=Math.max(CH,Math.min(2,j.buf.numberOfChannels));
   const chans=[]; for(let c=0;c<CH;c++) chans.push(new Float32Array(total));
+  const wins=voiceWindows();
   for(const j of jobs){
     const sr0=j.buf.sampleRate;
     const start=Math.floor(j.delay*SR), n=Math.min(Math.floor(j.len*SR), total-start);
@@ -9534,7 +9649,9 @@ async function msMp4AudioBuffer(dur, SR){
       for(let k=0;k<n;k++){
         const pos=(j.offset+k/SR)*sr0, i0=Math.floor(pos), fr=pos-i0;
         const v0=s[Math.min(s.length-1,Math.max(0,i0))], v1=s[Math.min(s.length-1,Math.max(0,i0+1))];
-        out[start+k]+=(v0+(v1-v0)*fr)*j.gv;   /* tracks sum; they do not replace each other */
+        /* the same envelope the preview follows: level, fade and duck at this moment */
+        const g=trackGainAt(j.t,EXR.from+(start+k)/SR,soloOn,wins);
+        out[start+k]+=(v0+(v1-v0)*fr)*g;   /* tracks sum; they do not replace each other */
       }
     }
   }
@@ -9993,9 +10110,15 @@ function openExportModal(){
    '<button class="sbtn" id="exCancel">'+esc(t("cancel"))+'</button>'+
    '<button class="tbtn primary" id="exGo">'+esc(t("startExport"))+'</button></div>';
   $("#modalWrap").classList.add("on");
+  if(!$("#modalWrap").dataset.exBackdrop){
+    $("#modalWrap").dataset.exBackdrop="1";
+    $("#modalWrap").addEventListener("click",e=>{
+      if(e.target&&e.target.id==="modalWrap"&&$("#exGo")) closeExportDialog();
+    });
+  }
   const note=()=>{
     const f=$("#exFmt").value;
-    $("#exNote").textContent = f==="gif"? t("gifNote") : f==="mp4"? t("mp4Note") : t("webmNote");
+    $("#exNote").textContent = f==="gif"? t("gifNote") : t("webmNote");
     const gif=f==="gif";
     $("#exResRow").style.display=gif?"none":"";
     $("#exFpsRow").style.display=gif?"":"";
@@ -10012,7 +10135,7 @@ function openExportModal(){
   $("#exFrom").oninput=syncDur; $("#exTo").oninput=syncDur; syncDur();
   $("#exAll").onclick=()=>{ $("#exFrom").value=0; $("#exTo").value=r2(S.proj.duration); syncDur(); };
   $("#exPng").onclick=()=>exportFramePNG();
-  $("#exCancel").onclick=()=>{ $("#modalWrap").classList.remove("on"); };
+  $("#exCancel").onclick=()=>closeExportDialog();
   $("#exGo").onclick=()=>startExport();
 }
 
@@ -10026,7 +10149,7 @@ async function startExport(){
   EXR.from=f; EXR.to=to; EXR.q=+(($("#exQ")&&$("#exQ").value)||1);
   exBtn(true);
   $("#exCancel").textContent=t("close");
-  $("#exCancel").onclick=()=>{ EXPORT.abort=true; };
+  $("#exCancel").onclick=()=>closeExportDialog();
   $("#exProgWrap").classList.remove("hide");
   $("#exStat").classList.remove("hide");
   $("#exStat").textContent=t("prepare");
@@ -11377,7 +11500,7 @@ window.__motion={capCfg,capCues,capActiveWord,capTextView,capUnitX,capExtendRang
   kbApply,kbDissolve,pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
   evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount,
   detectBeats,beatList,beatBpm,pulseOnBeats,clearBeats,startExport,exportFramePNG,applyPath,clearPath,pathHas,pathPoints,renderTimeline,buildAudioPane,
-  aud0,audios,migrateAudio,withAudioView,loadProjectData,audTrackById,AUDT,audBufFor,decodeTrack,decodeTracks,soloActive,trackGain,audibleTracks,connectTrackSources,startRecordSources,msMp4AudioBuffer,get AUDNODES(){return AUDNODES;},
+  aud0,audios,migrateAudio,withAudioView,loadProjectData,audTrackById,AUDT,audBufFor,decodeTrack,decodeTracks,soloActive,trackGain,trackGainAt,voiceWindows,trackSpan,fadeFactorAt,duckFactorAt,audibleTracks,connectTrackSources,startRecordSources,msMp4AudioBuffer,get AUDNODES(){return AUDNODES;},
   get EXR(){return EXR;},get LANG(){return LANG;},get LAYOUT(){return LAYOUT;},setLayoutMode,cycleLayout,layoutNow,applyLayout};
 
 /* ============================== INIT ============================== */
