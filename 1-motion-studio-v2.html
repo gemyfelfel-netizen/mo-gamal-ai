@@ -2978,37 +2978,58 @@ function renderStage(){
   stageRAF=requestAnimationFrame(()=>{ stageRAF=0; paintStage(); });
 }
 /* ---- adaptive glass ----
-   Measured on a software-rendered browser: with the three blurred panels painted, playback runs at
-   about 21-30 fps; with the blur lifted it runs at 40-60. So the blur is lifted only when the frames
-   are genuinely being lost, and put back as soon as they recover or the transport stops.
-   Engage after 20 frames averaging worse than 28 ms (under ~36 fps), release after 30 frames
-   averaging better than 20 ms (over 50 fps): the gap between the two is the hysteresis, so it cannot
-   flap on a machine sitting near one of them. */
-const GLASS={ema:0, slow:0, fast:0, on:false, at:0};
-function glassAdapt(dt){
-  if(!(dt>0)||dt>250) return;
-  GLASS.ema=GLASS.ema?GLASS.ema*0.8+dt*0.2:dt;
-  /* engage after 20 frames averaging worse than 26 ms (under ~38 fps). Release only after 90 frames
-     averaging better than 12 ms (over ~80 fps) AND at least 3 s of relief. The first version used
-     28 ms and 20 ms and it flapped: lifting the blur took the frames to about 23 ms, which sat
-     between the two thresholds and the glass strobed nine times in seven seconds. A wide gap and a
-     dwell time are what stop that; the point of the controller is a stable look, not a fast number. */
-  if(GLASS.ema>26){ GLASS.slow++; GLASS.fast=0; } else if(GLASS.ema<12){ GLASS.fast++; GLASS.slow=0; }
-  const app=$("#app"); if(!app) return;
-  const now=performance.now();
-  if(!GLASS.on&&GLASS.slow>=20){ GLASS.on=true; GLASS.at=now; app.classList.add("blurlight"); }
-  else if(GLASS.on&&GLASS.fast>=90&&(now-GLASS.at)>3000){ GLASS.on=false; app.classList.remove("blurlight"); }
-}
+   The blur lifts only when playing is genuinely costing frames, judged against this machine's own
+   idle cadence instead of an absolute frame time. An environment that idles at 25 fps and plays at
+   25 fps is losing nothing by playing, so the glass stays exactly as it is; a machine that idles at
+   60 and plays at 30 is losing frames to the effects, so the blur lifts on those three panels.
+   Baseline: the median of the last 90 idle frame intervals, so a boot stall cannot poison it and a
+   capped display sets its own floor. If playback starts before that window has filled, the
+   best frame of the run so far stands in, which is conservative - the cost is already inside it.
+   Engage when the smoothed interval is at least 30% AND 8 ms worse than the baseline for 20 frames.
+   Release when it is back under 12 ms for 90 frames, at least 3 s after engaging, and only once per
+   run: on a display fast enough for that to be reachable the blur is not what is costing frames, and
+   the latch means the look is never toggled twice in one playback.
+   The gap between those two is the hysteresis. The first version used absolute 28 ms and 20 ms and
+   the glass strobed nine times in seven seconds, so the thresholds are wide and the dwell is long.
+   The release branch cannot fire on a 60 Hz display - the best interval there is 16.7 ms, well above
+   the 12 ms it asks for - so on most machines this is one decision per playback run, restored when
+   the transport stops. It is not dead code: at 120 Hz the baseline is 8.3 ms, the release is
+   reachable, and that is the display it is written for. */
+const GLASS={ema:0,slow:0,fast:0,on:false,rel:false,at:0,last:0,idle:[],run:[],base:0};
 function glassReset(){
-  GLASS.ema=0; GLASS.slow=0; GLASS.fast=0; GLASS.at=0;
+  GLASS.ema=0; GLASS.slow=0; GLASS.fast=0; GLASS.rel=false; GLASS.at=0; GLASS.run=[];
   if(GLASS.on){ GLASS.on=false; const app=$("#app"); if(app) app.classList.remove("blurlight"); }
 }
+function glassTick(){
+  requestAnimationFrame(glassTick);
+  const now=performance.now();
+  const dt=GLASS.last?now-GLASS.last:0; GLASS.last=now;
+  if(!(dt>0)||dt>250) return;              /* a stalled frame is not a cadence measurement */
+  const app=$("#app"); if(!app) return;
+  if(!S.playing){
+    GLASS.idle.push(dt); if(GLASS.idle.length>90) GLASS.idle.shift();
+    if(GLASS.idle.length>=30){
+      const w=GLASS.idle.slice().sort((a,b)=>a-b);
+      GLASS.base=w[Math.floor(w.length*0.50)];
+    }
+    glassReset();
+    return;
+  }
+  GLASS.ema=GLASS.ema?GLASS.ema*0.8+dt*0.2:dt;
+  if(GLASS.run.length<40) GLASS.run.push(dt);
+  let base=GLASS.base;
+  if(!(base>0)&&GLASS.run.length>=20) base=Math.min.apply(null,GLASS.run);
+  if(!(base>0)) return;                    /* nothing to compare against yet: leave the glass alone */
+  const lost=GLASS.ema-base;
+  if(GLASS.ema>=base*1.30&&lost>=8){ GLASS.slow++; GLASS.fast=0; }
+  else if(GLASS.ema<=12){ GLASS.fast++; GLASS.slow=0; }
+  const t=performance.now();
+  if(!GLASS.on&&!GLASS.rel&&GLASS.slow>=20){ GLASS.on=true; GLASS.at=t; app.classList.add("blurlight"); }
+  else if(GLASS.on&&GLASS.fast>=90&&(t-GLASS.at)>3000){ GLASS.on=false; GLASS.rel=true; app.classList.remove("blurlight"); }
+}
+if(window.requestAnimationFrame) requestAnimationFrame(glassTick);
 function paintStage(){
   const area=$("#stageArea");
-  /* the glass controller watches the transport's own cadence */
-  const __now=performance.now();
-  if(S.playing){ if(paintStage.__t) glassAdapt(__now-paintStage.__t); paintStage.__t=__now; }
-  else { paintStage.__t=0; glassReset(); }
   const cw=Math.max(40,area.clientWidth), ch=Math.max(40,area.clientHeight);
   const dpr=Math.min(2,window.devicePixelRatio||1);
   if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){
@@ -5779,7 +5800,7 @@ function drawSendFrames(){
   const need=d.frames.length/per;
   if(need>S.proj.duration){
     S.proj.duration=Math.ceil(need*10)/10;
-    const di=$("#durIn"); if(di) di.value=S.proj.duration;
+    const di=$("#durIn"); if(di){ di.value=S.proj.duration; di._prog=S.proj.duration; }
   }
   S.sel=made[0].id;
   pushHistory(); renderAll(true);
@@ -11216,7 +11237,7 @@ function loadProjectData(data,fromAutosave){
   S.sel=null; S.time=0; S.expanded.clear(); S.selKf=null;
   TXT_CACHE.clear();
   $("#projName").value=S.proj.name||"";
-  $("#durIn").value=S.proj.duration;
+  $("#durIn").value=S.proj.duration; { const __d=$("#durIn"); if(__d) __d._prog=S.proj.duration; }
   syncRatioSelect();
   if(S.proj.audio && S.proj.audio.b64){
     try{
@@ -11389,7 +11410,15 @@ function wireEvents(){
   };
   const tzs=$("#tlZoomSlider");
   if(tzs){ tzs.oninput=()=>setTpps(20+(+tzs.value)/100*400); }
+  /* One edit can arrive as two change events: this handler writes the recomputed total back into
+     the field, and the browser then reports that new value as another change on Enter or blur.
+     Applying the echo treated the total as if it had been typed - 8 became 18 for the scene and 28
+     for the project, and 5 became 15 then 25. So the field remembers the value this code last
+     wrote (durIn._prog), a real keystroke clears it, and an echo of our own write is ignored. */
+  const durInEl=$("#durIn");
+  if(durInEl) durInEl.oninput=()=>{ durInEl._prog=undefined; };
   $("#durIn").onchange=e=>{
+    if(e.target&&e.target._prog!==undefined&&String(e.target.value)===String(e.target._prog)) return;
     const v=clamp(+e.target.value||10,1,300);
     /* The project length is the sum of the scenes, and every render recomputes it from them
        (seqSync), so writing S.proj.duration on its own was undone on the next frame: the field
@@ -11407,7 +11436,7 @@ function wireEvents(){
     pushHistory(); renderAll();
     const real=S.proj.duration;
     try{ syncAudioOverNote(); }catch(e){}
-    const di=$("#durIn"); if(di) di.value=real;
+    const di=$("#durIn"); if(di){ di.value=real; di._prog=real; }
     const tl=$("#timeLbl"); if(tl) tl.innerHTML="<b>"+fmtT(S.time)+"</b> / "+fmtT(real);
     const exd=$("#exDur"); if(exd) exd.textContent=fmtT(real);
     /* what he typed went into the scene he was on; the total is the sum of the scenes, so say that
@@ -11590,7 +11619,7 @@ async function init(){
     S.proj=newProject();
     migrateAudio();
     $("#projName").value=S.proj.name;
-    $("#durIn").value=S.proj.duration;
+    $("#durIn").value=S.proj.duration; { const __d=$("#durIn"); if(__d) __d._prog=S.proj.duration; }
     syncRatioSelect();
     S.hist=[]; S.histIx=-1; pushHistory();
     renderAll(true);
@@ -14792,7 +14821,7 @@ function dpSwitch(p,id){
   S.time=0;
   if(p.scenes&&p.scenes[p.scene]) window.SEQ.jump(window.SEQ.start(p.scene));
   else window.SEQ.jump(0);
-  $("#projName").value=p.name||""; $("#durIn").value=p.duration;
+  $("#projName").value=p.name||""; $("#durIn").value=p.duration; { const __d=$("#durIn"); if(__d) __d._prog=p.duration; }
   S.hist=[snap()]; S.histIx=0; S.dirty=false;
   syncRatioSelect(); applyLayout(); updateTopBtns(); renderAll(true); fitZoom(); decodeTracks(); setSaveState("saved");
 }
