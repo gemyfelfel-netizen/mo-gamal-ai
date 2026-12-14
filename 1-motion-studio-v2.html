@@ -1678,6 +1678,9 @@ const EASE_LIST=["linear","in","out","inout","back","elastic","bounce"];
 const ASSETS = new Map();
 const IMGCACHE = new Map();
 const AUD = {buf:null, frames:null, fps:60, dur:0, peaks:null, onsets:null, ready:false};
+/* every track after the first gets its own decoded buffer here, keyed by track id. Track one
+   stays in AUD, which is what beats, peaks and the visualiser read. */
+const AUDT = new Map();
 
 const S = {
   proj:null, sel:null, time:0, playing:false, loop:false,
@@ -1688,13 +1691,55 @@ const S = {
   clipKf:null, lastKfProp:"x"
 };
 
+/* ------------------------------------------------------------ audio tracks ---
+   The project's audio is a list of tracks, proj.audios. Track one is what proj.audio has
+   always been: the same object, exposed through a view so the forty-odd readers that say
+   proj.audio go on reading exactly what they read before. The view is not enumerable, so a
+   saved project still carries the audio once, in audios, not twice. */
+function withAudioView(p){
+  if(!p||typeof p!=="object") return p;
+  if(!Array.isArray(p.audios)) p.audios=[];
+  const d=Object.getOwnPropertyDescriptor(p,"audio");
+  if(d&&typeof d.get==="function") return p;
+  let legacy=null;
+  if(d&&"value" in d){ legacy=d.value; try{ delete p.audio; }catch(e){} }
+  Object.defineProperty(p,"audio",{enumerable:false,configurable:true,
+    get(){ return p.audios[0]||null; },
+    set(v){
+      if(v==null){ p.audios.splice(0,1); return; }
+      if(typeof v!=="object") return;
+      if(!v.id) v.id=uid("au");
+      if(v.solo===undefined) v.solo=false;
+      if(v.muted===undefined) v.muted=false;
+      if(v.vol===undefined) v.vol=1;
+      p.audios[0]=v;
+    }});
+  if(legacy&&p.audios.indexOf(legacy)<0) p.audios.unshift(legacy);
+  return p;
+}
+function migrateAudio(){
+  const p=S.proj; if(!p) return null;
+  withAudioView(p);
+  for(const t of p.audios){
+    if(!t||typeof t!=="object") continue;
+    if(!t.id) t.id=uid("au");
+    if(t.solo===undefined) t.solo=false;
+    if(t.muted===undefined) t.muted=false;
+    if(t.vol===undefined) t.vol=1;
+  }
+  return p.audios[0]||null;
+}
+/* track one: what beats, peaks, onsets and the visualiser read */
+function aud0(){ return migrateAudio(); }
+function audios(){ const p=S.proj; if(!p) return []; migrateAudio(); return p.audios; }
+
 function newProject(){
-  return {
+  return withAudioView({
     v:1, name:"مشروع جديد", w:1920, h:1080, fps:30, duration:10,
     bg:{type:"linear", color:"#0b0d12", c1:"#0b0d12", c2:"#1b1035", angle:135, pattern:"none",
         stops:[{c:"#0b0d12",pos:0},{c:"#1b1035",pos:1}]},
-    objects:[], audio:null
-  };
+    objects:[], audios:[]
+  });
 }
 
 /* -------------------------------------------------------------- history --- */
@@ -1713,13 +1758,13 @@ function pushHistory(){
 function undo(){
   if(S.histIx<=0) return;
   S.histIx--;
-  S.proj=JSON.parse(S.hist[S.histIx]);
+  S.proj=withAudioView(JSON.parse(S.hist[S.histIx]));
   afterHistory();
 }
 function redo(){
   if(S.histIx>=S.hist.length-1) return;
   S.histIx++;
-  S.proj=JSON.parse(S.hist[S.histIx]);
+  S.proj=withAudioView(JSON.parse(S.hist[S.histIx]));
   afterHistory();
 }
 function afterHistory(){
@@ -6117,34 +6162,88 @@ function buildLibrary(){
    loses the visitor's audio without telling him */
 function syncAudioOverNote(){
   const p=$("#paneAudio"); if(!p) return;
-  const el=p.querySelector("[data-audover]"); if(!el) return;
-  const a=S.proj&&S.proj.audio;
-  const end=a?((a.start||0)+Math.max(0,a.outPoint-a.inPoint)):0;
-  el.style.display=(a&&end>S.proj.duration+0.01)?"block":"none";
+  const notes=p.querySelectorAll("[data-audover]");
+  for(const el of notes){
+    const a=audTrackById(el.dataset.audover);
+    const end=a?((a.start||0)+Math.max(0,a.outPoint-a.inPoint)):0;
+    el.style.display=(a&&end>S.proj.duration+0.01)?"block":"none";
+  }
 }
 window.syncAudioOverNote=syncAudioOverNote;
+/* ---- the audio pane: one card per track, the same controls on each ---- */
+function audTrackById(id){
+  const list=audios();
+  for(const t of list) if(t.id===id) return t;
+  return null;
+}
+function audBadgeStyle(on){
+  return 'style="cursor:pointer;padding:0 4px;margin-inline-start:4px;border:1px solid '+
+    (on?'var(--acc)':'#3a4152')+';border-radius:4px;font-size:9.5px;line-height:13px;color:'+
+    (on?'var(--acc)':'#8b95a7')+'"';
+}
+function audCardHTML(a,ix){
+  const first=ix===0, id=esc(a.id);
+  const end=(a.start||0)+Math.max(0,a.outPoint-a.inPoint);
+  const vol=a.vol==null?1:a.vol;
+  return '<div class="grp" style="margin-bottom:8px" data-audcard="'+id+'"><div class="body" style="border:0">'+
+    '<div class="row"><span class="ico" style="color:var(--warn)">♪</span><b style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis">'+esc(a.name)+'</b></div>'+
+    '<div class="mini">'+esc(t("audioLen"))+': '+fmtLen(a.dur)+'</div>'+
+    '<div class="mini" data-audover="'+id+'" style="color:var(--warn);margin:2px 0 3px;display:'+
+      (end>S.proj.duration+0.01?'block':'none')+'">'+esc(t("audioOver"))+'</div>'+
+    '<div class="row"><span class="lbl">'+esc(t("volume"))+'</span><input type="range" data-aud-field="vol" data-aud-track="'+id+'"'+
+      (first?' id="audVol"':'')+' min="0" max="1" step="0.01" value="'+vol+'"><span class="val" data-aud-val="vol">'+Math.round(vol*100)+'%</span></div>'+
+    '<div class="row"><span class="lbl">'+esc(t("trim"))+'</span><input type="range" data-aud-field="in" data-aud-track="'+id+'"'+
+      (first?' id="audIn"':'')+' min="0" max="'+Math.max(0,a.dur-0.2).toFixed(2)+'" step="0.05" value="'+a.inPoint+'">'+
+      '<span class="val" data-aud-val="in">'+a.inPoint.toFixed(1)+'</span></div>'+
+    '<div class="row"><span class="lbl"></span><input type="range" data-aud-field="out" data-aud-track="'+id+'"'+
+      (first?' id="audOut"':'')+' min="0" max="'+a.dur.toFixed(2)+'" step="0.05" value="'+a.outPoint+'">'+
+      '<span class="val" data-aud-val="out">'+a.outPoint.toFixed(1)+'</span></div>'+
+    '<div class="btns"><button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
+      '<button class="sbtn" data-aud-field="mute" data-aud-track="'+id+'" aria-pressed="'+(!!a.muted)+'">'+esc(t("mute"))+(a.muted?" ✓":"")+'</button>'+
+      '<button class="sbtn" data-aud-field="solo" data-aud-track="'+id+'" aria-pressed="'+(!!a.solo)+'">'+esc(L2("عزل","Solo"))+(a.solo?" ✓":"")+'</button>'+
+    '</div></div></div>';
+}
+function audCardsHTML(){
+  const list=audios();
+  if(!list.length) return '<div class="drop" id="audDrop"><b>'+esc(t("audioAdd"))+'</b>'+esc(t("dropAudio"))+'<div class="mini" style="margin-top:4px">'+esc(t("audioHint"))+'</div></div>';
+  return list.map((a,ix)=>audCardHTML(a,ix)).join("");
+}
+/* one delegated listener on the pane container: it survives every rebuild, so no handler
+   is ever left pointing at a track that has gone */
+function wireAudioPane(){
+  const p=$("#paneAudio"); if(!p||p.dataset.audwired) return;
+  p.dataset.audwired="1";
+  p.addEventListener("click",e=>{
+    const b=e.target.closest("[data-aud-field]"); if(!b||!b.dataset.audTrack) return;
+    const f=b.dataset.audField, a=audTrackById(b.dataset.audTrack); if(!a) return;
+    if(f==="replace"){ AUD_PENDING_REPLACE=a.id; $("#fileAudio").click(); return; }
+    if(f==="mute") a.muted=!a.muted;
+    else if(f==="solo") a.solo=!a.solo;
+    else return;
+    pushHistory(); buildAudioPane(); renderTimeline(); applyLiveGain();
+  });
+  p.addEventListener("input",e=>{
+    const el=e.target.closest("[data-aud-field]"); if(!el||!el.dataset.audTrack) return;
+    const f=el.dataset.audField; if(f!=="vol"&&f!=="in"&&f!=="out") return;
+    const a=audTrackById(el.dataset.audTrack); if(!a) return;
+    const card=el.closest("[data-audcard]"), span=card&&card.querySelector('[data-aud-val="'+f+'"]');
+    if(f==="vol"){ a.vol=+el.value; if(span) span.textContent=Math.round(a.vol*100)+"%"; applyLiveGain(); return; }
+    if(f==="in"){ a.inPoint=Math.min(+el.value,a.outPoint-0.2); if(span) span.textContent=a.inPoint.toFixed(1); renderTimeline(); return; }
+    a.outPoint=Math.max(+el.value,a.inPoint+0.2); if(span) span.textContent=a.outPoint.toFixed(1); renderTimeline();
+  });
+  p.addEventListener("change",e=>{
+    const el=e.target.closest("[data-aud-field]"); if(!el||!el.dataset.audTrack) return;
+    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out") pushHistory();
+  });
+}
 function buildAudioPane(){
   const p=$("#paneAudio");
-  const a=S.proj&&S.proj.audio;
   p.innerHTML='<div class="grp aud-rec" id="audRecCard"><div class="body">'+
     '<button class="sbtn aud-rec-btn" id="audRecToggle" type="button"><i class="aud-rec-dot" aria-hidden="true"></i><span></span></button>'+
     '<div class="aud-rec-meter" role="meter" aria-label="'+esc(t("recMeter"))+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audRecFill"></i></div>'+
     '<div class="mini" id="audRecStatus" role="status"></div></div></div>'+
     '<div class="sec-title">'+esc(t("libAudio"))+'</div>'+
-   (a? '<div class="grp" style="margin-bottom:8px"><div class="body" style="border:0">'+
-        '<div class="row"><span class="ico" style="color:var(--warn)">♪</span><b style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis">'+esc(a.name)+'</b></div>'+
-        '<div class="mini">'+esc(t("audioLen"))+': '+fmtLen(a.dur)+'</div>'+
-        '<div class="mini" data-audover style="color:var(--warn);margin:2px 0 3px;display:'+
-          (((a.start||0)+Math.max(0,a.outPoint-a.inPoint))>S.proj.duration+0.01?'block':'none')+'">'+esc(t("audioOver"))+'</div>'+
-        '<div class="row"><span class="lbl">'+esc(t("volume"))+'</span><input type="range" id="audVol" min="0" max="1" step="0.01" value="'+a.vol+'"></div>'+
-        '<div class="row"><span class="lbl">'+esc(t("trim"))+'</span><input type="range" id="audIn" min="0" max="'+Math.max(0,a.dur-0.2).toFixed(2)+'" step="0.05" value="'+a.inPoint+'">'+
-          '<span class="val" id="audInV">'+a.inPoint.toFixed(1)+'</span></div>'+
-        '<div class="row"><span class="lbl"></span><input type="range" id="audOut" min="0" max="'+a.dur.toFixed(2)+'" step="0.05" value="'+a.outPoint+'">'+
-          '<span class="val" id="audOutV">'+a.outPoint.toFixed(1)+'</span></div>'+
-        '<div class="btns"><button class="sbtn" id="audReplace">'+esc(t("audioReplace"))+'</button>'+
-        '<button class="sbtn" id="audMute">'+esc(a.muted?t("mute")+" ✓":t("mute"))+'</button></div>'+
-      '</div></div>'
-     : '<div class="drop" id="audDrop"><b>'+esc(t("audioAdd"))+'</b>'+esc(t("dropAudio"))+'<div class="mini" style="margin-top:4px">'+esc(t("audioHint"))+'</div></div>')+
+   audCardsHTML()+
    '<div class="sec-title" style="margin-top:10px">'+esc(t("vizAdd"))+'</div>'+
    '<div class="grid4" id="vizGrid"></div>';
   $("#audRecToggle",p).onclick=()=>{ if(REC.phase==="recording") finishMicTake(); else if(!REC.take) startMicTake(); };
@@ -6163,13 +6262,7 @@ function buildAudioPane(){
     ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.style.borderColor=""}));
     dz.addEventListener("drop",e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) importAudioFile(f); });
   }
-  const rep=$("#audReplace",p); if(rep) rep.onclick=()=>$("#fileAudio").click();
-  const mu=$("#audMute",p); if(mu) mu.onclick=()=>{ S.proj.audio.muted=!S.proj.audio.muted; pushHistory(); buildAudioPane(); };
-  const av=$("#audVol",p); if(av){ av.oninput=e=>{ S.proj.audio.vol=+e.target.value; }; av.onchange=()=>pushHistory(); }
-  const ai=$("#audIn",p); if(ai){ ai.oninput=e=>{ const v=+e.target.value; S.proj.audio.inPoint=Math.min(v,S.proj.audio.outPoint-0.2);
-      $("#audInV").textContent=S.proj.audio.inPoint.toFixed(1); renderTimeline(); }; ai.onchange=()=>pushHistory(); }
-  const ao=$("#audOut",p); if(ao){ ao.oninput=e=>{ const v=+e.target.value; S.proj.audio.outPoint=Math.max(v,S.proj.audio.inPoint+0.2);
-      $("#audOutV").textContent=S.proj.audio.outPoint.toFixed(1); renderTimeline(); }; ao.onchange=()=>pushHistory(); }
+  wireAudioPane();
 }
 function buildFxPane(){
   const p=$("#paneEffects");
@@ -7702,7 +7795,11 @@ function renderTimeline(){
       });
     }
   }
-  if(S.proj.audio) lh+='<div class="layer" style="height:'+ROW_H+'px"><svg class="ico" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M9 18V6l10-2v12"/></svg><span class="nm">'+esc(t("audioTrack"))+'</span></div>';
+  audios().forEach(tk=>{
+    lh+='<div class="layer" data-audlayer="'+tk.id+'" style="height:'+ROW_H+'px"><svg class="ico" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M9 18V6l10-2v12"/></svg><span class="nm">'+esc(tk.name)+'</span>'+
+      '<span data-audmute="'+tk.id+'" title="'+esc(t("mute"))+'" '+audBadgeStyle(tk.muted)+'>M</span>'+
+      '<span data-audsolo="'+tk.id+'" title="'+esc(L2("عزل","Solo"))+'" '+audBadgeStyle(tk.solo)+'>S</span></div>';
+  });
   layers.innerHTML=lh||'<div class="mini" style="padding:10px">'+esc(t("tlEmpty"))+'</div>';
 
   /* ---- ruler ---- */
@@ -7754,39 +7851,44 @@ function renderTimeline(){
       });
     }
   }
-  if(S.proj.audio){
-    const a=S.proj.audio, len=Math.max(0.2,a.outPoint-a.inPoint);
-    rrh+='<div class="trow" style="height:'+ROW_H+'px"><div class="bar audio" id="audioBar" style="left:'+(a.start*S.tpps)+'px;width:'+(len*S.tpps)+'px">'+
-      '<canvas class="wavecv" id="audioWave"></canvas>'+
-      '<div class="hd l" data-audhd="l"></div><div class="hd r" data-audhd="r"></div></div></div>';
-  }
+  audios().forEach((tk,ix)=>{
+    const len=Math.max(0.2,tk.outPoint-tk.inPoint);
+    rrh+='<div class="trow" data-audrow="'+tk.id+'" style="height:'+ROW_H+'px"><div class="bar audio"'+(ix===0?' id="audioBar"':'')+' data-audbar="'+tk.id+'" style="left:'+(tk.start*S.tpps)+'px;width:'+(len*S.tpps)+'px;opacity:'+(tk.muted?0.45:1)+'">'+
+      '<canvas class="wavecv" data-audwave="'+tk.id+'"'+(ix===0?' id="audioWave"':'')+'></canvas>'+
+      '<div class="hd l" data-audhd="l" data-audtrack="'+tk.id+'"></div><div class="hd r" data-audhd="r" data-audtrack="'+tk.id+'"></div></div></div>';
+  });
   rows.innerHTML=rrh;
-  /* waveform */
-  const wc=$("#audioWave");
-  if(wc&&AUD.peaks){
+  /* waveform, one canvas per track: track one from AUD, the rest from their own buffers */
+  const firstT=audios()[0]||null;
+  $$("[data-audwave]").forEach(wc=>{
+    const a=audTrackById(wc.dataset.audwave); if(!a) return;
+    const own=AUDT.get(a.id)||{};
+    const src=(firstT&&a.id===firstT.id)?{peaks:AUD.peaks,onsets:AUD.onsets}:{peaks:own.peaks,onsets:own.onsets};
     const bw=Math.max(2,Math.round(wc.parentElement.clientWidth)), bh=ROW_H;
     wc.width=bw*2; wc.height=bh*2; wc.style.width=bw+"px"; wc.style.height=bh+"px";
     const g=wc.getContext("2d"); g.scale(2,2); g.clearRect(0,0,bw,bh);
+    const peaks=src.peaks;
+    /* a track whose buffer is not decoded yet shows a quiet centre line, not an empty box */
+    if(!peaks||!peaks.length){ g.fillStyle="rgba(52,211,153,.35)"; g.fillRect(0,bh/2-0.5,bw,1); return; }
     g.fillStyle="rgba(52,211,153,.92)";
-    const a=S.proj.audio, total=Math.max(0.001,a.dur);
+    const total=Math.max(0.001,a.dur);
     for(let x=0;x<bw;x++){
       const t0=a.inPoint+(x/bw)*(a.outPoint-a.inPoint);
-      const pi=clamp(Math.floor(t0/total*AUD.peaks.length),0,AUD.peaks.length-1);
-      const pk=AUD.peaks[pi]||0;
+      const pi=clamp(Math.floor(t0/total*peaks.length),0,peaks.length-1);
+      const pk=peaks[pi]||0;
       const h=Math.max(1,pk*(bh-6));
       g.fillRect(x,(bh-h)/2,1,h);
     }
     /* onset ticks: the marks a clip snaps to, so they have to be visible on the wave itself */
-    if(AUD.onsets&&AUD.onsets.length){
+    if(src.onsets&&src.onsets.length){
       g.fillStyle="rgba(255,255,255,.55)";
       const span=Math.max(0.001,a.outPoint-a.inPoint);
-      for(const t of AUD.onsets){
-        if(t<a.inPoint||t>a.outPoint) continue;
-        const x=Math.round((t-a.inPoint)/span*bw);
-        g.fillRect(x,0,1,bh);
+      for(const ot of src.onsets){
+        if(ot<a.inPoint||ot>a.outPoint) continue;
+        g.fillRect(Math.round((ot-a.inPoint)/span*bw),0,1,bh);
       }
     }
-  }
+  });
   placePlayhead();
   updateTopBtns();
 }
@@ -7814,6 +7916,9 @@ function scrubTo(e){
 /* layer + bar interactions */
 $("#tlLayers").addEventListener("pointerdown",e=>{
   const eye=e.target.closest("[data-eye]"), lck=e.target.closest("[data-lock]"), row=e.target.closest("[data-oid]");
+  const am=e.target.closest("[data-audmute]"), as=e.target.closest("[data-audsolo]");
+  if(am){ const t=audTrackById(am.dataset.audmute); if(t){ t.muted=!t.muted; pushHistory(); renderAll(); buildAudioPane(); applyLiveGain(); } return; }
+  if(as){ const t=audTrackById(as.dataset.audsolo); if(t){ t.solo=!t.solo; pushHistory(); renderAll(); buildAudioPane(); applyLiveGain(); } return; }
   if(eye){ const o=getObj(eye.dataset.eye); o.hidden=!o.hidden; pushHistory(); renderAll(); return; }
   if(lck){ const o=getObj(lck.dataset.lock); o.locked=!o.locked; pushHistory(); renderAll(); return; }
   if(row){
@@ -7836,7 +7941,8 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
     renderAll(); return;
   }
   if(audhd){
-    S.drag={mode:"audtrim",side:audhd.dataset.audhd,ox:e.clientX,in0:S.proj.audio.inPoint,out0:S.proj.audio.outPoint,start0:S.proj.audio.start};
+    const tr=audTrackById(audhd.dataset.audtrack)||aud0(); if(!tr) return;
+    S.drag={mode:"audtrim",tid:tr.id,side:audhd.dataset.audhd,ox:e.clientX,in0:tr.inPoint,out0:tr.outPoint,start0:tr.start};
     $("#tlScroll").setPointerCapture(e.pointerId); return;
   }
   if(bar){
@@ -7881,7 +7987,7 @@ $("#tlScroll").addEventListener("pointermove",e=>{
     }
     renderTimeline(); renderStage();
   } else if(d.mode==="audtrim"){
-    const a=S.proj.audio;
+    const a=audTrackById(d.tid)||aud0(); if(!a) return;
     if(d.side==="l"){
       let ns=Math.max(0,d.start0+dx);
       const delta=ns-d.start0;
@@ -8207,14 +8313,80 @@ async function importAudioFile(file){
     toast(t("toastAudio"));
   }catch(e){ toast(t("toastAudioErr")); }
 }
+/* the card's replace button says which track it means, then opens the picker */
+let AUD_PENDING_REPLACE=null;
+function audBufFor(t){
+  if(!t) return null;
+  const first=aud0();
+  if(first&&t.id===first.id) return AUD.buf;
+  const e=AUDT.get(t.id);
+  return (e&&e.buf)||null;
+}
+/* computePeaks writes AUD.onsets as a side effect. For any track but the first we take the
+   marks it produced and put track one's back, because the visualiser and the snapping read
+   AUD, and beats stay on track one. */
+function trackMarks(ab){
+  const prev=AUD.onsets, peaks=computePeaks(ab,1200), onsets=AUD.onsets;
+  AUD.onsets=prev;
+  return {peaks, onsets};
+}
+function decodeTrack(t){
+  if(!t||!t.b64) return Promise.resolve(null);
+  const first=aud0();
+  if(first&&t.id===first.id) return Promise.resolve(AUD.buf);
+  const have=AUDT.get(t.id);
+  if(have&&have.buf) return Promise.resolve(have.buf);
+  return actx().decodeAudioData(b64ToBuf(t.b64).slice(0)).then(ab=>{
+    const m=trackMarks(ab);
+    AUDT.set(t.id,{buf:ab,peaks:m.peaks,onsets:m.onsets});
+    return ab;
+  }).catch(()=>null);
+}
+/* tracks after the first decode in the background so their waveform comes back after a reopen */
+function decodeTracks(){
+  const list=audios();
+  for(let i=1;i<list.length;i++){
+    const t=list[i];
+    if(AUDT.get(t.id)&&AUDT.get(t.id).buf) continue;
+    decodeTrack(t).then(ab=>{ if(ab) renderTimeline(); });
+  }
+}
+/* an imported file or a mic take lands as its own track; the only thing that replaces audio is
+   the replace button on a track's own card */
 function setProjectAudio(ab,name,b64){
-  AUD.buf=ab; AUD.dur=ab.duration; AUD.ready=true;
-  AUD.peaks=computePeaks(ab,1200);
-  S.proj.audio={name:name||"audio", dur:r2(ab.duration), start:0, inPoint:0, outPoint:r2(ab.duration),
-    vol:1, muted:false, b64:b64||null};
-  if(S.proj.duration<ab.duration) { /* keep project duration */ }
-  analyzeAudio(ab);
+  const repId=AUD_PENDING_REPLACE; AUD_PENDING_REPLACE=null;
+  const list=audios();
+  const target=repId?list.find(t=>t.id===repId):null;
+  const first=list[0]||null;
+  let made=null;
+  if(target){
+    target.name=name||target.name||"audio";
+    target.dur=r2(ab.duration); target.inPoint=0; target.outPoint=r2(ab.duration);
+    target.b64=b64||null;
+    if(first&&target.id===first.id){
+      AUD.buf=ab; AUD.dur=ab.duration; AUD.ready=true; AUD.peaks=computePeaks(ab,1200);
+      analyzeAudio(ab);
+    } else {
+      const m=trackMarks(ab);
+      AUDT.set(target.id,{buf:ab,peaks:m.peaks,onsets:m.onsets});
+    }
+  } else if(!list.length){
+    AUD.buf=ab; AUD.dur=ab.duration; AUD.ready=true;
+    AUD.peaks=computePeaks(ab,1200);
+    S.proj.audio={name:name||"audio", dur:r2(ab.duration), start:0, inPoint:0, outPoint:r2(ab.duration),
+      vol:1, muted:false, solo:false, b64:b64||null};
+    if(S.proj.duration<ab.duration) { /* keep project duration */ }
+    analyzeAudio(ab);
+    made=S.proj.audio;
+  } else {
+    const m=trackMarks(ab);
+    made={id:uid("au"), name:name||"audio", dur:r2(ab.duration), start:0, inPoint:0, outPoint:r2(ab.duration),
+      vol:1, muted:false, solo:false, b64:b64||null};
+    AUDT.set(made.id,{buf:ab,peaks:m.peaks,onsets:m.onsets});
+    list.push(made);
+  }
   buildAudioPane(); renderTimeline(); pushHistory();
+  return made||target;
 }
 function computePeaks(ab,count){
   const ch=ab.getChannelData(0), n=ch.length, step=Math.max(1,Math.floor(n/count));
@@ -8350,10 +8522,59 @@ function analyzeAudio(ab){
 }
 
 /* ============================== PLAYBACK ============================== */
+/* ---- the mixer rule, in one place ----
+   A track is audible when it is not muted, and when nothing is soloed or it is one of the
+   soloed ones. Its level is its own vol. Preview and both exports call these two functions,
+   so what he hears and what lands in the file cannot drift apart. */
+function soloActive(){ return audios().some(t=>t&&t.solo); }
+function trackGain(t,soloOn){
+  if(!t) return 0;
+  if(t.muted) return 0;
+  if(soloOn&&!t.solo) return 0;
+  const v=t.vol==null?1:t.vol;
+  return v>0?v:0;
+}
+/* every playing element lives here so one stop silences the lot */
+let AUDNODES=[];
+function stopTrackSources(){
+  for(const n of AUDNODES){ try{ n.src.stop(); }catch(e){} }
+  AUDNODES=[];
+}
+function startTrackSources(ctx,from){
+  stopTrackSources();
+  const soloOn=soloActive();
+  for(const t of audios()){
+    const buf=audBufFor(t);
+    if(!buf) continue;
+    const gv=trackGain(t,soloOn);
+    if(!(gv>0)) continue;
+    const off=t.inPoint+(from-(t.start||0));
+    if(!(off>=t.inPoint-0.01&&off<t.outPoint)) continue;
+    try{
+      const src=ctx.createBufferSource(); src.buffer=buf;
+      const g=ctx.createGain(); g.gain.value=gv;
+      src.connect(g); g.connect(ctx.destination);
+      src.start(0,Math.max(0,off));
+      src.stop(ctx.currentTime+Math.max(0.05,t.outPoint-off));
+      AUDNODES.push({id:t.id,src,g});
+    }catch(e){}
+  }
+  return AUDNODES.length;
+}
+/* a level, a mute or a solo changed while the transport is running is heard at once */
+function applyLiveGain(){
+  if(!AUDNODES.length) return;
+  const soloOn=soloActive();
+  for(const n of AUDNODES){
+    const t=audTrackById(n.id); if(!t) continue;
+    try{ n.g.gain.value=trackGain(t,soloOn); }catch(e){}
+  }
+}
 function stopPlayback(){
   S.playing=false;
   if(S.raf){ cancelAnimationFrame(S.raf); S.raf=0; }
   if(S.audioSrc){ try{S.audioSrc.stop();}catch(e){} S.audioSrc=null; }
+  stopTrackSources();
   const pi=$("#playIcon");
   if(pi) pi.innerHTML='<path d="M8 5v14l11-7z"/>';
 }
@@ -8361,21 +8582,10 @@ function startPlayback(from){
   stopPlayback();
   S.playing=true;
   const t0=performance.now()/1000-from;
-  const a=S.proj.audio;
-  if(AUD.ready && a && !a.muted && a.vol>0){
-    try{
-      const ctx=actx(); if(ctx.state==="suspended") ctx.resume();
-      const src=ctx.createBufferSource(); src.buffer=AUD.buf;
-      const g=ctx.createGain(); g.gain.value=a.vol;
-      src.connect(g); g.connect(ctx.destination);
-      const offsetInAudio=a.inPoint+(from-a.start);
-      if(offsetInAudio>=a.inPoint-0.01 && offsetInAudio<a.outPoint){
-        src.start(0,Math.max(0,offsetInAudio));
-        src.stop(ctx.currentTime+Math.max(0.05,a.outPoint-offsetInAudio));
-        S.audioSrc=src;
-      }
-    }catch(e){}
-  }
+  try{
+    const ctx=actx(); if(ctx.state==="suspended") ctx.resume();
+    startTrackSources(ctx,from);
+  }catch(e){}
   const pi=$("#playIcon");
   if(pi) pi.innerHTML='<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
   const tick=()=>{
@@ -8398,6 +8608,17 @@ function togglePlay(){
 }
 
 /* ============================== EXPORT ============================== */
+/* An MP4 is only worth offering if the sound inside it plays on a phone. This browser cannot
+   encode AAC: WebCodecs refuses mp4a.40.2 and MediaRecorder refuses every mp4a.40.2 mime, so an
+   "MP4" written here would carry Opus - Chrome plays it, QuickTime, iPhones and most editors do
+   not. Gating the option on the capability is the honest thing; a warning under a broken option
+   still leaves him holding a file that is silent on his phone. */
+function mp4AudioOk(){
+  try{
+    return MediaRecorder.isTypeSupported('video/mp4;codecs="avc1.42E01E,mp4a.40.2"') ||
+           MediaRecorder.isTypeSupported('audio/mp4;codecs="mp4a.40.2"');
+  }catch(e){ return false; }
+}
 function mp4Supported(){
   return typeof MediaRecorder!=="undefined" && (
     MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42001f") ||
@@ -8434,7 +8655,7 @@ function exportSizes(){
 let EXPORT={active:false,abort:false};
 function openExportModal(){
   const sizes=exportSizes();
-  const mp4ok=mp4Supported();
+  const mp4ok=mp4Supported()&&mp4AudioOk();
   const hasAudio=!!(S.proj.audio&&AUD.ready);
   const m=$("#modal"); m.classList.remove("scenewide");
   m.innerHTML='<h3><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>'+esc(t("exportTitle"))+'</h3>'+
@@ -8443,6 +8664,7 @@ function openExportModal(){
        (mp4ok?'<option value="mp4">MP4 (H.264)</option>':'')+
        '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
+     (mp4ok?'':'<div class="mini" style="margin-top:4px">'+esc(L2("التصدير هنا WebM. بيفتح في Chrome وينفع ترفعه على يوتيوب.","The export here is WebM. It opens in Chrome and uploads to YouTube."))+'</div>')+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
        sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="native"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
@@ -8505,22 +8727,19 @@ function drawFrameTo(canvas,time){
   ctx.restore();
 }
 async function exportVideoRec(fmt,size,fps,setProg){
-  const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
+  const hasAudio=audibleTracks().length>0;
   const mime=pickMime(fmt,hasAudio);
   if(!mime) throw new Error("no codec");
   const canvas=makeExportCanvas(size);
   drawFrameTo(canvas,0);
   const stream=canvas.captureStream(fps);
-  let audioNode=null, gainNode=null, srcNode=null;
+  let audioNodes=[];
   const ctxA=actx();
   if(ctxA.state==="suspended") await ctxA.resume();
   if(hasAudio){
-    const a=S.proj.audio;
     const dest=ctxA.createMediaStreamDestination();
-    srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf;
-    gainNode=ctxA.createGain(); gainNode.gain.value=a.vol;
-    srcNode.connect(gainNode); gainNode.connect(dest);
-    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+    audioNodes=connectTrackSources(ctxA,dest);
+    if(audioNodes.length) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
   }
   const bitrate = size.h>=2160? 24e6 : size.h>=1080? 10e6 : 5e6;
   const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
@@ -8529,10 +8748,7 @@ async function exportVideoRec(fmt,size,fps,setProg){
   const stopped=new Promise(r=>rec.onstop=r);
   rec.start(250);
   const t0=performance.now()/1000;
-  if(hasAudio){
-    const a=S.proj.audio;
-    srcNode.start(0,a.inPoint,Math.max(0.1,a.outPoint-a.inPoint));
-  }
+  startRecordSources(audioNodes);
   await new Promise(resolve=>{
     const loop=()=>{
       if(EXPORT.abort){ resolve(); return; }
@@ -9267,26 +9483,66 @@ window.createWebMWriter=function(o){
    the same counted loop as WebM - draw frame i at i/fps, encode it, count it - and the muxer is
    the one proved in the video studio. The queue is a throttle and never a verdict; the only real
    abort is the flush deadline; and every failure names the step that stopped. */
+/* ---- the export side of the mixer ----
+   One source and one gain per audible track into one destination, exactly the rule the preview
+   uses. A muted track, or a track that is not soloed while something is, never connects. */
+function audibleTracks(){
+  const soloOn=soloActive();
+  return audios().filter(t=>audBufFor(t)&&trackGain(t,soloOn)>0);
+}
+function connectTrackSources(ctx,dest){
+  const soloOn=soloActive(), out=[];
+  for(const t of audios()){
+    const buf=audBufFor(t);
+    if(!buf) continue;
+    const gv=trackGain(t,soloOn);
+    if(!(gv>0)) continue;
+    const src=ctx.createBufferSource(); src.buffer=buf;
+    const g=ctx.createGain(); g.gain.value=gv;
+    src.connect(g); g.connect(dest);
+    out.push({t,src,g});
+  }
+  return out;
+}
+function startRecordSources(list){
+  for(const n of list){
+    const dur=Math.max(0.1,n.t.outPoint-n.t.inPoint);
+    try{ n.src.start(0,Math.max(0,n.t.inPoint),dur); }catch(e){}
+  }
+}
 async function msMp4AudioBuffer(dur, SR){
-  const a=S.proj.audio;
-  if(!a || !AUD.ready || a.muted || !AUD.buf) return null;
-  const offset=a.inPoint+Math.max(0,EXR.from-a.start);
-  const delay=Math.max(0,a.start-EXR.from);
-  const len=Math.min(a.outPoint-offset, dur-delay);
-  if(!(len>0.05)) return null;
-  const CH=Math.min(2,Math.max(1,AUD.buf.numberOfChannels));
-  const total=Math.max(1,Math.floor(dur*SR));
+  const soloOn=soloActive(), total=Math.max(1,Math.floor(dur*SR));
+  const jobs=[];
+  for(const t of audios()){
+    const buf=audBufFor(t), gv=trackGain(t,soloOn);
+    if(!buf||!(gv>0)) continue;
+    const offset=t.inPoint+Math.max(0,EXR.from-(t.start||0));
+    const delay=Math.max(0,(t.start||0)-EXR.from);
+    const len=Math.min(t.outPoint-offset, dur-delay);
+    if(!(len>0.05)) continue;
+    jobs.push({buf,gv,offset,delay,len});
+  }
+  if(!jobs.length) return null;   /* no audio: the caller writes a video with no audio track */
+  let CH=1;
+  for(const j of jobs) CH=Math.max(CH,Math.min(2,j.buf.numberOfChannels));
   const chans=[]; for(let c=0;c<CH;c++) chans.push(new Float32Array(total));
-  const srcs=[]; for(let c=0;c<CH;c++) srcs.push(AUD.buf.getChannelData(Math.min(c,AUD.buf.numberOfChannels-1)));
-  const sr0=AUD.buf.sampleRate, gain=(a.vol==null?1:a.vol);
-  const start=Math.floor(delay*SR), n=Math.min(Math.floor(len*SR), total-start);
-  for(let c=0;c<CH;c++){
-    const s=srcs[c], out=chans[c];
-    for(let k=0;k<n;k++){
-      const pos=(offset+k/SR)*sr0, i0=Math.floor(pos), fr=pos-i0;
-      const v0=s[Math.min(s.length-1,Math.max(0,i0))], v1=s[Math.min(s.length-1,Math.max(0,i0+1))];
-      out[start+k]=(v0+(v1-v0)*fr)*gain;
+  for(const j of jobs){
+    const sr0=j.buf.sampleRate;
+    const start=Math.floor(j.delay*SR), n=Math.min(Math.floor(j.len*SR), total-start);
+    for(let c=0;c<CH;c++){
+      const s=j.buf.getChannelData(Math.min(c,j.buf.numberOfChannels-1)), out=chans[c];
+      for(let k=0;k<n;k++){
+        const pos=(j.offset+k/SR)*sr0, i0=Math.floor(pos), fr=pos-i0;
+        const v0=s[Math.min(s.length-1,Math.max(0,i0))], v1=s[Math.min(s.length-1,Math.max(0,i0+1))];
+        out[start+k]+=(v0+(v1-v0)*fr)*j.gv;   /* tracks sum; they do not replace each other */
+      }
     }
+  }
+  /* Summing can clip. Clamped, not scaled: one track keeps exactly the level it had before this
+     build, and two loud tracks distort at the ceiling instead of quietly getting softer. */
+  for(let c=0;c<CH;c++){
+    const out=chans[c];
+    for(let i=0;i<total;i++){ const v=out[i]; if(v>1) out[i]=1; else if(v<-1) out[i]=-1; }
   }
   return {sampleRate:SR, numberOfChannels:CH, length:total, getChannelData:c=>chans[c]};
 }
@@ -9394,22 +9650,22 @@ async function exportSteppedMP4(size,fps,dur,setProg,canvas,frame){
 async function exportStepped(size,fps,dur,setProg,canvas,draw){
   const N=Math.max(1,Math.round(dur*fps));
   const SR=48000;
-  const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
+  const hasAudio=audibleTracks().length>0;
   let encErr=null;
   const audioChunks=[];
   let writer=null, CH=0;
   if(hasAudio){
-    const a=S.proj.audio;
-    const offset=a.inPoint+Math.max(0,EXR.from-a.start), delay=Math.max(0,a.start-EXR.from);
-    const len=Math.min(a.outPoint-offset,dur-delay);
-    if(len>0.05&&AUD.buf){
-      CH=Math.min(2,Math.max(1,AUD.buf.numberOfChannels));
+    /* the same mixdown the MP4 route uses, so the two routes cannot disagree about the mix */
+    const mix=await msMp4AudioBuffer(dur,SR);
+    if(mix){
+      CH=mix.numberOfChannels;
+      const delay=0, len=mix.length/SR;
       writer=window.createWebMWriter({width:canvas.width,height:canvas.height,fps,durationMs:Math.round(N*1000/fps),audio:{channels:CH,sampleRate:SR,codecPrivate:window.opusHead(CH,SR)}});
       const aenc=new AudioEncoder({output:c=>{const b=new Uint8Array(c.byteLength);c.copyTo(b);audioChunks.push({ts:c.timestamp,data:b});},error:e=>{encErr=e;}});
       aenc.configure({codec:"opus",sampleRate:SR,numberOfChannels:CH,bitrate:96000});
-      const buf=AUD.buf, srcs=[];
-      for(let c=0;c<CH;c++) srcs.push(buf.getChannelData(Math.min(c,buf.numberOfChannels-1)));
-      const gain=(a.vol==null?1:a.vol), total=Math.floor(len*SR), BLK=960, sr0=buf.sampleRate;
+      const srcs=[];
+      for(let c=0;c<CH;c++) srcs.push(mix.getChannelData(c));
+      const total=Math.floor(len*SR), BLK=960;
       try{
         for(let i=0;i<total;i+=BLK){
           if(EXPORT.abort) return "aborted";
@@ -9417,11 +9673,7 @@ async function exportStepped(size,fps,dur,setProg,canvas,draw){
           const n=Math.min(BLK,total-i), data=new Float32Array(n*CH);
           for(let c=0;c<CH;c++){
             const s=srcs[c];
-            for(let k=0;k<n;k++){
-              const pos=(offset+(i+k)/SR)*sr0, i0=Math.floor(pos), fr=pos-i0;
-              const v0=s[Math.min(s.length-1,Math.max(0,i0))], v1=s[Math.min(s.length-1,Math.max(0,i0+1))];
-              data[c*n+k]=(v0+(v1-v0)*fr)*gain;
-            }
+            for(let k=0;k<n;k++) data[c*n+k]=s[i+k]||0;
           }
           const ad=new AudioData({format:"f32-planar",sampleRate:SR,numberOfFrames:n,numberOfChannels:CH,timestamp:Math.round((delay+i/SR)*1e6),data});
           aenc.encode(ad); ad.close();
@@ -9477,7 +9729,7 @@ async function exportStepped(size,fps,dur,setProg,canvas,draw){
   return {blob,mime:"video/webm",frames:N,audio:writer.audioFrames,ms:Math.round(performance.now()-t0)};
 }
 async function exportVideoRec2(fmt,size,fps,setProg){
-  const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
+  const hasAudio=audibleTracks().length>0;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const webmMime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")?"video/webm;codecs=vp8,opus":
     (MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":"video/webm");
@@ -9494,7 +9746,7 @@ async function exportVideoRec2(fmt,size,fps,setProg){
   const scene=S.proj.scene, objects=S.proj.objects, time=window.SEQ?.at();
   const stats={painted:0,delivered:0,mode:"",mime:"",attempts:[]};
   window.__recStats=stats;
-  let stream=null, probe=null, srcNode=null, silence=null, rec=null, stopTimer=null, exportError=null, videoTrack=null;
+  let stream=null, probe=null, srcNode=null, audioNodes2=[], silence=null, rec=null, stopTimer=null, exportError=null, videoTrack=null;
   const frame=tt=>{
     if(window.SEQ&&S.proj.scenes?.length){
       const from=EXR.from; EXR.from=0;
@@ -9542,12 +9794,11 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     if(EXPORT.abort) return "aborted";
     if(probe.frames===0) throw noFrames();
     if(hasAudio){
-      const a=S.proj.audio, ctxA=actx();
+      const ctxA=actx();
       if(ctxA.state==="suspended") await ctxA.resume();
-      const dest=ctxA.createMediaStreamDestination(), gain=ctxA.createGain();
-      srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf; gain.gain.value=a.vol;
-      srcNode.connect(gain); gain.connect(dest);
-      dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+      const dest=ctxA.createMediaStreamDestination();
+      audioNodes2=connectTrackSources(ctxA,dest);
+      if(audioNodes2.length) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
     }
     if(mime.indexOf("webm")===0){
       const ac=actx(); if(ac.state==="suspended") await ac.resume();
@@ -9570,10 +9821,10 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     };
     const stopped=new Promise(r=>rec.onstop=r);
     rec.start();
-    if(srcNode){
-      const a=S.proj.audio, offset=a.inPoint+Math.max(0,EXR.from-a.start), delay=Math.max(0,a.start-EXR.from);
+    for(const n of audioNodes2){
+      const a=n.t, offset=a.inPoint+Math.max(0,EXR.from-a.start), delay=Math.max(0,a.start-EXR.from);
       const len=Math.min(a.outPoint-offset,dur-delay);
-      if(len>0) srcNode.start(actx().currentTime+delay,offset,len);
+      if(len>0){ try{ n.src.start(actx().currentTime+delay,offset,len); }catch(e){} }
     }
     const t0=performance.now(), interval=1000/fps;
     let next=0;
@@ -9707,7 +9958,7 @@ function exportFramePNG(){
 
 function openExportModal(){
   const sizes=exportSizes();
-  const mp4ok=mp4Supported();
+  const mp4ok=mp4Supported()&&mp4AudioOk();
   const m=$("#modal");
   m.classList.remove("scenewide");
   const dur=S.proj.duration;
@@ -9719,6 +9970,7 @@ function openExportModal(){
        (mp4ok?'<option value="mp4">MP4 (H.264)</option>':'')+
        '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
+     (mp4ok?'':'<div class="mini" style="margin-top:4px">'+esc(L2("التصدير هنا WebM. بيفتح في Chrome وينفع ترفعه على يوتيوب.","The export here is WebM. It opens in Chrome and uploads to YouTube."))+'</div>')+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
        sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="native"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
@@ -10467,22 +10719,19 @@ function addVideoObj(url,name,dur,vw,vh){
 
 /* ---------------- render the project to a blob (no download) ---------------- */
 async function hoRenderVideo(fmt,size,fps,onProg){
-  const hasAudio=!!(S.proj.audio&&AUD.ready&&!S.proj.audio.muted);
+  const hasAudio=audibleTracks().length>0;
   const mime=pickMime(fmt,hasAudio);
   if(!mime) throw new Error("no-codec");
   const canvas=makeExportCanvas(size);
   drawFrameTo(canvas,0);
   const stream=canvas.captureStream(fps);
-  let srcNode=null;
+  let audioNodes=[];
   const ctxA=actx();
   if(ctxA.state==="suspended") await ctxA.resume();
   if(hasAudio){
-    const a=S.proj.audio;
     const dest=ctxA.createMediaStreamDestination();
-    srcNode=ctxA.createBufferSource(); srcNode.buffer=AUD.buf;
-    const g=ctxA.createGain(); g.gain.value=a.vol;
-    srcNode.connect(g); g.connect(dest);
-    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+    audioNodes=connectTrackSources(ctxA,dest);
+    if(audioNodes.length) dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
   }
   const bitrate=size.h>=2160?24e6:size.h>=1080?10e6:5e6;
   const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
@@ -10492,7 +10741,7 @@ async function hoRenderVideo(fmt,size,fps,onProg){
   rec.start(250);
   HO.realtime=true;
   const t0=performance.now()/1000;
-  if(hasAudio){ const a=S.proj.audio; srcNode.start(0,a.inPoint,Math.max(0.1,a.outPoint-a.inPoint)); }
+  startRecordSources(audioNodes);
   await new Promise(resolve=>{
     const loop=()=>{
       if(EXPORT.abort){ resolve(); return; }
@@ -10785,6 +11034,7 @@ function loadProjectData(data,fromAutosave){
   stopPlayback();
   AUD.buf=null; AUD.frames=null; AUD.ready=false; AUD.dur=0; AUD.peaks=null;
   S.proj=data;
+  migrateAudio();
   if(!S.proj.bg) S.proj.bg={type:"linear",color:"#0b0d12",c1:"#0b0d12",c2:"#1b1035",angle:135,pattern:"none",stops:[{c:"#0b0d12",pos:0},{c:"#1b1035",pos:1}]};
   if(!S.proj.bg.stops||!S.proj.bg.stops.length){ S.proj.bg.stops=[{c:S.proj.bg.c1||S.proj.bg.color||"#0b0d12",pos:0},{c:S.proj.bg.c2||"#1b1035",pos:1}]; }
   if(S.proj.bg.type==="gradient") S.proj.bg.type="linear";
@@ -10811,6 +11061,7 @@ function loadProjectData(data,fromAutosave){
       }).catch(()=>{});
     }catch(e){}
   }
+  decodeTracks();
   buildAudioPane();
   S.hist=[]; S.histIx=-1; pushHistory();
   renderAll(true); fitZoom();
@@ -11126,6 +11377,7 @@ window.__motion={capCfg,capCues,capActiveWord,capTextView,capUnitX,capExtendRang
   kbApply,kbDissolve,pickMime,mp4Supported,setTime,pushHistory,applyPreset,applyTemplate,importAudioFile,setProjectAudio,
   evalProp,objState,layoutText,setSize,applyLang,fitTextZoom:fitZoom,wsOpen,wsInit,DRAW,drawData,drawSend,drawPaint,drawSVG,drawStrokeCount,buildDrawFrames,dfAdd,dfDel,dfSelect,drawSendFrames,camOf,camSet,camKfAdd,camKfClear,camKfCount,
   detectBeats,beatList,beatBpm,pulseOnBeats,clearBeats,startExport,exportFramePNG,applyPath,clearPath,pathHas,pathPoints,renderTimeline,buildAudioPane,
+  aud0,audios,migrateAudio,withAudioView,loadProjectData,audTrackById,AUDT,audBufFor,decodeTrack,decodeTracks,soloActive,trackGain,audibleTracks,connectTrackSources,startRecordSources,msMp4AudioBuffer,get AUDNODES(){return AUDNODES;},
   get EXR(){return EXR;},get LANG(){return LANG;},get LAYOUT(){return LAYOUT;},setLayoutMode,cycleLayout,layoutNow,applyLayout};
 
 /* ============================== INIT ============================== */
@@ -11155,6 +11407,7 @@ async function init(){
   }catch(e){}
   if(!restored){
     S.proj=newProject();
+    migrateAudio();
     $("#projName").value=S.proj.name;
     $("#durIn").value=S.proj.duration;
     syncRatioSelect();
@@ -13744,21 +13997,10 @@ document.addEventListener("click",(e)=>{
     S.playing=true;
     SEQ.t=Math.max(0,Math.min(from||0,seqDur()));
     const total=seqDur();
-    const a=S.proj.audio;
-    if(AUD.ready && a && !a.muted && a.vol>0){
-      try{
-        const ctx=actx(); if(ctx.state==="suspended") ctx.resume();
-        const src=ctx.createBufferSource(); src.buffer=AUD.buf;
-        const g=ctx.createGain(); g.gain.value=a.vol;
-        src.connect(g); g.connect(ctx.destination);
-        const off=a.inPoint+(SEQ.t-a.start);
-        if(off>=a.inPoint-0.01 && off<a.outPoint){
-          src.start(0,Math.max(0,off));
-          src.stop(ctx.currentTime+Math.max(0.05,a.outPoint-off));
-          S.audioSrc=src;
-        }
-      }catch(e){}
-    }
+    try{
+      const ctx=actx(); if(ctx.state==="suspended") ctx.resume();
+      startTrackSources(ctx,SEQ.t);
+    }catch(e){}
     const pi=$("#playIcon");
     if(pi) pi.innerHTML='<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
     const t0=performance.now()/1000;
@@ -14351,7 +14593,8 @@ function dpPutAsset(a){
   ASSETS.set(id,val);
 }
 async function dpDecode(p){
-  const b64=p.audio&&p.audio.b64;
+  const t=(Array.isArray(p.audios)&&p.audios[0])||p.audio;
+  const b64=t&&t.b64;
   return b64?actx().decodeAudioData(b64ToBuf(b64).slice(0)):null;
 }
 function dpOpen(e,buf){
@@ -14364,13 +14607,13 @@ function dpOpen(e,buf){
 }
 function dpSwitch(p,id){
   stopPlayback();
-  S.proj=p; DP.id=id; S.sel=null; S.selKf=null; S.expanded.clear(); TXT_CACHE.clear();
+  S.proj=p; migrateAudio(); DP.id=id; S.sel=null; S.selKf=null; S.expanded.clear(); TXT_CACHE.clear();
   S.time=0;
   if(p.scenes&&p.scenes[p.scene]) window.SEQ.jump(window.SEQ.start(p.scene));
   else window.SEQ.jump(0);
   $("#projName").value=p.name||""; $("#durIn").value=p.duration;
   S.hist=[snap()]; S.histIx=0; S.dirty=false;
-  syncRatioSelect(); applyLayout(); updateTopBtns(); renderAll(true); fitZoom(); setSaveState("saved");
+  syncRatioSelect(); applyLayout(); updateTopBtns(); renderAll(true); fitZoom(); decodeTracks(); setSaveState("saved");
 }
 function dpButton(){
   const b=$("#btnProjectCopies"); if(!b) return;
@@ -14632,7 +14875,6 @@ async function dpShow(){
       });
       $$("[data-media-use]",modal).forEach(b=>b.onclick=()=>{
         const row=rows[+b.dataset.mediaUse];
-        if(row.kind==="audio"&&S.proj.audio&&!confirm(text("استبدال الصوت الحالي في المشروع؟","Replace this project's current audio?"))) return;
         run(async()=>{await insert(row,project); if(!DP.id) DP.id=crypto.randomUUID(); scheduleSave();},text("اتضاف الملف للمشروع.","Media added to this project."),text("تعذر فتح الملف. جرّب ملف تاني.","Could not open this file. Try another file."));
       });
       $("#dpMediaAdd").focus({preventScroll:true});
