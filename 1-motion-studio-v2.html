@@ -1735,7 +1735,16 @@ function migrateAudio(){
     if(t.fadeOut===undefined) t.fadeOut=0;
     if(t.role===undefined) t.role="";
     if(t.duck===undefined) t.duck=false;
-    if(t.duckAmt===undefined) t.duckAmt=0.25;
+    /* The amount is the fraction REMOVED, the same thing the video studio's «خفض» means: 0.75 leaves
+       a quarter of the music, about -12 dB. A project saved before this change kept the fraction
+       LEFT in duckAmt, so it is converted once, here, because every load and every save passes
+       through this function: 0.25 left becomes 0.75 removed. Without that his existing projects
+       would read 0.25 as "remove a quarter" and quietly lose about 9.5 dB of ducking. */
+    if(t.duckRemove===undefined){
+      t.duckRemove=(t.duckAmt===undefined||t.duckAmt===null)?0.75:Math.max(0,Math.min(1,1-(+t.duckAmt||0)));
+    }
+    t.duckRemove=Math.max(0,Math.min(1,+t.duckRemove||0));
+    if(t.duckAmt!==undefined) delete t.duckAmt;
     if(t.attack===undefined) t.attack=0.08;
     if(t.release===undefined) t.release=0.25;
   }
@@ -6267,7 +6276,7 @@ function audCardHTML(a,ix){
       '<span class="mini">'+esc(L2("ث","s"))+'</span></div>'+
     '<div class="btns"><button class="sbtn" data-aud-field="voice" data-aud-track="'+id+'" aria-pressed="'+(a.role==="voice")+'">'+esc(L2("صوت","Voice"))+(a.role==="voice"?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="duck" data-aud-track="'+id+'" aria-pressed="'+(!!a.duck)+'">'+esc(L2("تخفيض تحت الصوت","Duck"))+(a.duck?" ✓":"")+'</button>'+
-      '<input type="number" min="0" max="100" step="5" value="'+Math.round((a.duckAmt==null?0.25:a.duckAmt)*100)+'" data-aud-field="duckAmt" data-aud-track="'+id+'" style="width:58px" title="'+esc(L2("مقدار التخفيض %","Duck amount %"))+'">'+
+      '<label class="mini" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" title="'+esc(L2("نسبة ما ينخفض من الموسيقى تحت الصوت %","Percent the music drops under the voice %"))+'"><span>'+esc(L2("تخفيض","Duck"))+'</span><input type="number" min="0" max="100" step="5" value="'+Math.round((a.duckRemove==null?0.75:a.duckRemove)*100)+'" data-aud-field="duckRemove" data-aud-track="'+id+'" style="width:52px"><span>%</span></label>'+
     '<button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
       '<button class="sbtn" data-aud-field="mute" data-aud-track="'+id+'" aria-pressed="'+(!!a.muted)+'">'+esc(t("mute"))+(a.muted?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="solo" data-aud-track="'+id+'" aria-pressed="'+(!!a.solo)+'">'+esc(L2("عزل","Solo"))+(a.solo?" ✓":"")+'</button>'+
@@ -6302,8 +6311,8 @@ function wireAudioPane(){
       const v=Math.max(0,Math.min(5,+el.value||0));
       a[f]=v; renderTimeline(); applyLiveGain(); return;
     }
-    if(f==="duckAmt"){
-      a.duckAmt=Math.max(0,Math.min(1,(+el.value||0)/100));
+    if(f==="duckRemove"){
+      a.duckRemove=Math.max(0,Math.min(1,(+el.value||0)/100));
       applyLiveGain(); return;
     }
     if(f!=="vol"&&f!=="in"&&f!=="out") return;
@@ -6314,7 +6323,7 @@ function wireAudioPane(){
   });
   p.addEventListener("change",e=>{
     const el=e.target.closest("[data-aud-field]"); if(!el||!el.dataset.audTrack) return;
-    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out"||f==="fadeIn"||f==="fadeOut"||f==="duckAmt") pushHistory();
+    const f=el.dataset.audField; if(f==="vol"||f==="in"||f==="out"||f==="fadeIn"||f==="fadeOut"||f==="duckRemove") pushHistory();
   });
 }
 function buildAudioPane(){
@@ -8642,7 +8651,8 @@ function fadeFactorAt(t,tp){
   if(fo>0&&tp>s.b-fo) f=Math.min(f,Math.max(0,(s.b-tp)/fo));
   return f;
 }
-/* amount is the fraction of the level that is left while ducked: 0.25 is about -12 dB */
+/* amount is the fraction of the level that is LEFT while ducked: 0.25 is about -12 dB. The project
+   stores how much comes off (duckRemove, 0.75 by default), so the call site hands in 1 - that. */
 function duckFactorAt(tp,wins,amount,attack,release){
   if(!wins||!wins.length) return 1;
   const d=Math.max(0,Math.min(1,amount==null?0.25:amount));
@@ -8664,7 +8674,7 @@ function trackGainAt(t,tp,soloOn,wins){
   if(!(base>0)) return 0;
   let g=base*fadeFactorAt(t,tp);
   if(t.duck&&wins&&wins.length)
-    g*=duckFactorAt(tp,wins,t.duckAmt,t.attack,t.release);
+    g*=duckFactorAt(tp,wins,1-(t.duckRemove==null?0.75:t.duckRemove),t.attack,t.release);
   return g>0?g:0;
 }
 /* sample the same function into a gain curve, so a fade or a duck is heard while playing */
