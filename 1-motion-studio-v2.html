@@ -11375,9 +11375,23 @@ function wireEvents(){
     const di=$("#durIn"); if(di) di.value=real;
     const tl=$("#timeLbl"); if(tl) tl.innerHTML="<b>"+fmtT(S.time)+"</b> / "+fmtT(real);
     const exd=$("#exDur"); if(exd) exd.textContent=fmtT(real);
-    if(scenes && scenes.length>1 && Math.abs(real-v)>1e-6){
-      toast(L2("المدة بقت "+fmtT(real)+" لأن المشروع فيه "+scenes.length+" مشاهد.",
-               "The length is now "+fmtT(real)+" because the project has "+scenes.length+" scenes."),"err");
+    /* what he typed went into the scene he was on; the total is the sum of the scenes, so say that
+       quietly beside the field rather than telling him with an error that he did something wrong */
+    let note=$("#durNote");
+    if(!note){
+      const di2=$("#durIn");
+      if(di2&&di2.parentElement){
+        note=document.createElement("span");
+        note.id="durNote"; note.className="mini";
+        note.style.cssText="margin-inline-start:6px;color:var(--txt2)";
+        di2.parentElement.insertBefore(note,di2.nextSibling);
+      }
+    }
+    if(note){
+      if(scenes && scenes.length>1 && Math.abs(real-v)>1e-6)
+        note.textContent=L2("("+fmtT(v)+" للمشهد الحالي، والإجمالي "+fmtT(real)+" من "+scenes.length+" مشاهد)",
+                            "("+fmtT(v)+" for this scene, "+fmtT(real)+" total across "+scenes.length+" scenes)");
+      else note.textContent="";
     }
   };
   $("#btnSnap").onclick=()=>{ S.snapping=!S.snapping; $("#btnSnap").classList.toggle("on",S.snapping); };
