@@ -4565,9 +4565,15 @@ function openTTSKey(){
             {label:'حفظ',primary:true,onClick:c=>{
               const v=(($('#ttsKeyIn')||{}).value||'').trim();
               const a=(($('#ttsAccIn')||{}).value||'').trim();
+              /* the token lives in localStorage, and a browser can refuse the write (storage off,
+                 private window, full quota). Say what actually happened, not what was intended. */
+              let wrote=false;
               try{ if(v) localStorage.setItem(TTS_TOK_LS,v); else localStorage.removeItem(TTS_TOK_LS);
-                   if(a) localStorage.setItem(TTS_ACC_LS,a); else localStorage.removeItem(TTS_ACC_LS); }catch(e){}
-              c(); renderLibrary(); toast(v?'تم حفظ الجلسة':'لا توجد جلسة','ok');
+                   if(a) localStorage.setItem(TTS_ACC_LS,a); else localStorage.removeItem(TTS_ACC_LS);
+                   wrote=true; }catch(e){ wrote=false; }
+              c(); renderLibrary();
+              if(!wrote) toast('الجلسة ما اتحفظتش — المتصفح رفض يخزن الرمز (التخزين ممكن يكون مقفول في النافذة دي). الصقه تاني، ولو اتكرر افتح الصفحة من الموقع.','err');
+              else toast(v?'تم حفظ الجلسة':'لا توجد جلسة','ok');
             }}]});
 }
 function bindTTS(){
@@ -10213,7 +10219,7 @@ async function aiOnsets(){
   const c=selectedClip();
   if(!c){ toast('اختر مقطع صوت أو فيديو الأول','err'); return; }
   const m=mediaById(c.mediaId);
-  if(!m){ toast('المقطع ده مش ملف وسايط','err'); return; }
+  if(!m){ toast('المقطع ده مش ملف وسائط','err'); return; }
   aiOut('بحلّل الصوت وبدوّر على الضربات…');
   const rec=await waveForMedia(m);
   if(!rec){ toast('مش قادر أقرا صوت الملف ده — يمكن الملف ما فيهوش مسار صوت.','err'); return; }
