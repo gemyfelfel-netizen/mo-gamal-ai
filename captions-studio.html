@@ -1803,6 +1803,148 @@ function wire() {
   });
 }
 
+
+/* ---------- saved captions: the work outlives the tab (added) -------- */
+const CAP_DB = 'mogamal-captions', CAP_STORE = 'projects';
+let capDbP = null, capPid = '', capBtn = null, capOv = null;
+function capLang() { return (document.documentElement.lang === 'en') ? 'en' : 'ar'; }
+const CAP_STR = {
+  ar: { btn: 'مشاريعي', title: 'مشاريعي', close: 'اقفل', open: 'افتح', empty: 'مفيش كابشن محفوظ لسه.',
+        saved: 'آخر حفظ {0}', meta: '{0} كابشن · مدة {1}', metaOne: 'كابشن واحد · مدة {0}', novideo: 'الفيديو مش محفوظ — هتختار الملف تاني',
+        restored: 'تم استعادة الكابشن.', none: 'من غير اسم' },
+  en: { btn: 'My work', title: 'My work', close: 'Close', open: 'Open', empty: 'No saved captions yet.',
+        saved: 'Last saved {0}', meta: '{0} captions · {1}', metaOne: '1 caption · {0}', novideo: 'The video is not stored — pick the file again',
+        restored: 'Captions restored.', none: 'Untitled' }
+};
+function cs(k) { const t = CAP_STR[capLang()] || CAP_STR.ar; return t[k] || CAP_STR.ar[k]; }
+function capDb() {
+  if (capDbP) return capDbP;
+  capDbP = new Promise((res) => {
+    try {
+      const rq = indexedDB.open(CAP_DB, 1);
+      rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains(CAP_STORE)) db.createObjectStore(CAP_STORE, { keyPath: 'id' }); };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return capDbP;
+}
+function capTx(mode) { return capDb().then((db) => (db ? db.transaction(CAP_STORE, mode).objectStore(CAP_STORE) : null)); }
+function capReq(r) { return new Promise((res) => { if (!r) return res(null); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); }
+function capList() { return capTx('readonly').then((st) => capReq(st && st.getAll())).then((rows) => (rows || []).sort((a, b) => (b.at || 0) - (a.at || 0))); }
+function capPidGet() { try { return localStorage.getItem('mgcap.pid') || ''; } catch (e) { return ''; } }
+function capPidSet(v) { capPid = v || ''; try { localStorage.setItem('mgcap.pid', capPid); } catch (e) {} }
+function capUpsert() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return Promise.resolve(false); }
+  if (!raw) return Promise.resolve(false);
+  let p = null;
+  try { p = JSON.parse(raw); } catch (e) { return Promise.resolve(false); }
+  if (!p || !Array.isArray(p.caps)) return Promise.resolve(false);
+  if (!capPid) capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  return capTx('readwrite').then((st) => {
+    if (!st) return false;
+    const at = p.at || Date.now();
+    st.put({ id: capPid, name: capTitle(p, at), at: at, caps: p.caps.length, duration: p.duration || 0, p: p });
+    return true;
+  }).catch(() => false);
+}
+capPid = capPidGet();   // adopt the work already on this device before any save happens
+const capSaveOrig = window.saveProject;
+window.saveProject = function () {
+  const r = capSaveOrig.apply(this, arguments);
+  try { capUpsert(); } catch (e) {}
+  return r;
+};
+function capFmt(ts) {
+  try { return new Date(ts).toLocaleString(capLang() === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  catch (e) { return ''; }
+}
+function capSecs(v) { const n = Math.round(Number(v) || 0); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); }
+function capTitle(p, at) {
+  const nm = String((p && p.name) || '').trim();          // the video's own file name
+  if (nm) return nm;
+  const first = (p && p.caps && p.caps[0]) || null;        // otherwise the first words of the first caption
+  const txt = first ? String(first.text || first.cap || '').replace(/\s+/g, ' ').trim() : '';
+  if (txt) return txt.length > 28 ? txt.slice(0, 28).trim() + '\u2026' : txt;
+  return (capLang() === 'ar' ? '\u0643\u0627\u0628\u0634\u0646 ' : 'Captions ') + capFmt(at);  // otherwise when it was saved
+}
+function capRestore(rec) {
+  if (!rec || !rec.p) return;
+  const p = rec.p;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e) {}
+  capPidSet(rec.id);
+  if (p.style) state.style = makeStyle(Object.assign({}, STYLES.find((s) => s.id === p.style.id) || {}, p.style));
+  if (Array.isArray(p.caps)) state.caps = p.caps;
+  state.sel = p.sel || (state.caps[0] ? state.caps[0].id : null);
+  if (p.styleEdits && typeof p.styleEdits === 'object') state.styleEdits = p.styleEdits;
+  state.videoName = p.name || '';
+  $('styleName').textContent = (STYLES.find((s) => s.id === state.style.id) || STYLES[0]).name;
+  renderChips(); selectCaption(state.sel, false); buildProps(); drawStage(); saveProject();
+  toast(cs('restored'), 3000);
+}
+function capClose() { if (capOv && capOv.parentNode) capOv.parentNode.removeChild(capOv); capOv = null; }
+function capShow() {
+  if (capBtn) capBtn.textContent = cs('btn');
+  capList().then((rows) => {
+    capClose();
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(5,7,15,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#141a2b;border:1px solid #2a3550;border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:80vh;overflow:auto;color:#eef2fb;font-family:inherit;direction:' + (capLang() === 'ar' ? 'rtl' : 'ltr') + ';text-align:' + (capLang() === 'ar' ? 'right' : 'left');
+    const hd = document.createElement('div');
+    hd.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:12px';
+    const ti = document.createElement('b'); ti.textContent = cs('title'); ti.style.cssText = 'font-size:16px';
+    const cl = document.createElement('button'); cl.type = 'button'; cl.textContent = cs('close');
+    cl.style.cssText = 'background:#1b2438;color:#dbe4f3;border:1px solid #2c3a56;border-radius:12px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer';
+    cl.onclick = capClose;
+    hd.appendChild(ti); hd.appendChild(cl); box.appendChild(hd);
+    if (!rows.length) {
+      const em = document.createElement('p'); em.textContent = cs('empty'); em.style.cssText = 'margin:0;font-size:14px;opacity:.8';
+      box.appendChild(em);
+    }
+    rows.forEach((r) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #222c44';
+      const left = document.createElement('div');
+      const nm = document.createElement('b'); nm.textContent = (r.name || '').trim() || capTitle(r.p || {}, r.at) || cs('none'); nm.style.cssText = 'display:block;font-size:14px';
+      const meta = document.createElement('small'); meta.style.cssText = 'display:block;opacity:.75;font-size:12px';
+      meta.textContent = cs('saved').replace('{0}', capFmt(r.at)) + ' · ' + (Number(r.caps) === 1
+        ? cs('metaOne').replace('{0}', capSecs(r.duration))
+        : cs('meta').replace('{0}', r.caps || 0).replace('{1}', capSecs(r.duration)));
+      const warn = document.createElement('small'); warn.style.cssText = 'display:block;opacity:.6;font-size:11.5px'; warn.textContent = cs('novideo');
+      left.appendChild(nm); left.appendChild(meta); left.appendChild(warn);
+      const op = document.createElement('button'); op.type = 'button'; op.textContent = cs('open');
+      op.style.cssText = 'background:#6d5dfc;color:#fff;border:0;border-radius:12px;padding:9px 16px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap';
+      op.onclick = () => { capRestore(r); capClose(); };
+      row.appendChild(left); row.appendChild(op);
+      box.appendChild(row);
+    });
+    ov.appendChild(box);
+    ov.addEventListener('click', (e) => { if (e.target === ov) capClose(); });
+    document.body.appendChild(ov);
+    capOv = ov;
+  });
+}
+function capButton() {
+  if (capBtn) return;
+  capBtn = document.createElement('button');
+  capBtn.type = 'button';
+  capBtn.id = 'mgcap-btn';
+  capBtn.textContent = cs('btn');
+  capBtn.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:30;border-radius:12px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#fff;background:#6d5dfc;border:0;box-shadow:0 8px 20px rgba(0,0,0,.35)';
+  capBtn.onclick = capShow;
+  document.body.appendChild(capBtn);
+}
+capButton();
+const capLangOrig = window.applyLang;
+window.applyLang = function () {
+  const r = capLangOrig.apply(this, arguments);
+  try { if (capBtn) capBtn.textContent = cs('btn'); } catch (e) {}
+  return r;
+};
+setTimeout(() => { try { if (!capPidGet()) capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); capUpsert(); } catch (e) {} }, 900);
+
 /* ---------- init ---------- */
 async function init() {
   state.style = makeStyle(STYLES[0]);
