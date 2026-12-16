@@ -99,7 +99,7 @@
 <body>
 <header>
   <div class="logo">M</div>
-  <div class="brand"><b>Mo Gamal AI — المحرر الاحترافي</b><span>FilmCraft من ArtCraft · نسخة تجريبية (بيتا)</span></div>
+  <div class="brand"><b>Mo Gamal AI — المحرر الاحترافي</b><span>FilmCraft من ArtCraft · نسخة تجريبية (بيتا)</span><i style="display:block;color:var(--muted);font-size:11.5px;font-style:normal;margin-top:2px">المحرر اللي جوه لسه إنجليزي، وبنشتغل على تعريبه. لو محتاج مونتاج بالعربي دلوقتي، استخدم استوديو المونتاج.</i></div>
   <div class="spacer"></div>
     <button type="button" class="btn" id="mg-tools-top">الأدوات</button>
   <button type="button" class="btn round" id="again" title="اقرا المقدمة تاني" aria-expanded="true">؟</button>
@@ -498,7 +498,7 @@
       }
     } else if (d.type === 'filmcraft:dirty') {
       dirty = !!d.dirty;
-      say(dirty ? 'فيه تغييرات لسه ما اتحفظتش' : 'كله متحفظ', dirty);
+      say(dirty ? 'فيه تغييرات لسه ما اتحفظتش' : 'ملفاتك هنا محفوظة', dirty);
     } else if (d.type === 'filmcraft:failed') {
       say('المحرر مش قادر يشتغل: ' + (d.error || 'خطأ'), true);
     }
