@@ -954,12 +954,16 @@
     try {
       if (!autoLine) {
         autoLine = el('div', { id: 'mg-auto-line', dir: dirNow(), role: 'status' });
-        autoLine.style.cssText = 'position:fixed;left:12px;bottom:64px;z-index:24;pointer-events:none;'
-          + 'font:12.5px/1.6 "CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9ced6;'
-          + 'background:rgba(18,19,23,.86);border:1px solid rgba(255,255,255,.14);border-radius:10px;'
-          + 'padding:6px 10px;max-width:min(340px,60vw)';
+        autoLine.style.cssText = 'position:fixed;right:132px;bottom:11px;z-index:14;pointer-events:none;'
+          + 'font:12px/1 "CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9ced6;'
+          + 'background:transparent;border:0;padding:0;white-space:nowrap;overflow:hidden;'
+          + 'text-overflow:ellipsis;max-width:36vw;text-align:end';
         document.body.appendChild(autoLine);
       }
+      // a 320px bar is already full: the app's own toast announces a save, so the
+      // steady «اتحفظ» gives way there and only the states he needs stay visible
+      var narrow = (window.innerWidth || 999) <= 360;
+      if (narrow && txt === as('saved')) { autoLine.hidden = true; return; }
       autoLine.textContent = txt || '';
       autoLine.hidden = !txt;
     } catch (e) {}
@@ -1051,6 +1055,22 @@
       setTimeout(tick, 500);
     })();
   }
+  // the projects button is chrome, not canvas furniture: park it in the banner
+  // strip beside the close and language controls instead of over the editor's bar
+  function placeProjectButton() {
+    var b = document.getElementById('mg-btn'), st = document.getElementById('mg-strip');
+    if (!b || !st) { setTimeout(placeProjectButton, 300); return; }
+    b.style.position = 'absolute';
+    b.style.left = '104px';
+    b.style.top = '9px';
+    b.style.bottom = 'auto';
+    b.style.height = '24px';
+    b.style.padding = '0 10px';
+    b.style.fontSize = '12px';
+    b.style.zIndex = '2';
+    if (b.parentNode !== st) st.appendChild(b);
+  }
+  setTimeout(placeProjectButton, 300);
   ['pointerup', 'keyup', 'input', 'change', 'drop'].forEach(function (ev) {
     document.addEventListener(ev, autoTouch, true);
   });
@@ -1133,7 +1153,6 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
   </style>
 <link rel="modulepreload" href="./photocraft-web-boot-f1b57f4718fcff8.js" crossorigin="anonymous" integrity="sha384-A6dB9ouZEroLrkz4XqpwXA5kx/b007jE+60EbLLeqVXWEC2LxJ+jhGmunTax/seJ"><link rel="modulepreload" href="./snippets/eframe-d31a8450ea12dfc1/inline0.js" crossorigin="anonymous" integrity="sha384-uPZQ72BwgZ4v7Km6+UIFbkDDlt7ShGEsAVEHVN/+wZSGFhItJZB83iKMFQXauTSs"><link rel="preload" href="./photocraft-web-boot-f1b57f4718fcff8_bg.wasm" crossorigin="anonymous" integrity="sha384-jc/qOZ50+le05tY/Y+sRXN3FRRICCxZNdsUwl3lY86njhxHfcMYvn543CCOkWM8Z" as="fetch" type="application/wasm"><style id="mg-layout-fix">
 #mg-strip{padding-top:38px!important}
-#mg-auto-line{bottom:92px!important}
 </style>
 </head>
 <body>
