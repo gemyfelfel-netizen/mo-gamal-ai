@@ -845,12 +845,16 @@
     if (!blob || !isProject(blob, a.getAttribute('download'))) return;
     if (a.__mgHandled === href) return;
     a.__mgHandled = href;
+    if (autoWant) { autoQueueSave(blob, a.getAttribute('download') || ''); return true; }
     queueSave(blob, a.getAttribute('download') || '');
+    return true;
   }
 
   var origClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    try { handleAnchor(this); } catch (e) { console.warn('[projects] capture', e); }
+    var auto = autoWant, got = false;
+    try { got = handleAnchor(this) === true; } catch (e) { console.warn('[projects] capture', e); }
+    if (auto && got) { autoWant = false; return; }   // autosave: keep the bytes, skip the download
     return origClick.apply(this, arguments);
   };
   document.addEventListener('click', function (e) {
@@ -934,6 +938,123 @@
   }
 
   /* ---------- start ----------------------------------------------------- */
+  /* ---------- autosave: work is kept even without Ctrl+S ----------------- */
+  var AUTO_ID = 'mg-autosave';
+  var autoWant = false, autoBusy = false, autoTimer = null, autoLine = null, autoSkipUntil = 0;
+  var AUTO_STR = {
+    ar: { saving: '\u0628\u064A\u062A\u062D\u0641\u0638...', saved: '\u0627\u062A\u062D\u0641\u0638',
+          unsaved: '\u0645\u0634 \u0645\u062A\u062D\u0641\u0638', failed: '\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u062D\u0641\u0638 \u0644\u0648\u062D\u062F\u064A \u2014 \u0627\u0636\u063A\u0637 Ctrl+S',
+          restored: '\u062A\u0645 \u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0627\u0644\u0634\u063A\u0644\u060C \u0622\u062E\u0631 \u062D\u0641\u0638 {0}' },
+    en: { saving: 'Saving...', saved: 'Saved', unsaved: 'Not saved',
+          failed: 'Could not save on its own \u2014 press Ctrl+S',
+          restored: 'Work restored, last saved {0}' }
+  };
+  function as(k) { var tb = AUTO_STR[lang] || AUTO_STR.ar; return tb[k] || AUTO_STR.ar[k]; }
+  function autoPaint(txt) {
+    try {
+      if (!autoLine) {
+        autoLine = el('div', { id: 'mg-auto-line', dir: dirNow(), role: 'status' });
+        autoLine.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:25;pointer-events:none;'
+          + 'font:12.5px/1.6 "CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9ced6;'
+          + 'background:rgba(18,19,23,.86);border:1px solid rgba(255,255,255,.14);border-radius:10px;'
+          + 'padding:6px 10px;max-width:min(340px,60vw)';
+        document.body.appendChild(autoLine);
+      }
+      autoLine.textContent = txt || '';
+      autoLine.hidden = !txt;
+    } catch (e) {}
+  }
+  function autoGet() { return getProject(AUTO_ID).catch(function () { return null; }); }
+  function autoQueueSave(blob, fileName) {
+    saveChain = saveChain
+      .then(function () {
+        return autoGet().then(function (old) {
+          var now = Date.now();
+          return putProject({
+            id: AUTO_ID, owner: OWNER, ownerKey: 'auto', schema: 1,
+            createdAt: (old && old.createdAt) || now,
+            name: (old && old.name) || prettyName(fileName),
+            fileName: fileName || (old && old.fileName) || 'autosave.psd',
+            mime: blob.type || 'image/vnd.adobe.photoshop',
+            blob: blob, size: blob.size, updatedAt: now,
+            projectId: currentId || (old && old.projectId) || null
+          });
+        });
+      })
+      .then(function () {
+        autoWant = false; autoBusy = false;
+        autoPaint(as('saved'));
+        try { window.mgGuard && window.mgGuard.saved(); } catch (e) {}
+      })
+      .catch(function (err) {
+        autoWant = false; autoBusy = false;
+        autoPaint(as('failed'));
+        console.warn('[autosave] failed', err);
+      });
+    return saveChain;
+  }
+  function autoRun() {
+    if (autoBusy) return;
+    var g0 = window.mgGuard;
+    if (!g0 || !g0.hasDoc || !g0.hasDoc()) return;   // nothing open yet
+    if (Date.now() < autoSkipUntil) return;          // just restored: nothing changed yet
+    var cv = document.getElementById('photocraft_canvas');
+    if (!cv) { autoPaint(as('failed')); return; }
+    autoBusy = true; autoWant = true;
+    autoPaint(as('saving'));
+    try {
+      cv.focus();
+      cv.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 's', code: 'KeyS', keyCode: 83, which: 83,
+        ctrlKey: true, bubbles: true, cancelable: true, composed: true
+      }));
+    } catch (e) {
+      autoWant = false; autoBusy = false; autoPaint(as('failed')); return;
+    }
+    setTimeout(function () {
+      if (autoWant) { autoWant = false; autoBusy = false; autoPaint(as('failed')); }
+    }, 5000);
+  }
+  function autoTouch() {
+    var g = window.mgGuard;
+    if (g && g.hasDoc && g.hasDoc()) autoPaint(as('unsaved'));
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(autoRun, 1500);
+  }
+  function autoRestore() {
+    return autoGet().then(function (rec) {
+      if (!rec || !rec.blob || !rec.size) return false;
+      var file;
+      try {
+        file = new File([rec.blob], rec.fileName || 'autosave.psd', {
+          type: rec.mime || 'image/vnd.adobe.photoshop', lastModified: rec.updatedAt || Date.now()
+        });
+      } catch (e) { return false; }
+      if (!dropFile(file, t('opening') + (rec.name || ''))) return false;
+      if (rec.projectId) currentId = rec.projectId;
+      autoSkipUntil = Date.now() + 6000;
+      autoPaint(as('restored').replace('{0}', fmtDate(rec.updatedAt) + ' \u00b7 ' + fmtSize(rec.size || 0)));
+      try { window.mgGuard && window.mgGuard.reopened(); } catch (e) {}
+      return true;
+    }).catch(function () { return false; });
+  }
+  // the editor is a WASM app: it is not ready when start() runs, so wait for its
+  // canvas to come up before handing it the stored work
+  function autoWaitReady(cb) {
+    var tries = 0;
+    (function tick() {
+      tries++;
+      var ld = document.getElementById('photocraft_loading');
+      var cv = document.getElementById('photocraft_canvas');
+      var gone = !ld || ld.hidden || (window.getComputedStyle && getComputedStyle(ld).display === 'none');
+      if ((gone && cv && cv.width > 301) || tries > 40) { setTimeout(cb, 500); return; }
+      setTimeout(tick, 500);
+    })();
+  }
+  ['pointerup', 'keyup', 'input', 'change', 'drop'].forEach(function (ev) {
+    document.addEventListener(ev, autoTouch, true);
+  });
+
   function start() {
     try { document.documentElement.lang = lang; } catch (e) {}
     buildUi();
@@ -944,6 +1065,7 @@
     try { stripHidden = localStorage.getItem(STRIP_KEY) === '1'; } catch (e) {}
     ui.strip.hidden = stripHidden;
     fitCanvas();
+    autoWaitReady(function () { autoRestore(); });
     listProjects().then(function (rows) {
       if (rows.length && !dismissed) setPanel(true);
     }).catch(function () {});
@@ -1440,7 +1562,8 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     opened: function () { hasDoc = true; dirty = true; },
     reopened: function () { hasDoc = true; dirty = false; },
     saved: function () { dirty = false; },
-    dirty: function () { return dirty; }
+    dirty: function () { return dirty; },
+    hasDoc: function () { return hasDoc; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
