@@ -901,7 +901,10 @@ function fmtShort(t){ t=Math.max(0,t||0); const m=Math.floor(t/60), s=Math.floor
 function fmtSize(b){ if(!b) return '0'; const u=['B','KB','MB','GB']; let i=0,n=b; while(n>=1024&&i<3){n/=1024;i++;} return (n<10?n.toFixed(1):Math.round(n))+' '+u[i]; }
 function toast(msg,kind){
   const d=document.createElement('div'); d.className='toast'+(kind?' '+kind:''); d.textContent=msg;
-  $('#toasts').appendChild(d);
+  const host=$('#toasts');
+  /* on a phone the stack sits over the timeline lanes, so it shows one line at a time */
+  if(host && document.body.classList.contains('lay-port')){ while(host.firstChild) host.removeChild(host.firstChild); }
+  host.appendChild(d);
   setTimeout(()=>{ d.style.transition='opacity .3s,transform .3s'; d.style.opacity='0'; d.style.transform='translateY(6px)'; setTimeout(()=>d.remove(),320); }, kind==='err'?4200:2400);
 }
 /* A server can answer with a bare token ("ip_daily", "too_many") instead of a sentence, and
