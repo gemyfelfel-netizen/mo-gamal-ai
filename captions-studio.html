@@ -1833,6 +1833,13 @@ function capTx(mode) { return capDb().then((db) => (db ? db.transaction(CAP_STOR
 function capReq(r) { return new Promise((res) => { if (!r) return res(null); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); }
 function capList() { return capTx('readonly').then((st) => capReq(st && st.getAll())).then((rows) => (rows || []).sort((a, b) => (b.at || 0) - (a.at || 0))); }
 function capPidGet() { try { return localStorage.getItem('mgcap.pid') || ''; } catch (e) { return ''; } }
+// which file is actually loaded right now: state.file is set with the media element and
+// moves before state.videoName does, so it is the honest answer during a swap
+function capLoadedFile() {
+  try { if (typeof state !== 'undefined' && state && state.file && state.file.name) return String(state.file.name); } catch (e) {}
+  try { if (typeof state !== 'undefined' && state && state.videoName) return String(state.videoName); } catch (e) {}
+  return '';
+}
 function capPidSet(v) { capPid = v || ''; try { localStorage.setItem('mgcap.pid', capPid); } catch (e) {} }
 function capUpsert() {
   let raw = null;
@@ -1844,7 +1851,9 @@ function capUpsert() {
   // the media element is the truth about length: a save that lands before the
   // metadata arrives would otherwise record a project as zero seconds long
   try {
-    if (typeof vid !== 'undefined' && vid && isFinite(vid.duration) && vid.duration > 0 && Math.abs((p.duration || 0) - vid.duration) > 0.01) {
+    const nowFile = capLoadedFile();
+    const swapping = !!(capFile && nowFile && nowFile !== capFile);
+    if (!swapping && typeof vid !== 'undefined' && vid && isFinite(vid.duration) && vid.duration > 0 && Math.abs((p.duration || 0) - vid.duration) > 0.01) {
       p.duration = vid.duration;
       try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e2) {}
     }
@@ -1852,7 +1861,9 @@ function capUpsert() {
   if (!capPid) capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   let liveDur = 0;
   try {
-    if (typeof vid !== 'undefined' && vid && isFinite(vid.duration) && vid.duration > 0) liveDur = vid.duration;
+    const nowFile = capLoadedFile();
+    const swapping = !!(capFile && nowFile && nowFile !== capFile);
+    if (!swapping && typeof vid !== 'undefined' && vid && isFinite(vid.duration) && vid.duration > 0) liveDur = vid.duration;
   } catch (e) {}
   return capTx('readwrite').then((st) => {
     if (!st) return false;
@@ -1864,7 +1875,7 @@ function capUpsert() {
       const at = p.at || Date.now();
       // a name we took from a file follows the file; a name from his caption, or one
       // he chose, stays put even when he swaps the video underneath it
-      const curFile = (typeof state !== 'undefined' && state && state.videoName) ? String(state.videoName) : '';
+      const curFile = capLoadedFile();
       const cand = capNameParts(p, at);
       const oldName = (old && old.name) || '';
       const oldKind = old ? (old.nameKind || ((old.fileName && oldName === old.fileName) ? 'file' : 'caption')) : '';
@@ -1876,14 +1887,19 @@ function capUpsert() {
       const finalKind = keep ? oldKind : cand.kind;
       // a positive reading from the media element wins; otherwise keep whatever
       // positive length the stored record already knows, so a reload cannot zero it
-      const dur = liveDur > 0 ? liveDur
-        : (Number(p.duration) > 0 ? Number(p.duration) : 0)
-        || (old && Number(old.duration) > 0 ? Number(old.duration) : 0);
+      // the record keeps the length of the file it holds; only a record whose file is
+      // the one on screen may take the length from the media element
+      const belongs = !old || !old.fileName || !curFile || old.fileName === curFile;
+      const dur = belongs
+        ? (liveDur > 0 ? liveDur
+          : (Number(p.duration) > 0 ? Number(p.duration) : 0)
+          || (old && Number(old.duration) > 0 ? Number(old.duration) : 0))
+        : (old && Number(old.duration) > 0 ? Number(old.duration) : 0);
       if (dur > 0 && Math.abs((Number(p.duration) || 0) - dur) > 0.01) {
         p.duration = dur;
         try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e2) {}
       }
-      st.put({ id: capPid, name: finalName, nameKind: finalKind, fileName: curFile || (old && old.fileName) || '', at: at, caps: p.caps.length, duration: dur, p: p });
+      st.put({ id: capPid, name: finalName, nameKind: finalKind, fileName: (belongs ? curFile : (old && old.fileName)) || (old && old.fileName) || '', at: at, caps: p.caps.length, duration: dur, p: p });
       return true;
     });
   }).catch(() => false);
@@ -1993,17 +2009,32 @@ try {
     var afterMeta = function () { setTimeout(function () {
       try {
         if (typeof state !== 'undefined' && state.hasVideo) {
-          var cur = String(state.videoName || '');
-          // one project per video: a different file opens a new row, the same file
-          // continues this one, and a project he opened from the list never forks
-          if (!capPinned && capPid && capFile && cur && cur !== capFile) {
-            capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
-            capPinned = false;
-          }
-          capFile = cur;
-          saveProject();
+          var cur = capLoadedFile();
+          if (!cur) { saveProject(); capUpsert(); return; }
+          // ONE decision, made against the record this project actually is:
+          // same file continues it, a different file reopens that file's own project
+          // when one exists, and otherwise starts a new one. Pinning changes nothing here.
+          var outgoing = capPid;
+          capList().then(function (rows) {
+            var mine = null, other = null;
+            (rows || []).forEach(function (r) {
+              if (!r) return;
+              if (!mine && r.id === outgoing) mine = r;
+              if (!other && r.id !== outgoing && (r.fileName === cur || (r.p && r.p.name === cur))) other = r;
+            });
+            var mineFile = (mine && (mine.fileName || (mine.p && mine.p.name))) || capFile || '';
+            if (mineFile && cur !== mineFile) {
+              if (other) { capRestore(other); capUpsert(); return; }
+              capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+              capPinned = false;
+            }
+            capFile = cur;
+            saveProject();
+            capUpsert();
+          });
+        } else {
+          capUpsert();
         }
-        capUpsert();
       } catch (e) {}
     }, 400); };
     vid.addEventListener('loadedmetadata', afterMeta);
