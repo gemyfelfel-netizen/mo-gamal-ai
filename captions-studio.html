@@ -1862,6 +1862,16 @@ function capUpsert() {
       g.onerror = () => res(null);
     }).then((old) => {
       const at = p.at || Date.now();
+      // a name we took from a file follows the file; a name from his caption, or one
+      // he chose, stays put even when he swaps the video underneath it
+      const curFile = (typeof state !== 'undefined' && state && state.videoName) ? String(state.videoName) : '';
+      const cand = capNameParts(p, at);
+      const oldName = (old && old.name) || '';
+      const oldKind = old ? (old.nameKind || ((old.fileName && oldName === old.fileName) ? 'file' : 'caption')) : '';
+      // only a name we made follows the file: a caption-derived name, or one he chose, stays
+      const keep = old && (oldKind === 'caption' || oldKind === 'user');
+      const finalName = keep ? oldName : cand.name;
+      const finalKind = keep ? oldKind : cand.kind;
       // a positive reading from the media element wins; otherwise keep whatever
       // positive length the stored record already knows, so a reload cannot zero it
       const dur = liveDur > 0 ? liveDur
@@ -1871,7 +1881,7 @@ function capUpsert() {
         p.duration = dur;
         try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e2) {}
       }
-      st.put({ id: capPid, name: capTitle(p, at), at: at, caps: p.caps.length, duration: dur, p: p });
+      st.put({ id: capPid, name: finalName, nameKind: finalKind, fileName: curFile || (old && old.fileName) || '', at: at, caps: p.caps.length, duration: dur, p: p });
       return true;
     });
   }).catch(() => false);
@@ -1888,6 +1898,14 @@ function capFmt(ts) {
   catch (e) { return ''; }
 }
 function capSecs(v) { const n = Math.round(Number(v) || 0); const s = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); return capLang() === 'ar' ? s.replace(/[0-9]/g, (c) => '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'[+c]) : s; }
+function capNameParts(p, at) {
+  const f = (typeof state !== 'undefined' && state && state.videoName) ? String(state.videoName) : '';
+  if (f) return { name: f, kind: 'file' };
+  const first = (p && p.caps && p.caps[0]) || null;
+  const txt = first ? String(first.text || first.cap || '').replace(/\s+/g, ' ').trim() : '';
+  if (txt) return { name: txt.length > 28 ? txt.slice(0, 28).trim() + '\u2026' : txt, kind: 'caption' };
+  return { name: (capLang() === 'ar' ? '\u0643\u0627\u0628\u0634\u0646 ' : 'Captions ') + capFmt(at), kind: 'time' };
+}
 function capTitle(p, at) {
   const nm = String((p && p.name) || '').trim();          // the video's own file name
   if (nm) return nm;
@@ -1968,8 +1986,9 @@ capButton();
 // are the real ones instead of a placeholder from the moment before it loaded
 try {
   if (typeof vid !== 'undefined' && vid) {
-    vid.addEventListener('loadedmetadata', function () { setTimeout(function () { try { capUpsert(); } catch (e) {} }, 400); });
-    vid.addEventListener('durationchange', function () { setTimeout(function () { try { capUpsert(); } catch (e) {} }, 400); });
+    var afterMeta = function () { setTimeout(function () { try { if (typeof state !== 'undefined' && state.hasVideo) saveProject(); capUpsert(); } catch (e) {} }, 400); };
+    vid.addEventListener('loadedmetadata', afterMeta);
+    vid.addEventListener('durationchange', afterMeta);
   }
 } catch (e) {}
 const capLangOrig = window.applyLang;
