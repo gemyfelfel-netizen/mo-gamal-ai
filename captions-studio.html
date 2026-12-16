@@ -1850,11 +1850,30 @@ function capUpsert() {
     }
   } catch (e3) {}
   if (!capPid) capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+  let liveDur = 0;
+  try {
+    if (typeof vid !== 'undefined' && vid && isFinite(vid.duration) && vid.duration > 0) liveDur = vid.duration;
+  } catch (e) {}
   return capTx('readwrite').then((st) => {
     if (!st) return false;
-    const at = p.at || Date.now();
-    st.put({ id: capPid, name: capTitle(p, at), at: at, caps: p.caps.length, duration: p.duration || 0, p: p });
-    return true;
+    return new Promise((res) => {
+      const g = st.get(capPid);
+      g.onsuccess = () => res(g.result || null);
+      g.onerror = () => res(null);
+    }).then((old) => {
+      const at = p.at || Date.now();
+      // a positive reading from the media element wins; otherwise keep whatever
+      // positive length the stored record already knows, so a reload cannot zero it
+      const dur = liveDur > 0 ? liveDur
+        : (Number(p.duration) > 0 ? Number(p.duration) : 0)
+        || (old && Number(old.duration) > 0 ? Number(old.duration) : 0);
+      if (dur > 0 && Math.abs((Number(p.duration) || 0) - dur) > 0.01) {
+        p.duration = dur;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e2) {}
+      }
+      st.put({ id: capPid, name: capTitle(p, at), at: at, caps: p.caps.length, duration: dur, p: p });
+      return true;
+    });
   }).catch(() => false);
 }
 capPid = capPidGet();   // adopt the work already on this device before any save happens
