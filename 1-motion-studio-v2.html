@@ -480,6 +480,14 @@ svg{display:block}
   #btnPreview span,#btnSave span,#btnExport span{display:none}
   #btnPreview,#btnSave{width:32px;padding:0}
   #btnExport{width:38px;padding:0;height:34px}
+  /* the stage bar scrolls sideways at phone width and the zoom group sat at its far end, which put
+     7 px of the «100%» readout outside the screen. Pull the group to the visible end. */
+  #stageBar .zoomgrp{order:-1}
+  #stageBar #btnZoomFit{order:-2}
+  /* the slider's touch box was 3 px tall: elementFromPoint found the input on its centre line only,
+     which a thumb cannot use. On a phone the box is the height of the bar; the visible track is still
+     the 4 px track and the 14 px thumb painted by the base rule, so nothing looks different at rest. */
+  .zoomgrp input[type=range]{height:32px;margin:-2px 0;align-self:center}
   /* The bar is a sideways scroller on a phone and 726 px of controls cannot all be at rest inside
      390, so the ones he reaches for are put at the visible end - export, preview, language, the
      studio selector, and undo/redo, which used to sit off the edge entirely. The rest scrolls, and
@@ -6312,7 +6320,7 @@ function audCardHTML(a,ix){
       '<button class="sbtn" data-aud-field="cvadd" data-aud-track="'+id+'" style="min-height:30px" title="'+esc(L2("إضافة نقطة عند المؤشر","Add a point at the playhead"))+'">'+esc(L2("+ نقطة","+ point"))+'</button>'+
       ((S.cvSel&&S.cvSel.tid===a.id)?'<button class="sbtn" data-aud-field="cvdel" data-aud-track="'+id+'" style="min-height:30px">'+esc(L2("حذف النقطة","Remove point"))+'</button>':'')+
       '<span class="mini">'+((a.curve&&a.curve.length)?(a.curve.length+" "+esc(L2("نقاط","points"))):esc(L2("بدون نقاط","no points")))+'</span></div>'+
-    ((a.curve&&a.curve.length)?'<div class="mini" style="padding:0 2px 2px;opacity:.72;line-height:1.5">'+esc(L2("اسحب النقطة لتغيير الوقت والمستوى · اضغط مطوّل عليها لحذفها","Drag a point to change its time and level · press and hold it to remove it"))+'</div>':'')+
+    ((a.curve&&a.curve.length)?'<div class="mini" style="padding:0 2px 2px;opacity:.72;line-height:1.5">'+esc(L2("المنحنى على شريط التوقيت تحت: اسحب النقطة لتغيير الوقت والمستوى · اضغط مطوّلاً عليها لحذفها","The curve is on the timeline below: drag a point to change its time and level · press and hold it to remove it"))+'</div>':'')+
     '<button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
       '<button class="sbtn" data-aud-field="mute" data-aud-track="'+id+'" aria-pressed="'+(!!a.muted)+'">'+esc(t("mute"))+(a.muted?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="solo" data-aud-track="'+id+'" aria-pressed="'+(!!a.solo)+'">'+esc(L2("عزل","Solo"))+(a.solo?" ✓":"")+'</button>'+
@@ -7925,7 +7933,7 @@ function curveSVG(tk,W){
   }
   pts.forEach((q,ix)=>{
     const cx=+X(q.t).toFixed(1), cy=+Y(q.v).toFixed(1);
-    inner+='<circle class="cvhit" data-cvpt="'+tk.id+'|'+ix+'" cx="'+cx+'" cy="'+cy+'" r="14"/>'+
+    inner+='<circle class="cvhit" data-cvpt="'+tk.id+'|'+ix+'" cx="'+cx+'" cy="'+cy+'" r="21"/>'+
            '<circle class="cvdot" cx="'+cx+'" cy="'+cy+'" r="4"/>';
     if(S.cvSel&&S.cvSel.tid===tk.id&&S.cvSel.ix===ix){
       inner+='<circle class="cvring" cx="'+cx+'" cy="'+cy+'" r="9"/>';
@@ -8104,17 +8112,22 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
     const parts=cvpt.dataset.cvpt.split("|"), tr=audTrackById(parts[0]);
     if(!tr||!tr.curve||!tr.curve[+parts[1]]) return;
     S.cvSel={tid:parts[0],ix:+parts[1]};
-    S.drag={mode:"cvpt",tid:parts[0],ix:+parts[1],ox:e.clientX,oy:e.clientY,moved:0};
-    /* press and hold removes the point: the gesture a thumb can do, and it cannot be confused with a
-       drag because any real movement cancels the timer */
     const tid=parts[0], ix=+parts[1];
-    S.drag.hold=setTimeout(()=>{
+    S.drag={mode:"cvpt",tid,ix,ox:e.clientX,oy:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,dragged:false};
+    /* Press and hold removes the point. A hold that has moved is a drag and can never delete, however
+       long he takes: the first movement past 3 px latches `dragged` and kills the timer for the rest of
+       the gesture, and the timer itself re-checks that the finger is still where it went down. The
+       gesture is also identified by its own object, so a timer left over from an earlier press cannot
+       delete anything belonging to a later one. */
+    const gest=S.drag;
+    gest.hold=setTimeout(()=>{
+      if(S.drag!==gest||gest.dragged||gest.moved>3) return;
+      if(Math.abs(gest.lx-gest.ox)>3||Math.abs(gest.ly-gest.oy)>3) return;
       const t2=audTrackById(tid);
       if(!t2||!t2.curve||!t2.curve[ix]) return;
-      if(S.drag&&S.drag.moved>8) return;
       t2.curve.splice(ix,1); S.cvSel=null; S.drag=null;
       pushHistory(); renderTimeline(); applyLiveGain(); buildAudioPane();
-    },650);
+    },700);
     try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     renderTimeline(); return;
   }
@@ -8182,8 +8195,12 @@ $("#tlScroll").addEventListener("pointermove",e=>{
     const nt=clamp((e.clientX-rr.left)/S.tpps,0,S.proj.duration);
     const nv=clamp(1-((e.clientY-rr.top)-4)/(ROW_H-8),0,1);
     pt.t=Math.round(nt*100)/100; pt.v=Math.round(nv*100)/100;
+    d.lx=e.clientX; d.ly=e.clientY;
     d.moved=Math.max(d.moved,Math.abs(e.clientX-d.ox)+Math.abs(e.clientY-d.oy));
-    if(d.moved>8&&d.hold){ clearTimeout(d.hold); d.hold=null; }
+    if(d.moved>3&&!d.dragged){
+      d.dragged=true;
+      if(d.hold){ clearTimeout(d.hold); d.hold=null; }
+    }
     tr.curve.sort((x,y)=>x.t-y.t);
     d.ix=tr.curve.indexOf(pt);
     S.cvSel={tid:d.tid,ix:d.ix};
