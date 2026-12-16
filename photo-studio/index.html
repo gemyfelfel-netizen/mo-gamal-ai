@@ -943,14 +943,25 @@
   var autoWant = false, autoBusy = false, autoTimer = null, autoLine = null, autoSkipUntil = 0;
   var AUTO_STR = {
     ar: { saving: '\u0628\u064A\u062A\u062D\u0641\u0638...', saved: '\u0627\u062A\u062D\u0641\u0638',
-          unsaved: '\u0645\u0634 \u0645\u062A\u062D\u0641\u0638', failed: '\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u062D\u0641\u0638 \u0644\u0648\u062D\u062F\u064A \u2014 \u0627\u0636\u063A\u0637 Ctrl+S',
+          lastSaved: '\u0622\u062E\u0631 \u062D\u0641\u0638 {0}' ,
+          unsaved: '\u0645\u0634 \u0645\u062A\u062D\u0641\u0638',
+          failed: '\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u062D\u0641\u0638 \u0644\u0648\u062D\u062F\u064A \u2014 \u0627\u0636\u063A\u0637 Ctrl+S',
           restored: '\u062A\u0645 \u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0627\u0644\u0634\u063A\u0644\u060C \u0622\u062E\u0631 \u062D\u0641\u0638 {0}' },
-    en: { saving: 'Saving...', saved: 'Saved', unsaved: 'Not saved',
+    en: { saving: 'Saving...', saved: 'Saved', lastSaved: 'Last saved {0}', unsaved: 'Not saved',
           failed: 'Could not save on its own \u2014 press Ctrl+S',
           restored: 'Work restored, last saved {0}' }
   };
   function as(k) { var tb = AUTO_STR[lang] || AUTO_STR.ar; return tb[k] || AUTO_STR.ar[k]; }
-  function autoPaint(txt) {
+  function autoShort(at) {
+    try {
+      var d = new Date(at || Date.now()), now = new Date();
+      var same = d.toDateString() === now.toDateString();
+      return d.toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'ar-EG',
+        same ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return ''; }
+  }
+  function autoPaint(txt, short) {
+    window.__mgAutoLast = { txt: txt, short: short || '' };
     try {
       if (!autoLine) {
         autoLine = el('div', { id: 'mg-auto-line', dir: dirNow(), role: 'status' });
@@ -964,6 +975,25 @@
       // steady «اتحفظ» gives way there and only the states he needs stay visible
       var narrow = (window.innerWidth || 999) <= 360;
       if (narrow && txt === as('saved')) { autoLine.hidden = true; return; }
+      // on a phone the bar is too narrow for the whole sentence, and the part that
+      // matters is when: keep the fact, drop the preamble
+      var vw = window.innerWidth || 999;
+      var strip = document.getElementById('mg-strip');
+      // a phone's bar has no free space at all, so there the line lives in the banner
+      // we own, above the editor, rather than fighting the zoom and the size for room
+      if (vw <= 520 && strip) {
+        if (short) txt = short;
+        if (autoLine.parentNode !== strip) {
+          autoLine.style.cssText = 'position:static;display:block;margin:6px 0 0;font:12px/1.5 "CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9ced6;background:transparent;border:0;padding:0;text-align:start';
+          strip.appendChild(autoLine);
+        }
+      } else if (autoLine.parentNode !== document.body) {
+        autoLine.style.cssText = 'position:fixed;right:132px;bottom:11px;z-index:14;pointer-events:none;'
+          + 'font:12px/1 "CairoLocal",system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9ced6;'
+          + 'background:transparent;border:0;padding:0;white-space:nowrap;overflow:hidden;'
+          + 'text-overflow:ellipsis;max-width:36vw;text-align:end';
+        document.body.appendChild(autoLine);
+      }
       autoLine.textContent = txt || '';
       autoLine.hidden = !txt;
     } catch (e) {}
@@ -1037,7 +1067,7 @@
       if (!dropFile(file, t('opening') + (rec.name || ''))) return false;
       if (rec.projectId) currentId = rec.projectId;
       autoSkipUntil = Date.now() + 6000;
-      autoPaint(as('restored').replace('{0}', fmtDate(rec.updatedAt) + ' \u00b7 ' + fmtSize(rec.size || 0)));
+      autoPaint(as('restored').replace('{0}', fmtDate(rec.updatedAt) + ' \u00b7 ' + fmtSize(rec.size || 0)), as('lastSaved').replace('{0}', autoShort(rec.updatedAt)));
       try { window.mgGuard && window.mgGuard.reopened(); } catch (e) {}
       return true;
     }).catch(function () { return false; });
@@ -1071,6 +1101,9 @@
     if (b.parentNode !== st) st.appendChild(b);
   }
   setTimeout(placeProjectButton, 300);
+  window.addEventListener('resize', function () {
+    try { if (autoLine && window.__mgAutoLast) autoPaint(window.__mgAutoLast.txt, window.__mgAutoLast.short); } catch (e) {}
+  });
   ['pointerup', 'keyup', 'input', 'change', 'drop'].forEach(function (ev) {
     document.addEventListener(ev, autoTouch, true);
   });
