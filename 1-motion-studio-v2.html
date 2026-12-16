@@ -480,6 +480,20 @@ svg{display:block}
   #btnPreview span,#btnSave span,#btnExport span{display:none}
   #btnPreview,#btnSave{width:32px;padding:0}
   #btnExport{width:38px;padding:0;height:34px}
+  /* The bar is a sideways scroller on a phone and 726 px of controls cannot all be at rest inside
+     390, so the ones he reaches for are put at the visible end - export, preview, language, the
+     studio selector, and undo/redo, which used to sit off the edge entirely. The rest scrolls, and
+     the fade on the far edge says so. The project name field goes: at this width it was 12 px of
+     unusable box taking the space undo needs. */
+  #topbar #projName{display:none}
+  #topbar .iconpair{order:1}
+  #topbar #btnProjectCopies{order:2}
+  #topbar #btnWinMenu{order:3}
+  #topbar .spacer{order:4}
+  #topbar #btnLayout{order:5}
+  #topbar #btnHandoff{order:6}
+  #topbar{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 18px),transparent);
+          mask-image:linear-gradient(to left,#000 calc(100% - 18px),transparent)}
   #btnNew,#btnOpen{display:none}
   .avatar{display:none}
   .langbtn{height:26px;padding:2px}
