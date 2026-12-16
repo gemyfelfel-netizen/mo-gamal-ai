@@ -1841,6 +1841,14 @@ function capUpsert() {
   let p = null;
   try { p = JSON.parse(raw); } catch (e) { return Promise.resolve(false); }
   if (!p || !Array.isArray(p.caps)) return Promise.resolve(false);
+  // the media element is the truth about length: a save that lands before the
+  // metadata arrives would otherwise record a project as zero seconds long
+  try {
+    if (typeof vid !== 'undefined' && vid && isFinite(vid.duration) && vid.duration > 0 && Math.abs((p.duration || 0) - vid.duration) > 0.01) {
+      p.duration = vid.duration;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e2) {}
+    }
+  } catch (e3) {}
   if (!capPid) capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
   return capTx('readwrite').then((st) => {
     if (!st) return false;
@@ -1860,7 +1868,7 @@ function capFmt(ts) {
   try { return new Date(ts).toLocaleString(capLang() === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   catch (e) { return ''; }
 }
-function capSecs(v) { const n = Math.round(Number(v) || 0); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); }
+function capSecs(v) { const n = Math.round(Number(v) || 0); const s = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); return capLang() === 'ar' ? s.replace(/[0-9]/g, (c) => '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'[+c]) : s; }
 function capTitle(p, at) {
   const nm = String((p && p.name) || '').trim();          // the video's own file name
   if (nm) return nm;
@@ -1937,6 +1945,14 @@ function capButton() {
   document.body.appendChild(capBtn);
 }
 capButton();
+// once the video's metadata is in, refresh the stored row so its name and length
+// are the real ones instead of a placeholder from the moment before it loaded
+try {
+  if (typeof vid !== 'undefined' && vid) {
+    vid.addEventListener('loadedmetadata', function () { setTimeout(function () { try { capUpsert(); } catch (e) {} }, 400); });
+    vid.addEventListener('durationchange', function () { setTimeout(function () { try { capUpsert(); } catch (e) {} }, 400); });
+  }
+} catch (e) {}
 const capLangOrig = window.applyLang;
 window.applyLang = function () {
   const r = capLangOrig.apply(this, arguments);
