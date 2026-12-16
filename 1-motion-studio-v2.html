@@ -8135,7 +8135,7 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
     if(!tr||!tr.curve||!tr.curve[+parts[1]]) return;
     S.cvSel={tid:parts[0],ix:+parts[1]};
     const tid=parts[0], ix=+parts[1];
-    S.drag={mode:"cvpt",tid,ix,ox:e.clientX,oy:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,dragged:false};
+    S.drag={mode:"cvpt",tid,ix,pid:e.pointerId,ox:e.clientX,oy:e.clientY,lx:e.clientX,ly:e.clientY,moved:0,dragged:false};
     /* Press and hold removes the point. A hold that has moved is a drag and can never delete, however
        long he takes: the first movement past 3 px latches `dragged` and kills the timer for the rest of
        the gesture, and the timer itself re-checks that the finger is still where it went down. The
@@ -8159,13 +8159,13 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
   if(kf){
     const [oid,prop,ix]=kf.dataset.kf.split("|");
     S.sel=oid; S.selKf={objId:oid,prop,index:+ix};
-    S.drag={mode:"kf",oid,prop,index:+ix,ox:e.clientX};
+    S.drag={mode:"kf",oid,prop,index:+ix,pid:e.pointerId,ox:e.clientX};
     try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     renderAll(); return;
   }
   if(audhd){
     const tr=audTrackById(audhd.dataset.audtrack)||aud0(); if(!tr) return;
-    S.drag={mode:"audtrim",tid:tr.id,side:audhd.dataset.audhd,ox:e.clientX,in0:tr.inPoint,out0:tr.outPoint,start0:tr.start};
+    S.drag={mode:"audtrim",tid:tr.id,side:audhd.dataset.audhd,pid:e.pointerId,ox:e.clientX,in0:tr.inPoint,out0:tr.outPoint,start0:tr.start};
     try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     return;
   }
@@ -8175,7 +8175,7 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
   const audbar=e.target.closest("[data-audbar]");
   if(audbar){
     const tr=audTrackById(audbar.dataset.audbar)||aud0(); if(!tr) return;
-    S.drag={mode:"audmove",tid:tr.id,ox:e.clientX,start0:tr.start};
+    S.drag={mode:"audmove",tid:tr.id,pid:e.pointerId,ox:e.clientX,start0:tr.start};
     try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     return;
   }
@@ -8183,7 +8183,7 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
     const o=getObj(bar.dataset.bar);
     S.sel=o.id; renderInspector(); renderTimeline();
     const hd=e.target.closest("[data-hd]");
-    S.drag={mode:hd? "trim":"movebar", oid:o.id, side:hd?hd.dataset.hd:null, ox:e.clientX, s0:o.start, e0:o.end};
+    S.drag={mode:hd? "trim":"movebar", oid:o.id, side:hd?hd.dataset.hd:null, pid:e.pointerId, ox:e.clientX, s0:o.start, e0:o.end};
     try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     return;
   }
@@ -8193,6 +8193,10 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
 });
 $("#tlScroll").addEventListener("pointermove",e=>{
   const d=S.drag; if(!d) return;
+  /* A drag belongs to the pointer that armed it. Without this the shared handler applied whatever was
+     still in S.drag to the next move from any pointer - a second finger, or a mouse crossing the
+     scroller - and moved the clip from a stale origin. */
+  if(d.pid!=null&&e.pointerId!==d.pid) return;
   const dx=(e.clientX-d.ox)/S.tpps;
   if(d.mode==="kf"){
     const o=getObj(d.oid); if(!o) return;
@@ -8256,14 +8260,24 @@ $("#tlScroll").addEventListener("pointermove",e=>{
     renderTimeline();
   }
 });
-$("#tlScroll").addEventListener("pointerup",()=>{
+/* One way out of a timeline drag, whether the pointer was released, the browser took the gesture back
+   (pointercancel, which is what a pan sends the moment the scroller claims the touch), or the window
+   lost focus. Before this, a cancelled gesture left S.drag armed with nothing to end it. */
+function endTlDrag(){
   const d=S.drag; if(!d) return;
-  if(d.hold) clearTimeout(d.hold);
+  if(d.hold){ clearTimeout(d.hold); d.hold=null; }
   S.drag=null;
   if(d.mode!=="kf"){ pushHistory(); }
   else { pushHistory(); renderInspector(); }
   renderAll();
+}
+$("#tlScroll").addEventListener("pointerup",e=>{
+  const d=S.drag; if(!d) return;
+  if(d.pid!=null&&e.pointerId!==d.pid) return;
+  endTlDrag();
 });
+$("#tlScroll").addEventListener("pointercancel",()=>{ endTlDrag(); });
+window.addEventListener("blur",()=>{ endTlDrag(); });
 $("#tlScroll").addEventListener("dblclick",e=>{
   const arow=e.target.closest("[data-audrow]");
   if(arow){
