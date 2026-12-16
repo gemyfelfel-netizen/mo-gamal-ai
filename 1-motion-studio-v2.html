@@ -227,7 +227,7 @@ svg{display:block}
 .layer .lck.on{color:var(--warn)}
 .trow{height:30px;border-bottom:1px solid #191e26;position:relative}
 .trow.on{background:rgba(139,92,246,.06)}
-.bar{position:absolute;top:5px;height:20px;border-radius:5px;background:linear-gradient(180deg,rgba(139,92,246,.55),rgba(139,92,246,.32));
+.bar{position:absolute;top:5px;height:20px;border-radius:5px;touch-action:none;background:linear-gradient(180deg,rgba(139,92,246,.55),rgba(139,92,246,.32));
   border:1px solid rgba(167,139,250,.65);cursor:grab;overflow:hidden;min-width:8px;display:flex;align-items:center}
 .bar.text{background:linear-gradient(180deg,rgba(34,211,238,.5),rgba(34,211,238,.28));border-color:rgba(34,211,238,.7)}
 .bar.shape{background:linear-gradient(180deg,rgba(59,130,246,.5),rgba(59,130,246,.28));border-color:rgba(96,165,250,.7)}
@@ -8138,20 +8138,31 @@ $("#tlScroll").addEventListener("pointerdown",e=>{
     const [oid,prop,ix]=kf.dataset.kf.split("|");
     S.sel=oid; S.selKf={objId:oid,prop,index:+ix};
     S.drag={mode:"kf",oid,prop,index:+ix,ox:e.clientX};
-    $("#tlScroll").setPointerCapture(e.pointerId);
+    try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     renderAll(); return;
   }
   if(audhd){
     const tr=audTrackById(audhd.dataset.audtrack)||aud0(); if(!tr) return;
     S.drag={mode:"audtrim",tid:tr.id,side:audhd.dataset.audhd,ox:e.clientX,in0:tr.inPoint,out0:tr.outPoint,start0:tr.start};
-    $("#tlScroll").setPointerCapture(e.pointerId); return;
+    try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
+    return;
+  }
+  /* the body of an audio clip moves it, the way the body of an object clip already did. Until now
+     this press fell through to the scrub, so dragging the music slid the playhead and left the clip
+     where it was. */
+  const audbar=e.target.closest("[data-audbar]");
+  if(audbar){
+    const tr=audTrackById(audbar.dataset.audbar)||aud0(); if(!tr) return;
+    S.drag={mode:"audmove",tid:tr.id,ox:e.clientX,start0:tr.start};
+    try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
+    return;
   }
   if(bar){
     const o=getObj(bar.dataset.bar);
     S.sel=o.id; renderInspector(); renderTimeline();
     const hd=e.target.closest("[data-hd]");
     S.drag={mode:hd? "trim":"movebar", oid:o.id, side:hd?hd.dataset.hd:null, ox:e.clientX, s0:o.start, e0:o.end};
-    $("#tlScroll").setPointerCapture(e.pointerId);
+    try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
     return;
   }
   if(row){ S.sel=row.dataset.row; renderAll(); return; }
@@ -8205,6 +8216,12 @@ $("#tlScroll").addEventListener("pointermove",e=>{
     d.ix=tr.curve.indexOf(pt);
     S.cvSel={tid:d.tid,ix:d.ix};
     renderTimeline(); applyLiveGain();
+  } else if(d.mode==="audmove"){
+    const a=audTrackById(d.tid)||aud0(); if(!a) return;
+    let ns=Math.max(0,d.start0+dx);
+    if(S.snapping){ const so=snapOnset(ns); ns=(so!=null?so:Math.round(ns*20)/20); }
+    a.start=r2(ns);
+    renderTimeline();
   } else if(d.mode==="audtrim"){
     const a=audTrackById(d.tid)||aud0(); if(!a) return;
     if(d.side==="l"){
