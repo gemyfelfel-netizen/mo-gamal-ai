@@ -307,6 +307,14 @@ body.lay-port .mitem .acts button.addbtn .addlbl{display:inline}
 .clip .fh:hover{background:#fff;transform:scale(1.12)}
 .clip .fh::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#08111c;opacity:.55}
 .clip .h:hover{background:rgba(56,189,248,.35)}
+/* The grip is 8px wide, which a finger cannot find. The touch target around it is 24px; the
+   clip is still selected on the same pointerdown, so nothing is lost by catching the edge. */
+@media (hover:none),(pointer:coarse){
+  .clip .h::before{content:"";position:absolute;top:0;bottom:0;width:24px;left:-8px}
+  .clip .h.r::before{left:auto;right:-8px}
+}
+body.lay-port .clip .h::before{content:"";position:absolute;top:0;bottom:0;width:24px;left:-8px}
+body.lay-port .clip .h.r::before{left:auto;right:-8px}
 .clip.dragging{opacity:.85;z-index:5;cursor:grabbing}
 .clip .cext{position:absolute;inset-inline-end:3px;top:2px;font-size:9px;color:rgba(255,255,255,.4);direction:ltr}
 #playhead{position:absolute;top:0;width:1px;background:var(--sky);z-index:7;pointer-events:none;box-shadow:0 0 6px rgba(56,189,248,.9)}
