@@ -1806,7 +1806,7 @@ function wire() {
 
 /* ---------- saved captions: the work outlives the tab (added) -------- */
 const CAP_DB = 'mogamal-captions', CAP_STORE = 'projects';
-let capDbP = null, capPid = '', capBtn = null, capOv = null;
+let capDbP = null, capPid = '', capBtn = null, capOv = null, capPinned = false, capFile = '';
 function capLang() { return (document.documentElement.lang === 'en') ? 'en' : 'ar'; }
 const CAP_STR = {
   ar: { btn: 'مشاريعي', title: 'مشاريعي', close: 'اقفل', open: 'افتح', empty: 'مفيش كابشن محفوظ لسه.',
@@ -1869,7 +1869,9 @@ function capUpsert() {
       const oldName = (old && old.name) || '';
       const oldKind = old ? (old.nameKind || ((old.fileName && oldName === old.fileName) ? 'file' : 'caption')) : '';
       // only a name we made follows the file: a caption-derived name, or one he chose, stays
-      const keep = old && (oldKind === 'caption' || oldKind === 'user');
+      // a project he opened from the list keeps its name even if he swaps the video in it,
+      // otherwise two rows end up with the same file name and neither is recognisable
+      const keep = old && (oldKind === 'caption' || oldKind === 'user' || (capPinned && oldName));
       const finalName = keep ? oldName : cand.name;
       const finalKind = keep ? oldKind : cand.kind;
       // a positive reading from the media element wins; otherwise keep whatever
@@ -1919,6 +1921,8 @@ function capRestore(rec) {
   const p = rec.p;
   try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e) {}
   capPidSet(rec.id);
+  capPinned = true;
+  capFile = rec.fileName || (rec.p && rec.p.name) || '';
   if (p.style) state.style = makeStyle(Object.assign({}, STYLES.find((s) => s.id === p.style.id) || {}, p.style));
   if (Array.isArray(p.caps)) state.caps = p.caps;
   state.sel = p.sel || (state.caps[0] ? state.caps[0].id : null);
@@ -1986,7 +1990,22 @@ capButton();
 // are the real ones instead of a placeholder from the moment before it loaded
 try {
   if (typeof vid !== 'undefined' && vid) {
-    var afterMeta = function () { setTimeout(function () { try { if (typeof state !== 'undefined' && state.hasVideo) saveProject(); capUpsert(); } catch (e) {} }, 400); };
+    var afterMeta = function () { setTimeout(function () {
+      try {
+        if (typeof state !== 'undefined' && state.hasVideo) {
+          var cur = String(state.videoName || '');
+          // one project per video: a different file opens a new row, the same file
+          // continues this one, and a project he opened from the list never forks
+          if (!capPinned && capPid && capFile && cur && cur !== capFile) {
+            capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+            capPinned = false;
+          }
+          capFile = cur;
+          saveProject();
+        }
+        capUpsert();
+      } catch (e) {}
+    }, 400); };
     vid.addEventListener('loadedmetadata', afterMeta);
     vid.addEventListener('durationchange', afterMeta);
   }
