@@ -10665,8 +10665,10 @@ function pluginPresetExec(meta){
    again; this says so once, in Arabic, with a delete button. It waits for the launcher/any modal to
    close first so it does not replace a dialog he is reading. */
 let PL_BLOCKED_SHOWN=false;
+const PL_NOTICE_LS='mogamal.studio.pluginNotice.v1';
 function pluginBlockedNotice(tries){
   if(PL_BLOCKED_SHOWN) return;
+  try{ if(lsGet(PL_NOTICE_LS)==='1') return; }catch(e){}
   const bad=PLUGINS.filter(p=>p.blocked);
   if(!bad.length) return;
   const root=$('#modalRoot');
@@ -10675,15 +10677,20 @@ function pluginBlockedNotice(tries){
     return;
   }
   PL_BLOCKED_SHOWN=true;
-  openModal({title:'إضافة كود اتقفلت', wide:false, body:
+  let purgeRan=false;
+  openModal({title:'إضافة كود اتقفلت', wide:false,
+    /* Closing it once is enough: the note is about records that will never run again, so it does
+       not need to meet him at the door every time. The records themselves are left untouched. */
+    onClose:()=>{ if(!purgeRan){ try{ lsSet(PL_NOTICE_LS,'1'); }catch(e){} } },
+    body:
     '<div style="font-size:12.5px;line-height:1.95;color:var(--text)">'+
       'الاستوديو بقى بياخد حزم إعداد <bdi dir="ltr">.json</bdi> بس. '+
       'الإضافات اللي كانت ملفات كود <bdi dir="ltr">.js</bdi> مش هتشتغل تاني: الكود اللي جوه ملف بيتشغّل بصلاحيات الصفحة، وده مش أمان.'+
       '<div style="color:var(--muted2);font-size:11.5px;margin-top:6px">مفيش حاجة ضاعت من شغلك. امسحها من هنا وخلاص.</div>'+
     '</div>',
     footer:[
-      {label:'امسحها', primary:true, onClick:async (c)=>{ let okN=0, badN=0; for(const q of bad){ let r=false; try{ r=await pluginRemove(q.id); }catch(e){ r=false; } if(r) okN++; else badN++; } c(); if(!badN) toast('اتمسحت','ok'); else if(!okN) toast('ما اتحذفتش ولا واحدة — نسخهم المحفوظة لسه على الجهاز. جرّب تاني.','err'); else toast('اتشال '+okN+'، و'+badN+' ما اتحذفوش — لسه على الجهاز. جرّب تاني.','err'); }},
-      {label:'إغلاق', onClick:c=>c()}
+      {label:'إغلاق', primary:true, onClick:c=>c()},
+      {label:'امسحها', onClick:async (c)=>{ purgeRan=true; let okN=0, badN=0; for(const q of bad){ let r=false; try{ r=await pluginRemove(q.id); }catch(e){ r=false; } if(r) okN++; else badN++; } c(); if(!badN) toast('اتمسحت','ok'); else if(!okN) toast('ما اتحذفتش ولا واحدة — نسخهم المحفوظة لسه على الجهاز. جرّب تاني.','err'); else toast('اتشال '+okN+'، و'+badN+' ما اتحذفوش — لسه على الجهاز. جرّب تاني.','err'); }}
     ]});
 }
 /* ---------- a pack out of what is in the project ----------
@@ -12070,7 +12077,7 @@ function openModal(o){
   box.innerHTML='<div class="modal-h">'+esc(o.title||'')+'<button class="x" data-close="1">✕</button></div>'+
                 '<div class="modal-b">'+(o.body||'')+'</div>'+footer;
   root.classList.add('on');
-  const close=()=>{ root.classList.remove('on'); box.innerHTML=''; document.removeEventListener('keydown', onEsc); };
+  const close=()=>{ root.classList.remove('on'); box.innerHTML=''; document.removeEventListener('keydown', onEsc); if(o.onClose){ try{ o.onClose(); }catch(e){} } };
   const onEsc=e=>{ if(e.key==='Escape') close(); };
   document.addEventListener('keydown', onEsc);
   $$('[data-close]', box).forEach(b=>b.onclick=close);
