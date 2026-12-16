@@ -1007,7 +1007,7 @@ function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
 let P = null;
 let sel = { clipId:null };
 let playing=false, cur=0;
-let pps=56, snapOn=true, beatSnapOn=false, viewMode='grid', libFilter='all', libSearch='';
+let pps=56, zoomUserSet=false, snapOn=true, beatSnapOn=false, viewMode='grid', libFilter='all', libSearch='';
 const PROXY={on:true, scale:0.5};   // preview renders at half resolution while playing
 let clipClipboard=null;
 const blobs = new Map();   // mediaId -> File/Blob
@@ -1068,6 +1068,7 @@ function afterRestore(){
   renderAll();
   if(typeof layoutApply==='function'){ try{ layoutApply(); }catch(e){} }
   scheduleAutosave(); dirty=true;
+  try{ autoFitTimeline(); }catch(e){}
 }
 
 /* ---------------- media import ---------------- */
@@ -1493,6 +1494,7 @@ function addClipFromMedia(mediaId, trackId, atTime, opts){
   P.clips.push(c);
   sel.clipId = c.id;
   renderTimeline(); renderInspector(); scheduleAutosave(); dirty=true;
+  try{ autoFitTimeline(); }catch(e){}
   return c;
 }
 function deleteMedia(id){
@@ -12383,6 +12385,7 @@ function migrate(p){
 
 /* ---------------- zoom ---------------- */
 function setZoom(v){
+  zoomUserSet=true;
   pps = clamp(v, 8, 240);
   const z=$('#tlZoom'); if(z) z.value=String(Math.round(pps));
   renderTimeline(); dirty=true;
@@ -12393,6 +12396,17 @@ function zoomFit(){
   pps=clamp(w/Math.max(1,duration()+0.5), 8, 240);
   const z=$('#tlZoom'); if(z) z.value=String(Math.round(pps));
   renderTimeline();
+}
+/* A clip longer than the screen puts its far edge, and its trim handle, off the edge of a phone,
+   and that reads as "trimming does not work". So the timeline fits itself when something is wider
+   than the view - but never after he has set a zoom of his own. */
+function autoFitTimeline(){
+  if(zoomUserSet) return false;
+  try{
+    const sc=$('#tlScroll'); if(!sc) return false;
+    if(duration()*pps <= sc.clientWidth-24) return false;
+    zoomFit(); return true;
+  }catch(e){ return false; }
 }
 
 /* ---------------- toolbar / global wiring ---------------- */
