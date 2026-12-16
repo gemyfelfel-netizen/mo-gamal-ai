@@ -246,6 +246,16 @@ svg{display:block}
 #playhead{position:absolute;top:0;bottom:0;width:1.5px;background:var(--cyan);z-index:8;pointer-events:none;box-shadow:0 0 8px rgba(34,211,238,.8)}
 #playhead::before{content:"";position:absolute;top:0;inset-inline-start:-5px;width:11px;height:9px;background:var(--cyan);clip-path:polygon(0 0,100% 0,50% 100%)}
 .wavecv{position:absolute;inset:0;width:100%;height:100%;opacity:.85;pointer-events:none}
+/* per-track level curve. The line sits over the lane and the grab areas are far bigger than the
+   dots: a finger on a phone cannot hit a 4 px circle, so each point carries a 14 px invisible one. */
+.trow .cvcurve{position:absolute;inset:0;pointer-events:none;z-index:2}
+.trow .cvcurve polyline{fill:none;stroke:#fbbf24;stroke-width:1.6;stroke-linejoin:round}
+.trow .cvcurve .cvflat{stroke:rgba(251,191,36,.3);stroke-width:1;stroke-dasharray:4 4}
+.trow .cvcurve .cvhit{fill:transparent;pointer-events:auto;cursor:grab;touch-action:none}
+.trow .cvcurve .cvdot{fill:#fbbf24;stroke:#0b0d12;stroke-width:1;pointer-events:none}
+.trow .cvcurve .cvring{fill:none;stroke:#fff;stroke-width:1.6;pointer-events:none}
+.trow .cvcurve .cvdel{fill:#ef4444;pointer-events:auto;cursor:pointer;touch-action:none}
+.trow .cvcurve .cvdelx{stroke:#fff;stroke-width:2;stroke-linecap:round;pointer-events:none}
 
 /* ---------- modal / toast ---------- */
 #modalWrap{position:fixed;inset:0;z-index:200;display:none;place-items:center;padding:14px;background:rgba(4,6,9,.72);backdrop-filter:blur(4px)}
@@ -1745,6 +1755,13 @@ function migrateAudio(){
     }
     t.duckRemove=Math.max(0,Math.min(1,+t.duckRemove||0));
     if(t.duckAmt!==undefined) delete t.duckAmt;
+    /* level curve: points of {t in project seconds, v a multiplier 0..1}. No points is a multiplier
+       of 1, which is exactly what the track did before this existed, so an old project opens with
+       the sound it already has. */
+    if(!Array.isArray(t.curve)) t.curve=[];
+    t.curve=t.curve.filter(c=>c&&isFinite(+c.t)&&isFinite(+c.v))
+                   .map(c=>({t:Math.max(0,+c.t),v:Math.max(0,Math.min(1,+c.v))}))
+                   .sort((x,y)=>x.t-y.t);
     if(t.attack===undefined) t.attack=0.08;
     if(t.release===undefined) t.release=0.25;
   }
@@ -6277,6 +6294,11 @@ function audCardHTML(a,ix){
     '<div class="btns"><button class="sbtn" data-aud-field="voice" data-aud-track="'+id+'" aria-pressed="'+(a.role==="voice")+'">'+esc(L2("صوت","Voice"))+(a.role==="voice"?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="duck" data-aud-track="'+id+'" aria-pressed="'+(!!a.duck)+'">'+esc(L2("تخفيض تحت الصوت","Duck"))+(a.duck?" ✓":"")+'</button>'+
       '<label class="mini" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" title="'+esc(L2("نسبة ما ينخفض من الموسيقى تحت الصوت %","Percent the music drops under the voice %"))+'"><span>'+esc(L2("تخفيض","Duck"))+'</span><input type="number" min="0" max="100" step="5" value="'+Math.round((a.duckRemove==null?0.75:a.duckRemove)*100)+'" data-aud-field="duckRemove" data-aud-track="'+id+'" style="width:52px"><span>%</span></label>'+
+    '<div class="row"><span class="lbl">'+esc(L2("منحنى المستوى","Level curve"))+'</span>'+
+      '<button class="sbtn" data-aud-field="cvadd" data-aud-track="'+id+'" style="min-height:30px" title="'+esc(L2("إضافة نقطة عند المؤشر","Add a point at the playhead"))+'">'+esc(L2("+ نقطة","+ point"))+'</button>'+
+      ((S.cvSel&&S.cvSel.tid===a.id)?'<button class="sbtn" data-aud-field="cvdel" data-aud-track="'+id+'" style="min-height:30px">'+esc(L2("حذف النقطة","Remove point"))+'</button>':'')+
+      '<span class="mini">'+((a.curve&&a.curve.length)?(a.curve.length+" "+esc(L2("نقاط","points"))):esc(L2("بدون نقاط","no points")))+'</span></div>'+
+    ((a.curve&&a.curve.length)?'<div class="mini" style="padding:0 2px 2px;opacity:.72;line-height:1.5">'+esc(L2("اسحب النقطة لتغيير الوقت والمستوى · اضغط مطوّل عليها لحذفها","Drag a point to change its time and level · press and hold it to remove it"))+'</div>':'')+
     '<button class="sbtn" data-aud-field="replace" data-aud-track="'+id+'">'+esc(t("audioReplace"))+'</button>'+
       '<button class="sbtn" data-aud-field="mute" data-aud-track="'+id+'" aria-pressed="'+(!!a.muted)+'">'+esc(t("mute"))+(a.muted?" ✓":"")+'</button>'+
       '<button class="sbtn" data-aud-field="solo" data-aud-track="'+id+'" aria-pressed="'+(!!a.solo)+'">'+esc(L2("عزل","Solo"))+(a.solo?" ✓":"")+'</button>'+
@@ -6300,6 +6322,21 @@ function wireAudioPane(){
     else if(f==="solo") a.solo=!a.solo;
     else if(f==="voice") a.role=(a.role==="voice")?"":"voice";
     else if(f==="duck") a.duck=!a.duck;
+    else if(f==="cvadd"){
+      a.curve=a.curve||[];
+      const t=Math.round(clamp(S.time,0,S.proj.duration)*100)/100;
+      a.curve.push({t,v:Math.round(curveGainAt(t,a.curve)*100)/100});
+      a.curve.sort((x,y)=>x.t-y.t);
+      S.cvSel={tid:a.id,ix:a.curve.findIndex(c=>c.t===t)};
+      pushHistory(); renderTimeline(); applyLiveGain(); buildAudioPane(); return;
+    }
+    else if(f==="cvdel"){
+      if(S.cvSel&&S.cvSel.tid===a.id&&a.curve&&a.curve[S.cvSel.ix]){
+        a.curve.splice(S.cvSel.ix,1); S.cvSel=null;
+        pushHistory(); renderTimeline(); applyLiveGain(); buildAudioPane();
+      }
+      return;
+    }
     else return;
     pushHistory(); buildAudioPane(); renderTimeline(); applyLiveGain();
   });
@@ -7860,6 +7897,28 @@ window.drawPathOverlay=drawPathOverlay;
 /* ============================== TIMELINE ============================== */
 const ROW_H=32, KFROW_H=18;
 function tlWidth(){ return Math.max(S.proj.duration*S.tpps+60, ($("#tlScroll")||{clientWidth:600}).clientWidth); }
+/* the curve over one track's lane, in the lane's own pixels */
+function curveSVG(tk,W){
+  const H=ROW_H, pts=(tk.curve||[]).slice().sort((a,b)=>a.t-b.t);
+  const X=t=>Math.max(0,Math.min(W,t*S.tpps));
+  const Y=v=>4+(1-Math.max(0,Math.min(1,v)))*(H-8);
+  let inner="";
+  if(pts.length){
+    const chain=[{t:0,v:pts[0].v}].concat(pts,[{t:S.proj.duration,v:pts[pts.length-1].v}]);
+    inner+='<polyline points="'+chain.map(q=>X(q.t).toFixed(1)+','+Y(q.v).toFixed(1)).join(" ")+'"/>';
+  } else {
+    inner+='<line class="cvflat" x1="0" y1="'+Y(1)+'" x2="'+W+'" y2="'+Y(1)+'"/>';
+  }
+  pts.forEach((q,ix)=>{
+    const cx=+X(q.t).toFixed(1), cy=+Y(q.v).toFixed(1);
+    inner+='<circle class="cvhit" data-cvpt="'+tk.id+'|'+ix+'" cx="'+cx+'" cy="'+cy+'" r="14"/>'+
+           '<circle class="cvdot" cx="'+cx+'" cy="'+cy+'" r="4"/>';
+    if(S.cvSel&&S.cvSel.tid===tk.id&&S.cvSel.ix===ix){
+      inner+='<circle class="cvring" cx="'+cx+'" cy="'+cy+'" r="9"/>';
+    }
+  });
+  return '<svg class="cvcurve" data-cvcurve="'+tk.id+'" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+inner+'</svg>';
+}
 function renderTimeline(){
   const layers=$("#tlLayers"), rows=$("#tlRows"), ruler=$("#ruler"), inner=$("#tlInner");
   const objs=S.proj.objects;
@@ -7945,7 +8004,7 @@ function renderTimeline(){
     const len=Math.max(0.2,tk.outPoint-tk.inPoint);
     rrh+='<div class="trow" data-audrow="'+tk.id+'" style="height:'+ROW_H+'px"><div class="bar audio"'+(ix===0?' id="audioBar"':'')+' data-audbar="'+tk.id+'" style="left:'+(tk.start*S.tpps)+'px;width:'+(len*S.tpps)+'px;opacity:'+(tk.muted?0.45:1)+'">'+
       '<canvas class="wavecv" data-audwave="'+tk.id+'"'+(ix===0?' id="audioWave"':'')+'></canvas>'+
-      '<div class="hd l" data-audhd="l" data-audtrack="'+tk.id+'"></div><div class="hd r" data-audhd="r" data-audtrack="'+tk.id+'"></div></div></div>';
+      '<div class="hd l" data-audhd="l" data-audtrack="'+tk.id+'"></div><div class="hd r" data-audhd="r" data-audtrack="'+tk.id+'"></div></div>'+curveSVG(tk,W)+'</div>';
   });
   rows.innerHTML=rrh;
   /* waveform, one canvas per track: track one from AUD, the rest from their own buffers */
@@ -8019,7 +8078,32 @@ $("#tlLayers").addEventListener("pointerdown",e=>{
   }
 });
 $("#tlScroll").addEventListener("pointerdown",e=>{
+  const cvdel=e.target.closest("[data-cvdel]");
+  const cvpt=e.target.closest("[data-cvpt]");
   const bar=e.target.closest("[data-bar]");
+  if(cvdel){
+    const parts=cvdel.dataset.cvdel.split("|"), tr=audTrackById(parts[0]);
+    if(tr&&tr.curve&&tr.curve[+parts[1]]){ tr.curve.splice(+parts[1],1); S.cvSel=null; pushHistory(); renderTimeline(); applyLiveGain(); }
+    e.preventDefault(); return;
+  }
+  if(cvpt){
+    const parts=cvpt.dataset.cvpt.split("|"), tr=audTrackById(parts[0]);
+    if(!tr||!tr.curve||!tr.curve[+parts[1]]) return;
+    S.cvSel={tid:parts[0],ix:+parts[1]};
+    S.drag={mode:"cvpt",tid:parts[0],ix:+parts[1],ox:e.clientX,oy:e.clientY,moved:0};
+    /* press and hold removes the point: the gesture a thumb can do, and it cannot be confused with a
+       drag because any real movement cancels the timer */
+    const tid=parts[0], ix=+parts[1];
+    S.drag.hold=setTimeout(()=>{
+      const t2=audTrackById(tid);
+      if(!t2||!t2.curve||!t2.curve[ix]) return;
+      if(S.drag&&S.drag.moved>8) return;
+      t2.curve.splice(ix,1); S.cvSel=null; S.drag=null;
+      pushHistory(); renderTimeline(); applyLiveGain(); buildAudioPane();
+    },650);
+    try{ $("#tlScroll").setPointerCapture(e.pointerId); }catch(err){}
+    renderTimeline(); return;
+  }
   const kf=e.target.closest("[data-kf]");
   const audhd=e.target.closest("[data-audhd]");
   const row=e.target.closest("[data-row]");
@@ -8076,6 +8160,20 @@ $("#tlScroll").addEventListener("pointermove",e=>{
       o.end=r2(ne);
     }
     renderTimeline(); renderStage();
+  } else if(d.mode==="cvpt"){
+    const tr=audTrackById(d.tid); if(!tr||!tr.curve) return;
+    const pt=tr.curve[d.ix]; if(!pt) return;
+    const rowEl=document.querySelector('[data-audrow="'+d.tid+'"]'); if(!rowEl) return;
+    const rr=rowEl.getBoundingClientRect();
+    const nt=clamp((e.clientX-rr.left)/S.tpps,0,S.proj.duration);
+    const nv=clamp(1-((e.clientY-rr.top)-4)/(ROW_H-8),0,1);
+    pt.t=Math.round(nt*100)/100; pt.v=Math.round(nv*100)/100;
+    d.moved=Math.max(d.moved,Math.abs(e.clientX-d.ox)+Math.abs(e.clientY-d.oy));
+    if(d.moved>8&&d.hold){ clearTimeout(d.hold); d.hold=null; }
+    tr.curve.sort((x,y)=>x.t-y.t);
+    d.ix=tr.curve.indexOf(pt);
+    S.cvSel={tid:d.tid,ix:d.ix};
+    renderTimeline(); applyLiveGain();
   } else if(d.mode==="audtrim"){
     const a=audTrackById(d.tid)||aud0(); if(!a) return;
     if(d.side==="l"){
@@ -8090,12 +8188,28 @@ $("#tlScroll").addEventListener("pointermove",e=>{
 });
 $("#tlScroll").addEventListener("pointerup",()=>{
   const d=S.drag; if(!d) return;
+  if(d.hold) clearTimeout(d.hold);
   S.drag=null;
   if(d.mode!=="kf"){ pushHistory(); }
   else { pushHistory(); renderInspector(); }
   renderAll();
 });
 $("#tlScroll").addEventListener("dblclick",e=>{
+  const arow=e.target.closest("[data-audrow]");
+  if(arow){
+    const tr=audTrackById(arow.dataset.audrow);
+    if(tr){
+      const rr=arow.getBoundingClientRect();
+      const t=Math.round(clamp((e.clientX-rr.left)/S.tpps,0,S.proj.duration)*100)/100;
+      const v=Math.round(clamp(1-((e.clientY-rr.top)-4)/(ROW_H-8),0,1)*100)/100;
+      tr.curve=tr.curve||[];
+      tr.curve.push({t,v});
+      tr.curve.sort((x,y)=>x.t-y.t);
+      S.cvSel={tid:tr.id,ix:tr.curve.findIndex(c=>c.t===t&&c.v===v)};
+      pushHistory(); renderTimeline(); applyLiveGain();
+      e.preventDefault(); return;
+    }
+  }
   const row=e.target.closest("[data-row]");
   if(row){ S.sel=row.dataset.row; renderAll(); $("#app").dataset.mobtab="insp"; }
 });
@@ -8668,6 +8782,19 @@ function duckFactorAt(tp,wins,amount,attack,release){
   }
   return f;
 }
+/* the level curve at a moment: straight lines between the points, holding the first value before the
+   first point and the last value after the last one. No points means no change at all. */
+function curveGainAt(tp,pts){
+  if(!pts||!pts.length) return 1;
+  if(tp<=pts[0].t) return pts[0].v;
+  const last=pts[pts.length-1];
+  if(tp>=last.t) return last.v;
+  for(let i=1;i<pts.length;i++){
+    const a=pts[i-1], b=pts[i];
+    if(tp<=b.t){ const k=(tp-a.t)/Math.max(1e-6,b.t-a.t); return a.v+(b.v-a.v)*k; }
+  }
+  return 1;
+}
 /* the one gain a track has at a moment on the timeline */
 function trackGainAt(t,tp,soloOn,wins){
   const base=trackGain(t,soloOn);
@@ -8675,6 +8802,7 @@ function trackGainAt(t,tp,soloOn,wins){
   let g=base*fadeFactorAt(t,tp);
   if(t.duck&&wins&&wins.length)
     g*=duckFactorAt(tp,wins,1-(t.duckRemove==null?0.75:t.duckRemove),t.attack,t.release);
+  g*=curveGainAt(tp,t.curve);
   return g>0?g:0;
 }
 /* sample the same function into a gain curve, so a fade or a duck is heard while playing */
