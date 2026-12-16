@@ -1418,7 +1418,7 @@ ar:{
  webmNote:"WebM بجودة عالية مع الصوت",
 
  realtimeNote:"التصدير بيتم في وقت حقيقي — سيب الصفحة مفتوحة",
- helpTitle:"اختصارات", helpBody:"Space تشغيل/إيقاف · Delete حذف · Ctrl+Z تراجع · Ctrl+Shift+Z إعادة · Ctrl+D تكرار · Ctrl+S حفظ · Ctrl+E تصدير · أسهم تحريك العنصر · Shift+أسهم تحريك أسرع · + / - تكبير الكانفس · K إضافة كي فريم · Esc إلغاء التحديد",
+ helpTitle:"اختصارات", helpBody:"Space تشغيل/إيقاف · Delete حذف · Ctrl+Z تراجع · Ctrl+Shift+Z إعادة · Ctrl+D تكرار · Ctrl+S حفظ · Ctrl+E تصدير · أسهم: تحريك العنصر 1 بكسل · Ctrl+أسهم: تحريك العنصر 10 بكسل · Shift+أسهم: خطوة إطار واحدة · + / - تكبير الكانفس · K إضافة كي فريم · Esc إلغاء التحديد",
  ok:"تم", yes:"نعم", no:"لا", apply:"تطبيق",
  toastSaved:"اتحفظ المشروع", toastOpened:"اتفتح المشروع", toastExported:"الفيديو جاهز — اتحمّل",
  toastNew:"مشروع جديد", toastAdded:"اتضاف", toastDel:"اتحذف", toastNoSel:"اختار عنصر الأول",
@@ -1517,7 +1517,7 @@ en:{
  webmNote:"WebM: high quality with audio",
 
  realtimeNote:"Export records in real time — keep this page open",
- helpTitle:"Shortcuts", helpBody:"Space play/pause · Delete remove · Ctrl+Z undo · Ctrl+Shift+Z redo · Ctrl+D duplicate · Ctrl+S save · Ctrl+E export · Arrows nudge · Shift+Arrows nudge faster · + / - canvas zoom · K add keyframe · Esc deselect",
+ helpTitle:"Shortcuts", helpBody:"Space play/pause · Delete remove · Ctrl+Z undo · Ctrl+Shift+Z redo · Ctrl+D duplicate · Ctrl+S save · Ctrl+E export · Arrows: move the selection 1 px · Ctrl+Arrows: move it 10 px · Shift+Arrows: step one frame · + / - canvas zoom · K add keyframe · Esc deselect",
  ok:"Done", yes:"Yes", no:"No", apply:"Apply",
  toastSaved:"Project saved", toastOpened:"Project opened", toastExported:"Video ready — downloaded",
  toastNew:"New project", toastAdded:"Added", toastDel:"Deleted", toastNoSel:"Select an object first",
@@ -11575,10 +11575,15 @@ function wireEvents(){
     if(e.key==="+"||e.key==="="){ setZoom(S.zoom*1.15); return; }
     if(e.key==="-"){ setZoom(S.zoom/1.15); return; }
     if(e.key.toLowerCase()==="k"){ $("#btnKfAdd").click(); return; }
+    /* Shift+arrow is the frame step, the way the video studio and most editors do it, and the canvas
+       idiom stays on the plain arrows: they move the selection one pixel, as they always have. */
+    if(e.shiftKey&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){
+      e.preventDefault(); setTime(S.time+(e.key==="ArrowRight"?1:-1)/S.proj.fps); return;
+    }
     const o=selObj();
     if(o&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){
       e.preventDefault();
-      const step=(e.shiftKey?10:1);
+      const step=mod?10:1;
       if(e.key==="ArrowLeft") o.x-=step;
       if(e.key==="ArrowRight") o.x+=step;
       if(e.key==="ArrowUp") o.y-=step;
@@ -13256,7 +13261,10 @@ document.addEventListener("keydown",(e)=>{
   if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="v"){ if(msClip&&msClip.length){ e.preventDefault(); e.stopPropagation(); msPaste(); } return; }
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].indexOf(e.key)>=0){
     e.preventDefault(); e.stopPropagation();
-    const step=e.shiftKey?10:1;
+    if(e.shiftKey&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){
+      setTime(S.time+(e.key==="ArrowRight"?1:-1)/S.proj.fps); return;
+    }
+    const step=(e.ctrlKey||e.metaKey)?10:1;
     const dx=e.key==="ArrowLeft"?-step:(e.key==="ArrowRight"?step:0);
     const dy=e.key==="ArrowUp"?-step:(e.key==="ArrowDown"?step:0);
     for(const id of msIds()){
