@@ -3694,7 +3694,10 @@ function addTextObj(content,opts){
       align:"center", dir:"auto",
       shadow:{on:false,color:"#000000",blur:18,x:0,y:6},
       outline:{on:false,color:"#000000",w:4}},
-    anim:{inT:"fade",outT:"fade",unit:"block",dur:0.6,delay:0,stagger:0.05,ease:"out"},
+    /* a text object the app creates must be visible on the frame it is created on: the default
+       entrance was a fade from nothing, so a new text was invisible at the playhead and the click
+       looked like it did nothing. An entrance is the user's choice, made in the inspector. */
+    anim:{inT:"none",outT:"fade",unit:"block",dur:0.6,delay:0,stagger:0.05,ease:"out"},
     start:0, end:Math.min(5,S.proj.duration)
   },opts||{}));
   fitTextHeight(MEASURE,o);
