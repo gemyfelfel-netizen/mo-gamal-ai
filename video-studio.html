@@ -9821,7 +9821,7 @@ function tplThumb(t, cv){
   cx.font='500 '+Math.round(H*0.085)+'px "Cairo","Segoe UI",sans-serif';
   cx.fillText(t.aspect+' · '+t.slots+' مقاطع · '+Math.round(t.slots*t.slotDur)+'ث', W/2, H*0.9);
 }
-function tplPanel(){
+function tplPanel(openCat){
   /* Where «إغلاق» goes is decided once, here, when the panel opens: back to the projects screen when
      that is what it was opened over, and to the editor when it was opened from inside a project.
      The modal has no stack, so a close that had to guess would drop a person into the last project
@@ -9829,12 +9829,14 @@ function tplPanel(){
   const backToHome=!!($('#home') && $('#home').classList.contains('on'));
   let tplRestored=false;
   const tplRestore=()=>{ if(tplRestored) return; tplRestored=true; if(backToHome){ try{ homeShow(); }catch(e){} } };
+  const startCat=openCat||'الكل';
+  let curCat=startCat, closePanel=null;
   const body=
     '<div class="hm-chips" id="tplCats" style="margin-bottom:10px">'+
-      TPL_CATS.map((c,i)=>'<button class="hm-chip'+(i===0?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join('')+
+      TPL_CATS.map(c=>'<button class="hm-chip'+(c===startCat?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join('')+
     '</div>'+
     '<div class="tplGrid" id="tplGrid"></div>';
-  openModal({title:'القوالب — مشروع جاهز في ضغطة', body, wide:true, footer:[{label:'إغلاق',onClick:c=>c()}],
+  closePanel=openModal({title:'القوالب — مشروع جاهز في ضغطة', body, wide:true, footer:[{label:'إغلاق',onClick:c=>c()}],
     onClose:tplRestore,
     onOpen:()=>{
       const draw=(cat)=>{
@@ -9851,19 +9853,32 @@ function tplPanel(){
         $$('#tplGrid [data-usetpl]').forEach(b=>b.onclick=()=>{ closeAllModals(); tplApply(tplById(b.dataset.usetpl)); });
         $$('#tplGrid [data-prevtpl]').forEach(b=>b.onclick=()=>{
           const t=tplById(b.dataset.prevtpl); if(!t) return;
+          /* A preview replaces the panel, so its close has to know it goes back to the grid - the
+             same decision the panel makes about the projects screen. The panel is closed through
+             its own close first, so its Escape listener leaves with it and two modals never answer
+             the same key. «استخدم القالب» sets the flag, because that one goes to the new project. */
+          let prevApplied=false;
+          if(closePanel){ try{ closePanel(); }catch(e){} }
           openModal({title:t.name, wide:true,
             body:'<div style="display:flex;flex-direction:column;gap:8px">'+
               '<canvas id="tplBig" width="640" height="360" style="width:100%;border-radius:10px;background:#0d1116"></canvas>'+
               '<div style="font-size:11.5px;color:var(--muted);line-height:1.9">النسبة '+t.aspect+' · '+t.slots+' أماكن مقاطع · '+Math.round(t.slots*t.slotDur)+' ثانية · '+(t.texts?t.texts.length:0)+' نصوص · انتقال: '+esc(t.tr)+
               '<br>الموسيقى: بدون موسيقى — أضفها من مكتبتك حتى تبقى الحقوق عندك.</div></div>',
-            footer:[{label:'إغلاق',onClick:c=>c()},{label:'استخدم القالب',primary:true,onClick:c=>{ c(); closeAllModals(); tplApply(t); }}],
+            footer:[{label:'إغلاق',onClick:c=>c()},{label:'استخدم القالب',primary:true,onClick:c=>{ prevApplied=true; c(); closeAllModals(); tplApply(t); }}],
+            onClose:()=>{ if(!prevApplied){
+              /* Next frame, not now: this close can be running inside the Escape keydown that
+                 closed the preview, and a panel opened during that dispatch answers the same key
+                 and shuts again. One frame later the key is spent and the grid stays. */
+              requestAnimationFrame(()=>{ try{ tplPanel(curCat); }catch(e){} });
+            } },
             onOpen:()=>{ const cv=$('#tplBig'); if(cv) tplThumb(t,cv); }});
         });
       };
-      draw('الكل');
+      draw(startCat);
       $$('#tplCats [data-cat]').forEach(b=>b.onclick=()=>{
         $$('#tplCats [data-cat]').forEach(x=>x.classList.toggle('on',x===b));
-        draw(b.dataset.cat);
+        curCat=b.dataset.cat;
+        draw(curCat);
       });
     }});
 }
