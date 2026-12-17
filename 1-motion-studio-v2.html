@@ -11449,7 +11449,19 @@ function loadProjectData(data,fromAutosave){
   if(!Array.isArray(data?.objects)) throw new Error("bad");
   stopPlayback();
   AUD.buf=null; AUD.frames=null; AUD.ready=false; AUD.dur=0; AUD.peaks=null;
-  S.proj=data;
+  /* Load on our own copy of the audio tracks. migrateAudio() and withAudioView() normalise what the
+     editor holds - defaults, the duckAmt conversion, the curve clamped to 0..1 and sorted - and doing
+     that to the object that came off his file would rewrite his data before he has touched anything.
+     The tracks are small, numbers and a short curve; assets are shared by reference and never
+     normalised, so nothing heavy is copied. */
+  const proj=Object.assign({},data);
+  proj.audios=(Array.isArray(data.audios)?data.audios:[]).map(t=>{
+    if(!t||typeof t!=="object") return t;
+    const c=Object.assign({},t);
+    c.curve=Array.isArray(t.curve)?t.curve.map(k=>(k&&typeof k==="object")?Object.assign({},k):k):t.curve;
+    return c;
+  });
+  S.proj=proj;
   migrateAudio();
   if(!S.proj.bg) S.proj.bg={type:"linear",color:"#0b0d12",c1:"#0b0d12",c2:"#1b1035",angle:135,pattern:"none",stops:[{c:"#0b0d12",pos:0},{c:"#1b1035",pos:1}]};
   if(!S.proj.bg.stops||!S.proj.bg.stops.length){ S.proj.bg.stops=[{c:S.proj.bg.c1||S.proj.bg.color||"#0b0d12",pos:0},{c:S.proj.bg.c2||"#1b1035",pos:1}]; }
@@ -11471,7 +11483,7 @@ function loadProjectData(data,fromAutosave){
     try{
       const buf=b64ToBuf(S.proj.audio.b64);
       actx().decodeAudioData(buf.slice(0)).then(ab=>{
-        if(S.proj!==data) return;
+        if(S.proj!==proj) return;
         AUD.buf=ab; AUD.ready=true; AUD.dur=ab.duration; AUD.peaks=computePeaks(ab,1200);
         analyzeAudio(ab); buildAudioPane(); renderTimeline();
       }).catch(()=>{});
@@ -11479,8 +11491,12 @@ function loadProjectData(data,fromAutosave){
   }
   decodeTracks();
   buildAudioPane();
-  S.hist=[]; S.histIx=-1; pushHistory();
+  /* Opening is not an edit. This used to end in pushHistory(), which schedules a save, so merely
+     opening a project rewrote the autosave copy about a second later with the normalised data.
+     dpSwitch() already opens without saving; this does the same and says so in the save indicator. */
+  S.hist=[snap()]; S.histIx=0; S.dirty=false;
   renderAll(true); fitZoom();
+  updateTopBtns(); setSaveState("saved");
 }
 async function openProjectFile(file){
   if(DP.busy) return;
@@ -11762,7 +11778,7 @@ function wireEvents(){
   });
 
   window.addEventListener("resize",()=>{ renderStage(); });
-  window.addEventListener("beforeunload",()=>{ if(DB.db) doAutosave(); });
+  window.addEventListener("beforeunload",()=>{ if(DB.db&&S.dirty) doAutosave(); });   /* nothing to save after a load */
 
   /* keyboard */
   document.addEventListener("keydown",e=>{
