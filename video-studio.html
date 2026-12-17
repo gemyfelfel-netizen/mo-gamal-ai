@@ -264,7 +264,7 @@ body.lay-port .mitem .acts button.addbtn .addlbl{display:inline}
 .tl-heads-inner{padding-top:26px}
 .thead{height:var(--rowH);display:flex;align-items:center;gap:4px;padding:0 6px;border-bottom:1px solid var(--line);position:relative;direction:rtl}
 .thead.audio{height:var(--rowH-audio)}
-.thead .tname{font-size:10.5px;font-weight:700;color:var(--muted);width:24px;flex:0 0 auto;direction:ltr}
+.thead .tname{font-size:10.5px;font-weight:700;color:var(--muted);min-width:24px;max-width:64px;width:auto;flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;unicode-bidi:plaintext}
 .thead .tlabel{font-size:10px;color:var(--muted2);flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thead .tbtn2{width:19px;height:19px;border-radius:4px;display:grid;place-items:center;color:var(--muted2);flex:0 0 auto}
 .thead .tbtn2:hover{background:var(--panel3);color:var(--text)}
@@ -1803,7 +1803,7 @@ function renderTrackHeads(){
     const isAudio=tr.kind==='audio';
     const isVisual=tr.kind==='video'||tr.kind==='overlay'||tr.kind==='text'||tr.kind==='effects';
     d.innerHTML =
-      '<span class="tname">'+tr.name+'</span>'+
+      '<span class="tname" title="'+esc(tr.name)+'">'+tr.name+'</span>'+
       '<span class="tlabel" title="'+esc(tr.label)+'">'+esc(tr.label)+'</span>'+
       (isVisual?'<button class="tbtn2'+(tr.hidden?' warn on':'')+'" data-t="hide" title="إخفاء من المعاينة"><svg viewBox="0 0 24 24">'+
         (tr.hidden?'<path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M6.7 6.7C4.6 8.1 3 12 3 12s3 6 9 6c1.6 0 3-.4 4.2-1"/>'
