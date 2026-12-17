@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%238957FF'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif'%3EM%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Tajawal:wght@400;700;900&family=Almarai:wght@400;700;800&family=Changa:wght@400;700;800&family=El+Messiri:wght@400;700&family=Amiri:wght@400;700&family=Reem+Kufi:wght@400;700&family=Noto+Kufi+Arabic:wght@400;700;900&family=Noto+Naskh+Arabic:wght@400;700&family=Rubik:wght@400;700;900&family=Alexandria:wght@400;700;900&family=Readex+Pro:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;700&family=Mada:wght@400;700;900&family=Baloo+Bhaijaan+2:wght@400;700;800&family=Lalezar&family=Rakkas&family=Marhey:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Kufam:wght@400;700;900&family=Markazi+Text:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
 :root{
@@ -820,7 +820,7 @@ function buildFontList() {
     const row = document.createElement("div");
     row.className = "frow" + (state.style && state.style.font === f ? " on" : "");
     row.dataset.font = f;
-    row.innerHTML = '<span style="font-family:\'' + f + '\',Cairo,sans-serif">كابشن</span><i>' + esc(f) + "</i>";
+    row.innerHTML = '<span style="font-family:Cairo,sans-serif">كابشن</span><i>' + esc(f) + "</i>";
     row.addEventListener("click", () => {
       state.style.font = f;
       document.querySelectorAll(".frow").forEach((r) => r.classList.toggle("on", r.dataset.font === f));
@@ -828,6 +828,7 @@ function buildFontList() {
     });
     list.appendChild(row);
   }
+  capFontRows();
 }
 
 /* ---------- properties panel ---------- */
@@ -1068,6 +1069,8 @@ function drawStage() {
 
 /* previews on the style cards */
 function drawPreviews(now) {
+  // a style card drawn before its face lands would bake the fallback into the canvas
+  if (!capFontsReady && !capFontsFallback) return;
   const loop = (now / 1000) % 4.2;
   const pt = loop < 0.8 ? (-0.25 + loop) : 1.2;   // brief entrance, then settled so the style reads
   for (const p of previewCanvases) {
@@ -1672,6 +1675,7 @@ async function login() {
     if (!tok) { $("gerr").textContent = "السيرفر مش راضي يدخل. جرّب تاني."; return; }
     setToken(tok);
     $("gate").classList.remove("on");
+    capUnlock();
     $("gpass").value = "";
   } catch (e) {
     $("gerr").textContent = "مش قادر أوصل للسيرفر. اتأكد من النت.";
@@ -2049,6 +2053,52 @@ window.applyLang = function () {
 };
 setTimeout(() => { try { if (!capPidGet()) capPidSet('c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)); capUpsert(); } catch (e) {} }, 900);
 
+/* ---------- fonts ----------
+   The page is set in Cairo, so that is all the door needs. The other twenty families are
+   the style picker's catalog: they load when the editor opens, not before the password. */
+var capFontsReady = false, capFontsAsked = false, capEditorUp = false, capFontsFallback = false;
+var CAP_FONT_CSS = 'https://fonts.googleapis.com/css2?' + [
+  'family=Cairo:wght@400;700;900', 'family=Tajawal:wght@400;700;900', 'family=Almarai:wght@400;700;800',
+  'family=Changa:wght@400;700;800', 'family=El+Messiri:wght@400;700', 'family=Amiri:wght@400;700',
+  'family=Reem+Kufi:wght@400;700', 'family=Noto+Kufi+Arabic:wght@400;700;900', 'family=Noto+Naskh+Arabic:wght@400;700',
+  'family=Rubik:wght@400;700;900', 'family=Alexandria:wght@400;700;900', 'family=Readex+Pro:wght@400;700',
+  'family=IBM+Plex+Sans+Arabic:wght@400;700', 'family=Mada:wght@400;700;900', 'family=Baloo+Bhaijaan+2:wght@400;700;800',
+  'family=Lalezar', 'family=Rakkas', 'family=Marhey:wght@400;700', 'family=Aref+Ruqaa:wght@400;700',
+  'family=Kufam:wght@400;700;900', 'family=Markazi+Text:wght@400;700'
+].join('&') + '&display=swap';
+// each font row shows its own face only once that face is here, so no row asks for it early
+function capFontRows() {
+  try {
+    document.querySelectorAll('#fontList .frow').forEach(function (r) {
+      var sp = r.querySelector('span');
+      if (sp) sp.style.fontFamily = capFontsReady ? ("'" + r.dataset.font + "',Cairo,sans-serif") : 'Cairo,sans-serif';
+    });
+  } catch (e) {}
+}
+function capLoadFonts() {
+  if (capFontsAsked) return;
+  capFontsAsked = true;
+  setTimeout(function () { capFontsFallback = true; }, 6000);
+  try {
+    var l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = CAP_FONT_CSS;
+    l.onload = function () {
+      capFontsReady = true;
+      capFontRows();
+      try { drawStage(true); } catch (e) {}
+    };
+    l.onerror = function () { capFontsFallback = true; };
+    document.head.appendChild(l);
+  } catch (e) { capFontsFallback = true; }
+}
+// the editor is up: now the catalog is worth its bytes
+function capUnlock() {
+  if (capEditorUp) return;
+  capEditorUp = true;
+  capLoadFonts();
+}
+
 /* ---------- init ---------- */
 async function init() {
   state.style = makeStyle(STYLES[0]);
@@ -2071,9 +2121,8 @@ async function init() {
   requestAnimationFrame(loop);
   if (saved && state.caps.length) toast(tp("restored", { n: state.caps.length }), 5000);
   const ok = await checkSession();
-  if (!ok) openGate("");
-  // warm the fonts so the first frame is not drawn with a fallback face
-  try { for (const f of FONTS.slice(0, 6)) document.fonts.load('900 40px "' + f + '"'); } catch {}
+  if (!ok) openGate(""); else capUnlock();
+  // the page face is warmed by the door stylesheet; the catalog follows the editor
 }
 init();
 </script>
