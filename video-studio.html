@@ -9822,12 +9822,20 @@ function tplThumb(t, cv){
   cx.fillText(t.aspect+' · '+t.slots+' مقاطع · '+Math.round(t.slots*t.slotDur)+'ث', W/2, H*0.9);
 }
 function tplPanel(){
+  /* Where «إغلاق» goes is decided once, here, when the panel opens: back to the projects screen when
+     that is what it was opened over, and to the editor when it was opened from inside a project.
+     The modal has no stack, so a close that had to guess would drop a person into the last project
+     they opened instead of back where they were. */
+  const backToHome=!!($('#home') && $('#home').classList.contains('on'));
+  let tplRestored=false;
+  const tplRestore=()=>{ if(tplRestored) return; tplRestored=true; if(backToHome){ try{ homeShow(); }catch(e){} } };
   const body=
     '<div class="hm-chips" id="tplCats" style="margin-bottom:10px">'+
       TPL_CATS.map((c,i)=>'<button class="hm-chip'+(i===0?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>').join('')+
     '</div>'+
     '<div class="tplGrid" id="tplGrid"></div>';
   openModal({title:'القوالب — مشروع جاهز في ضغطة', body, wide:true, footer:[{label:'إغلاق',onClick:c=>c()}],
+    onClose:tplRestore,
     onOpen:()=>{
       const draw=(cat)=>{
         const list=TPL.filter(t=>cat==='الكل'||t.cat===cat);
