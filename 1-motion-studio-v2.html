@@ -281,6 +281,11 @@ svg{display:block}
   #app[data-mobtab="lib"] #library{transform:none}
   #app[data-mobtab="insp"] #inspector{transform:none}
   #app[data-mobtab="tl"] #timeline{transform:none}
+  /* the timeline is the work surface, so it opens by itself on a phone and the stage is fitted into
+     the strip above it. It is shorter than the other sheets for that reason: at the shared height the
+     strip left over is under a third of the stage and the fit refuses, which would put the artboard
+     behind the sheet instead of above it. */
+  #timeline{height:min(46dvh,380px)}
   #mobtabs{display:flex;position:fixed;inset-inline:0;bottom:0;height:calc(50px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
     background:#0d1015f2;border-top:1px solid var(--line2);z-index:70;backdrop-filter:blur(8px)}
   #mobtabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:700;color:var(--muted)}
@@ -445,7 +450,7 @@ svg{display:block}
   #app[data-mobtab="lib"] #library{transform:none}
   #app[data-mobtab="insp"] #inspector{transform:none}
   #app[data-mobtab="tl"] #timeline{transform:none}
-  #timeline{flex-direction:column}
+  #timeline{height:min(46dvh,380px);flex-direction:column}
   #mobtabs{display:flex;position:fixed;inset-inline:0;bottom:0;height:calc(52px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
     background:#0b0e1af2;border-top:1px solid var(--line2);z-index:70;backdrop-filter:blur(10px)}
   #mobtabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:800;color:var(--muted)}
@@ -3077,6 +3082,7 @@ function glassTick(){
 }
 if(window.requestAnimationFrame) requestAnimationFrame(glassTick);
 function paintStage(){
+  if(!S.proj) return;          /* a rAF scheduled before the project exists must not throw */
   const area=$("#stageArea");
   const cw=Math.max(40,area.clientWidth), ch=Math.max(40,area.clientHeight);
   const dpr=Math.min(2,window.devicePixelRatio||1);
@@ -14675,6 +14681,8 @@ document.addEventListener("click",(e)=>{
 })();
 /* ===== fit the stage into the strip above an open sheet =====
    Rules (measured, not guessed):
+   - lib, insp and the timeline are all sheets here; on a phone the timeline opens by itself and the
+     stage is fitted above it, so the first screen is the work and not an empty band;
    - the sheet is only a factor when its top edge overlaps the stage rect;
    - the fit applies only when the strip left behind is a shape the project can actually
      be seen in: at least a third of the stage's pre-sheet height AND the project still
@@ -14688,7 +14696,7 @@ document.addEventListener("click",(e)=>{
   var MIN_RENDER_H = 120; /* px: fitted project must render at least this tall to be usable */
   if(!document.getElementById("mgSheetFitCss")){
     var st=document.createElement("style"); st.id="mgSheetFitCss";
-    st.textContent='#app[data-mobtab="lib"] #stageArea,#app[data-mobtab="insp"] #stageArea{margin-bottom:var(--sheetH,0px)}';
+    st.textContent='#app[data-mobtab="lib"] #stageArea,#app[data-mobtab="insp"] #stageArea,#app[data-mobtab="tl"] #stageArea{margin-bottom:var(--sheetH,0px)}';
     document.head.appendChild(st);
   }
   var LAST={h:0,reason:"init"};
@@ -14700,8 +14708,8 @@ document.addEventListener("click",(e)=>{
   function sheetInfo(){
     var app=document.getElementById("app"); if(!app) return null;
     var tab=app.dataset.mobtab;
-    if(!tab||tab==="tl") return null;
-    var el=tab==="insp"?document.getElementById("inspector"):document.getElementById("library");
+    if(!tab) return null;
+    var el=tab==="insp"?document.getElementById("inspector"):tab==="tl"?document.getElementById("timeline"):document.getElementById("library");
     if(!el) return null;
     var h=el.offsetHeight;
     if(!h||h<60) return null;
@@ -14772,11 +14780,37 @@ document.addEventListener("click",(e)=>{
       .observe(app,{attributes:true,attributeFilter:["data-mobtab"]});
   }
   /* refit when the slide actually finishes, so a late layout change cannot leave the stage stale */
-  ["library","inspector"].forEach(function(id){
+  ["library","inspector","timeline"].forEach(function(id){
     var el=document.getElementById(id);
     if(el) el.addEventListener("transitionend",function(e){ if(!e.propertyName||e.propertyName==="transform") apply(); });
   });
   window.addEventListener("resize",function(){ setTimeout(apply,80); });
+  /* First load on a phone: the timeline opens by itself, because that is where the work is, and with
+     no sheet up the first thing he saw was the stage with a blank band under it and nothing saying the
+     timeline existed. Once only - a tab he closes stays closed, and desktop is not touched. */
+  (function openTimelineOnPhone(){
+    var app=document.getElementById("app");
+    if(!app||app.dataset.mobtab) return;
+    var narrow=(window.matchMedia?window.matchMedia("(max-width:900px)").matches:window.innerWidth<=900);
+    if(!narrow) return;
+    var btn=document.querySelector('#mobtabs button[data-mobtab="tl"]');
+    if(!btn) return;
+    var tries=0;
+    (function arm(){
+      var M=window.__motion;
+      if(!(M&&M.S&&M.S.proj)&&tries++<120){ setTimeout(arm,50); return; }
+      Array.prototype.forEach.call(document.querySelectorAll("#mobtabs button"),function(x){ x.classList.toggle("on",x===btn); });
+      app.dataset.mobtab="tl";
+      /* On a landscape phone the strip above the sheet is too short to hold the project, and the
+         fit refuses by its own rule. Rather than open a sheet that covers the artboard, close it
+         again and leave the layout as it was before this change. */
+      setTimeout(function(){
+        if(!/^strip-too-short|^project-too-small/.test(LAST.reason)) return;
+        if(app.dataset.mobtab!=="tl") return;
+        closeSheet();
+      },450);
+    })();
+  })();
   setTimeout(function(){ wirePickClose(); apply(); },700);
   setTimeout(wirePickClose,1600);
   if(window.__motion){
