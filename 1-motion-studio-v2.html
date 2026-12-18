@@ -9259,6 +9259,14 @@ async function exportVideoRec(fmt,size,fps,setProg){
   if(EXPORT.abort){ setProg(0,t("expCancel")); exBtn(false); return; }
   const blob=new Blob(chunks,{type:rec.mimeType||mime});
   const ext=fmt==="mp4"?"mp4":"webm";
+  /* Same rule as the dialog that replaced this one: an MP4 carrying Opus is not handed over. No
+     button reaches this older recorder path any more - the export dialog is built by the newer
+     function below - but a later edit could revive it and bring the trap back with it. */
+  if(ext==="mp4" && /opus/i.test(String(blob.type||mime||""))){
+    setProg(0, L2("المسجل كتب MP4 بصوت Opus، ومش هيتشغل على الآيفون. وقفت التصدير — اختار WebM لو الملف ليوتيوب.",
+                  "The recorder wrote MP4 with Opus sound, which will not play on an iPhone. The export stopped - choose WebM if the file is for YouTube."));
+    exBtn(false); return;
+  }
   const name=(S.proj.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"."+ext;
   const dlr=download(blob,name);
   setProg(1,dlr.ok? t("expDone")+" · "+(blob.size/1048576).toFixed(1)+" MB" : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
@@ -10064,12 +10072,22 @@ async function exportSteppedMP4(size,fps,dur,setProg,canvas,frame){
   catch(e){ supported=false; }
   if(!supported) throw new Error(L2("المتصفح ده مش قادر يشفر MP4 بالحجم ده. جرّب WebM.","This browser cannot encode MP4 at this size. Use WebM."));
   step(L2("تجهيز الصوت…","Preparing the sound…"));
-  let audioTrack=null;
+  let audioTrack=null, audioWanted=false;
   try{
     const buf=await msMp4AudioBuffer(dur,48000);
+    audioWanted=!!buf;
     if(buf && window.MS_MP4AUDIO) audioTrack=await deadline(window.MS_MP4AUDIO.encode(buf,160000),"تشفير الصوت",40000);
   }catch(e){ audioTrack=null; }
   if(EXPORT.abort) return "aborted";
+  /* No MP4 leaves this page carrying Opus. The encoder above asks for AAC and falls back to Opus
+     when the browser has no AAC encoder; a file like that is named MP4, opens here, and is silent
+     on the phone he checks films on - and he only finds out after sending it to someone. So the
+     export stops here, before the video is encoded, and says which of the two happened. */
+  if(audioWanted && (!audioTrack || audioTrack.codec!=="aac")){
+    const got=(audioTrack&&audioTrack.codec)?(" ("+audioTrack.codec+")"):"";
+    throw new Error(L2("صوت الـ MP4 لازم يكون AAC عشان يشتغل على الآيفون، والمتصفح ده ماقدرش يعمله"+got+". وقفت التصدير — لو الملف ليوتيوب اختار WebM.",
+                       "MP4 sound has to be AAC to play on an iPhone, and this browser could not make it"+got+". The export stopped - if the file is for YouTube, use WebM."));
+  }
   const samples=[]; let desc=null, encErr=null;
   EXPORT.mp4Chunks=0;
   const enc=new VideoEncoder({
@@ -10145,7 +10163,7 @@ async function exportSteppedMP4(size,fps,dur,setProg,canvas,frame){
     audioTrack || undefined);
   if(!blob || !blob.size) throw new Error(L2("الملف طلع فاضي — وقفت التصدير.","The file came out empty - the export stopped."));
   return {blob:blob, frames:samples.length, audio:audioTrack?audioTrack.samples.length:0,
-          audioCodec:(audioTrack&&audioTrack.codec)||null, ms:Math.round(performance.now()-t0), mime:"video/mp4"};
+          audioCodec:audioTrack?audioTrack.codec:"none", ms:Math.round(performance.now()-t0), mime:"video/mp4"};
 }
 
 async function exportStepped(size,fps,dur,setProg,canvas,draw){
@@ -10237,6 +10255,7 @@ function exportTruth(mime,audioCodec){
   if(m.indexOf("mp4")>=0){
     if(audioCodec==="aac") return L2("MP4 · H.264 + AAC — يفتح على الآيفون ويوتيوب","MP4 - H.264 + AAC: opens on your iPhone and on YouTube");
     if(audioCodec==="opus") return L2("MP4 · H.264 + Opus — الصوت مش هيتشغل على الآيفون","MP4 - H.264 + Opus: the sound will not play on your iPhone");
+    if(audioCodec==="none") return L2("MP4 · H.264 — من غير صوت","MP4 - H.264, with no sound");
     /* The sound codec is not in the type this browser reported. Say that instead of guessing: a line
        that claims AAC on a file that has Opus, or the other way round, is worse than no line. */
     return L2("MP4 · H.264 — نوع الصوت مش معروف، جرّبه على الآيفون قبل ما تعتمد عليه","MP4 - H.264: the sound format is not known, try it on your iPhone before relying on it");
@@ -10455,15 +10474,21 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         console.info("[export] captured", tr.mode, tr.mime, "painted", stats.painted, "delivered", stats.delivered);
         cleanup();
         const asMp4=out.mime.indexOf("mp4")>=0;
-        const dlr=download(out.blob,exportAsciiName(asMp4?"mp4":"webm"));
-        const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
-        const swapped=out.mime!==firstMime;
-        const fallbackUsed=!!(canStep||canStepMp4);
         /* The recorder's own type string is the only evidence of what it actually wrote: Chrome
            says avc1...,opus, Safari says avc1...,mp4a.40.2. Read the codec out of it rather than
            assuming the one we asked for. */
         const recType=String((out.blob&&out.blob.type)||out.mime||"");
         const recCodec=/mp4a/i.test(recType)?"aac":(/opus/i.test(recType)?"opus":null);
+        /* An MP4 the recorder wrote with Opus is the trap this whole check exists for: named MP4,
+           opens here, silent on his phone. Stop instead of handing it over. */
+        if(asMp4 && recCodec==="opus"){
+          throw new Error(L2("المسجل كتب MP4 بصوت Opus، ومش هيتشغل على الآيفون. وقفت التصدير — اختار WebM لو الملف ليوتيوب.",
+                             "The recorder wrote MP4 with Opus sound, which will not play on an iPhone. The export stopped - choose WebM if the file is for YouTube."));
+        }
+        const dlr=download(out.blob,exportAsciiName(asMp4?"mp4":"webm"));
+        const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
+        const swapped=out.mime!==firstMime;
+        const fallbackUsed=!!(canStep||canStepMp4);
         setProg(1,dlr.ok? (swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display
           +" · "+exportTruth(out.mime,recCodec)
           +(fallbackUsed?" · "+L2("اتصدّر بالمسار الاحتياطي — دقة الإطارات مش مضمونة","exported on the fallback path - frame accuracy is not guaranteed"):"")
