@@ -1916,7 +1916,25 @@ function baseObj(type,extra){
   return Object.assign(o,extra||{});
 }
 let BATCH=false;
+/* New objects are born at the same place - the centre of the artboard for a text or a shape, its own
+   line for a caption or a name plate - so the second thing he adds lands exactly on the first: a shape
+   dropped over a title reads as "my text turned into a box". Each creation steps from where its own
+   creator put it, in project pixels so the step looks the same at any zoom and on any screen, and it
+   wraps after CASCADE_N so a long session stays on the frame. Loading never comes through here, so a
+   saved project, a template or an undo keeps the coordinates it was stored with, and a caller that
+   repositions its object afterwards still wins. */
+const CASCADE_STEP=48, CASCADE_N=8;
+let CASCADE_I=0;
+function cascadeNew(o){
+  if(!o||typeof o.x!=="number"||typeof o.y!=="number") return o;
+  if(!S.proj.objects.length) CASCADE_I=0;
+  const k=(CASCADE_I++)%CASCADE_N;
+  if(!k) return o;
+  o.x+=k*CASCADE_STEP; o.y+=k*CASCADE_STEP;
+  return o;
+}
 function addObject(o,silent){
+  if(!BATCH) cascadeNew(o);
   S.proj.objects.push(o);
   if(!silent&&!BATCH){ S.sel=o.id; pushHistory(); renderAll(); }
   return o;
