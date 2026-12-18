@@ -10144,7 +10144,8 @@ async function exportSteppedMP4(size,fps,dur,setProg,canvas,frame){
     {width:W, height:H, fps:fps, avcC:desc, samples:samples, timescale:TSV, deltas:deltas},
     audioTrack || undefined);
   if(!blob || !blob.size) throw new Error(L2("الملف طلع فاضي — وقفت التصدير.","The file came out empty - the export stopped."));
-  return {blob:blob, frames:samples.length, audio:audioTrack?audioTrack.samples.length:0, ms:Math.round(performance.now()-t0), mime:"video/mp4"};
+  return {blob:blob, frames:samples.length, audio:audioTrack?audioTrack.samples.length:0,
+          audioCodec:(audioTrack&&audioTrack.codec)||null, ms:Math.round(performance.now()-t0), mime:"video/mp4"};
 }
 
 async function exportStepped(size,fps,dur,setProg,canvas,draw){
@@ -10228,6 +10229,19 @@ async function exportStepped(size,fps,dur,setProg,canvas,draw){
                                   "This file holds "+got+" frames in its first "+r2(checkSec)+" s and should hold "+want+" — not offered as ready."));
   return {blob,mime:"video/webm",frames:N,audio:writer.audioFrames,ms:Math.round(performance.now()-t0)};
 }
+/* What the file he just got will and will not do. A download that looks fine and then will not play
+   on the phone he edits on is worse than a refusal, so the result names the container, the sound
+   codec, and the one place this file will not open. */
+function exportTruth(mime,audioCodec){
+  const m=String(mime||"");
+  if(m.indexOf("mp4")>=0){
+    if(audioCodec==="aac") return L2("MP4 · H.264 + AAC — يفتح على الآيفون ويوتيوب","MP4 - H.264 + AAC: opens on your iPhone and on YouTube");
+    return L2("MP4 · H.264 + Opus — الصوت مش هيتشغل على الآيفون","MP4 - H.264 + Opus: the sound will not play on your iPhone");
+  }
+  if(m.indexOf("webm")>=0) return L2("WebM — يفتح على يوتيوب، مش على الآيفون","WebM: opens on YouTube, not on your iPhone");
+  return L2("ملف فيديو — الصيغة مش معروفة","Video file - format not recognised");
+}
+
 async function exportVideoRec2(fmt,size,fps,setProg){
   await awaitExportFonts();
   const hasAudio=audibleTracks().length>0;
@@ -10365,7 +10379,15 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     const wantFrames=Math.max(1,Math.round(checkSec*fps));
     const gotFrames=await countBlobFrames(blob,Math.round(checkSec*1000));
     stats.blobFrames=gotFrames; stats.wantFrames=wantFrames; stats.checkSec=checkSec;
-    if(gotFrames<wantFrames*0.6){
+    /* Measured here: the stepped paths deliver every frame (45 of 45), while the recorder handed over
+       32 of 49 (65%) and 37 of 45 (82%) in the runs where it took over - and the old 60% bar passed
+       both. So a file from the recorder, on a machine that had a stepped path it could have used, has
+       to be near complete to be worth handing over: 90% of the wanted frames. Where the recorder is
+       the only path this browser has, the bar stays at 60% and the result says frame accuracy is not
+       guaranteed, because there a usable file beats none. */
+    const minRatio=(canStep||canStepMp4)?0.9:0.6;
+    stats.minRatio=minRatio;
+    if(gotFrames<wantFrames*minRatio){
       const pct=Math.max(1,Math.round(gotFrames/wantFrames*100));
       const head=dur>8?L2("أول 8 ث من الملف فيهم "+gotFrames+" إطار، والمفروض فيهم حوالي "+wantFrames+" ("+pct+"%).",
                           "The first 8 s of this file hold "+gotFrames+" frames, and should hold about "+wantFrames+" ("+pct+"%).")
@@ -10386,7 +10408,7 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         console.info("[export] stepped", out.frames, "frames,", out.audio, "audio blocks, in", out.ms, "ms");
         const dlr=download(out.blob,exportAsciiName(canStepMp4?"mp4":"webm"));
         const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
-        setProg(1,dlr.ok? t("expDone")+" · "+display : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
+        setProg(1,dlr.ok? t("expDone")+" · "+display+" · "+exportTruth(out.mime,out.audioCodec) : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
         if(dlr.ok) toast(t("toastExported"));
         return;
       }catch(e){
@@ -10398,9 +10420,20 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         if(canStepMp4){
           const raw=String(e&&e.message||e);
           const step=raw.indexOf("DEADLINE:")===0?raw.slice(9):raw;
-          throw new Error(raw.indexOf("DEADLINE:")===0
-            ? L2("التصدير وقف عند خطوة: "+step+".","The export stopped at this step: "+step+".")
-            : L2("التصدير وقف: "+step,"The export stopped: "+step));
+          /* Safari records MP4 with H.264 and AAC itself, which is the file his phone and YouTube both
+             accept, while this stepped path can only manage Opus inside an MP4 when the browser has no
+             AAC encoder. So where the platform can record MP4/AAC, hand over to the recorder instead of
+             stopping - and it still has to pass the frame check below. Where it cannot, which is every
+             desktop Chrome because mp4AudioOk() is false there, this branch cannot run and the export
+             stops with the step named exactly as before. */
+          let canRecMp4=false;
+          try{ canRecMp4=mp4AudioOk(); }catch(_){ canRecMp4=false; }
+          if(!canRecMp4){
+            throw new Error(raw.indexOf("DEADLINE:")===0
+              ? L2("التصدير وقف عند خطوة: "+step+".","The export stopped at this step: "+step+".")
+              : L2("التصدير وقف: "+step,"The export stopped: "+step));
+          }
+          console.warn("[export] stepped MP4 stopped at", step, "- handing over to the recorder for MP4/AAC");
         }
       }
     }
@@ -10422,7 +10455,11 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         const dlr=download(out.blob,exportAsciiName(asMp4?"mp4":"webm"));
         const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
         const swapped=out.mime!==firstMime;
-        setProg(1,dlr.ok? (swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
+        const fallbackUsed=!!(canStep||canStepMp4);
+        setProg(1,dlr.ok? (swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display
+          +" · "+exportTruth(out.mime,null)
+          +(fallbackUsed?" · "+L2("اتصدّر بالمسار الاحتياطي — دقة الإطارات مش مضمونة","exported on the fallback path - frame accuracy is not guaranteed"):"")
+          : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
         if(dlr.ok) toast(t("toastExported"));
         return;
       }catch(e){
