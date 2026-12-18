@@ -6149,6 +6149,21 @@ const FX_DEFS=[
  {k:"slide",ar:"انزلاق",en:"Slide",fields:[["amt","amount","range",0,600,10]]}
 ];
 function libIcon(path){ return '<svg class="ico" viewBox="0 0 24 24">'+path+'</svg>'; }
+/* Which family the selected text is in. The picker rows are built once, so the mark has to be
+   re-applied whenever the selection, the family or the rows change; renderTimeline and renderInspector
+   both end up here, and buildLibrary calls it after rebuilding the rows. A row with no selection, or
+   with a shape selected, is marked pressed="false" rather than left as it was. */
+function syncFontActive(){
+  const fl=$("#fontList"); if(!fl) return;
+  const o=selObj();
+  const fam=(o&&o.type==="text"&&o.text&&o.text.font)?o.text.font:null;
+  [...fl.querySelectorAll("button[data-font]")].forEach(b=>{
+    const on=!!fam&&b.dataset.font===fam;
+    if(b.getAttribute("aria-pressed")!==(on?"true":"false")) b.setAttribute("aria-pressed",on?"true":"false");
+    b.classList.toggle("on",on);
+  });
+}
+
 function buildLibrary(){
   /* ---- text ---- */
   const pText=$("#paneText");
@@ -6166,6 +6181,7 @@ function buildLibrary(){
   FONTS.forEach(f=>{
     const b=document.createElement("button");
     b.className="sbtn"; b.style.cssText="justify-content:space-between;height:32px;font-family:'"+f.id+"',sans-serif;font-size:15px";
+    b.dataset.font=f.id; b.setAttribute("aria-pressed","false");
     b.innerHTML='<span>'+esc(f.label)+'</span><span class="mini" style="font-family:Cairo,sans-serif">'+esc(f.note==="عربي"?t("arabicTag"):f.note)+'</span>';
     b.onclick=()=>{
       const o=selObj();
@@ -6174,6 +6190,7 @@ function buildLibrary(){
     };
     fl.appendChild(b);
   });
+  syncFontActive();
 
   /* ---- shapes ---- */
   const pSh=$("#paneShapes");
@@ -7457,6 +7474,7 @@ function wireCapInspector(o){
   on("capHiSw",()=>{ c.hi.on=(c.hi.on===false); });
 }
 function renderInspector(){
+  syncFontActive();
   const o=selObj();
   const body=$("#inspBody");
   const itEl=$("#inspType"); if(itEl) itEl.textContent=o?typeLabel(o.type):"";
@@ -7977,6 +7995,7 @@ function curveSVG(tk,W){
   return '<svg class="cvcurve" data-cvcurve="'+tk.id+'" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+inner+'</svg>';
 }
 function renderTimeline(){
+  syncFontActive();
   const layers=$("#tlLayers"), rows=$("#tlRows"), ruler=$("#ruler"), inner=$("#tlInner");
   const objs=S.proj.objects;
   const W=tlWidth();
