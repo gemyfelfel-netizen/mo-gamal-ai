@@ -1917,20 +1917,41 @@ function baseObj(type,extra){
 }
 let BATCH=false;
 /* New objects are born at the same place - the centre of the artboard for a text or a shape, its own
-   line for a caption or a name plate - so the second thing he adds lands exactly on the first: a shape
-   dropped over a title reads as "my text turned into a box". Each creation steps from where its own
-   creator put it, in project pixels so the step looks the same at any zoom and on any screen, and it
-   wraps after CASCADE_N so a long session stays on the frame. Loading never comes through here, so a
-   saved project, a template or an undo keeps the coordinates it was stored with, and a caller that
-   repositions its object afterwards still wins. */
-const CASCADE_STEP=48, CASCADE_N=8;
-let CASCADE_I=0;
+   line for a caption or a name plate - so the second thing he adds lands on the first: a shape dropped
+   over a title reads as "my text turned into a box". Each creation steps from the last one by its own
+   smaller dimension, in project pixels so the step looks the same at any zoom and on any screen: a
+   324 px shape steps 240, a 64 px icon steps 64. A floor of 24 keeps small icons apart and a ceiling
+   of 240 stops a huge object jumping off the frame.
+   The step accumulates, so the cycle needs a bound, and there are two: eight creations, and the frame.
+   The frame is the one that binds for anything large - a 324 px shape only has room for one diagonal
+   step from the centre before its bottom edge reaches the artboard - so instead of wrapping straight
+   back to the start, the next object tries the diagonal, then the two single-axis steps, then the
+   opposite direction, skipping any position this cycle has already used, and only starts the cycle
+   again when none of those fit. That keeps consecutive additions apart for as long as the frame
+   allows instead of cycling between two spots.
+   Loading never comes through here, so a saved project, a template or an undo keeps the coordinates it
+   was stored with, and a caller that repositions its object afterwards still wins. */
+const CASCADE_MIN=24, CASCADE_MAX=240, CASCADE_N=8;
+const CASCADE_DIRS=[[1,1],[1,0],[0,1],[-1,0],[0,-1],[-1,-1],[1,-1],[-1,1]];
+let CASCADE_ON=false, CASCADE_BX=0, CASCADE_BY=0, CASCADE_LX=0, CASCADE_LY=0, CASCADE_I=0, CASCADE_SEEN=null;
 function cascadeNew(o){
   if(!o||typeof o.x!=="number"||typeof o.y!=="number") return o;
-  if(!S.proj.objects.length) CASCADE_I=0;
-  const k=(CASCADE_I++)%CASCADE_N;
-  if(!k) return o;
-  o.x+=k*CASCADE_STEP; o.y+=k*CASCADE_STEP;
+  const w=Math.abs(+o.w||0), h=Math.abs(+o.h||0);
+  const step=Math.max(CASCADE_MIN, Math.min(CASCADE_MAX, Math.round(Math.min(w,h))));
+  const fits=(x,y)=>x-w/2>=-0.5&&y-h/2>=-0.5&&x+w/2<=S.proj.w+0.5&&y+h/2<=S.proj.h+0.5;
+  const restart=()=>{ CASCADE_ON=true; CASCADE_BX=o.x; CASCADE_BY=o.y; CASCADE_LX=o.x; CASCADE_LY=o.y;
+    CASCADE_I=1; CASCADE_SEEN=new Set([o.x+","+o.y]); return o; };
+  if(!S.proj.objects.length||!CASCADE_ON||!CASCADE_SEEN) return restart();
+  if(CASCADE_I>=CASCADE_N){ o.x=CASCADE_BX; o.y=CASCADE_BY; CASCADE_LX=o.x; CASCADE_LY=o.y;
+    CASCADE_I=1; CASCADE_SEEN=new Set([o.x+","+o.y]); return o; }
+  for(const d of CASCADE_DIRS){
+    const nx=CASCADE_LX+d[0]*step, ny=CASCADE_LY+d[1]*step;
+    if(!fits(nx,ny)||CASCADE_SEEN.has(nx+","+ny)) continue;
+    o.x=nx; o.y=ny; CASCADE_LX=nx; CASCADE_LY=ny; CASCADE_I++; CASCADE_SEEN.add(nx+","+ny);
+    return o;
+  }
+  o.x=CASCADE_BX; o.y=CASCADE_BY; CASCADE_LX=o.x; CASCADE_LY=o.y;
+  CASCADE_I=1; CASCADE_SEEN=new Set([o.x+","+o.y]);
   return o;
 }
 function addObject(o,silent){
