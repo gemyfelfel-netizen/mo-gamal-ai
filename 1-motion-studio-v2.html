@@ -10236,7 +10236,10 @@ function exportTruth(mime,audioCodec){
   const m=String(mime||"");
   if(m.indexOf("mp4")>=0){
     if(audioCodec==="aac") return L2("MP4 · H.264 + AAC — يفتح على الآيفون ويوتيوب","MP4 - H.264 + AAC: opens on your iPhone and on YouTube");
-    return L2("MP4 · H.264 + Opus — الصوت مش هيتشغل على الآيفون","MP4 - H.264 + Opus: the sound will not play on your iPhone");
+    if(audioCodec==="opus") return L2("MP4 · H.264 + Opus — الصوت مش هيتشغل على الآيفون","MP4 - H.264 + Opus: the sound will not play on your iPhone");
+    /* The sound codec is not in the type this browser reported. Say that instead of guessing: a line
+       that claims AAC on a file that has Opus, or the other way round, is worse than no line. */
+    return L2("MP4 · H.264 — نوع الصوت مش معروف، جرّبه على الآيفون قبل ما تعتمد عليه","MP4 - H.264: the sound format is not known, try it on your iPhone before relying on it");
   }
   if(m.indexOf("webm")>=0) return L2("WebM — يفتح على يوتيوب، مش على الآيفون","WebM: opens on YouTube, not on your iPhone");
   return L2("ملف فيديو — الصيغة مش معروفة","Video file - format not recognised");
@@ -10456,8 +10459,13 @@ async function exportVideoRec2(fmt,size,fps,setProg){
         const display=out.blob.size>=1048576?(out.blob.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(out.blob.size/1024))+" KB";
         const swapped=out.mime!==firstMime;
         const fallbackUsed=!!(canStep||canStepMp4);
+        /* The recorder's own type string is the only evidence of what it actually wrote: Chrome
+           says avc1...,opus, Safari says avc1...,mp4a.40.2. Read the codec out of it rather than
+           assuming the one we asked for. */
+        const recType=String((out.blob&&out.blob.type)||out.mime||"");
+        const recCodec=/mp4a/i.test(recType)?"aac":(/opus/i.test(recType)?"opus":null);
         setProg(1,dlr.ok? (swapped?L2("MP4 مش متاح هنا — اتحفظ WebM","MP4 is not available here — saved as WebM")+" · ":"")+t("expDone")+" · "+display
-          +" · "+exportTruth(out.mime,null)
+          +" · "+exportTruth(out.mime,recCodec)
           +(fallbackUsed?" · "+L2("اتصدّر بالمسار الاحتياطي — دقة الإطارات مش مضمونة","exported on the fallback path - frame accuracy is not guaranteed"):"")
           : L2("التنزيل ماحصلش — الملف مااتسلّمش. بص في مجلد التنزيلات وجرّب تاني.","The download did not happen - the file was not handed over. Check the downloads folder and try again."));
         if(dlr.ok) toast(t("toastExported"));
