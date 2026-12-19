@@ -1898,6 +1898,19 @@ async function doAutosave(){
     if(stillCurrent()){ setSaveState(ok?"saved":"error"); refreshRestoreBtn(); }
   }catch(e){ if(stillCurrent()) setSaveState("error"); }
 }
+/* A deletion is the one edit a person cannot put back by hand, so it is snapshotted at the moment it
+   happens rather than at the next autosave: a duplicated project never autosaves into the normal slot
+   (its edits go to its own record), and waiting for a save would mean the copy had no previous
+   version at all. Written with its media, so restoring brings the object back whole. */
+function snapshotBeforeDelete(){
+  try{
+    const project=S.proj;
+    Promise.resolve(dpSnapshot(project,null,true)).then(({proj,assets})=>{
+      if(S.proj!==project) return null;
+      return idbPut("autosave.prev",{proj,assets,at:Date.now()}).then(()=>refreshRestoreBtn());
+    }).catch(()=>{});
+  }catch(e){}
+}
 async function refreshRestoreBtn(){
   const b=$("#btnRestorePrev"); if(!b) return;
   let has=false;
@@ -2008,6 +2021,7 @@ function addObject(o,silent){
 }
 function deleteObj(id){
   const i=objIndex(id); if(i<0) return;
+  snapshotBeforeDelete();
   S.proj.objects.splice(i,1);
   if(S.sel===id) S.sel=null;
   pushHistory(); renderAll();
@@ -13560,6 +13574,7 @@ function msDistribute(axis){
 }
 function msDeleteAll(){
   const ids=msIds(); if(!ids.length){ toast(t("toastNoSel")); return; }
+  snapshotBeforeDelete();
   S.sel=null; S.selIds=[];
   for(let i=S.proj.objects.length-1;i>=0;i--){ if(ids.indexOf(S.proj.objects[i].id)>=0) S.proj.objects.splice(i,1); }
   pushHistory(); renderAll(true);
