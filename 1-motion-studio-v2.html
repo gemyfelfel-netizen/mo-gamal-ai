@@ -1457,6 +1457,8 @@ ar:{
  mp4Unsupported:"MP4 مش مدعوم في المتصفح ده — استخدم WebM",
  gifNote:"GIF بيطلع بحجم أصغر ودقة أقل ومفيش صوت",
  webmNote:"WebM بجودة عالية مع الصوت",
+ mp4Note:"MP4 بصوت AAC — يفتح على الآيفون ويوتيوب وتيك توك",
+ noMp4Note:"المتصفح ده مش بيكتب MP4 بصوت يشتغل على الآيفون. WebM بيفتح على يوتيوب ومش بيفتح على الآيفون. لو الملف لتيك توك ومحتاج MP4، جرّبه من متصفح تاني.",
 
  realtimeNote:"التصدير بيتم في وقت حقيقي — سيب الصفحة مفتوحة",
  helpTitle:"اختصارات", helpBody:"Space تشغيل/إيقاف · Delete حذف · Ctrl+Z تراجع · Ctrl+Shift+Z إعادة · Ctrl+D تكرار · Ctrl+S حفظ · Ctrl+E تصدير · أسهم: تحريك العنصر 1 بكسل · Ctrl+أسهم: تحريك العنصر 10 بكسل · Shift+أسهم: خطوة إطار واحدة · + / - تكبير الكانفس · K إضافة كي فريم · Esc إلغاء التحديد",
@@ -1556,6 +1558,8 @@ en:{
  mp4Unsupported:"MP4 is not supported in this browser — use WebM",
  gifNote:"GIF exports smaller, lower resolution, no audio",
  webmNote:"WebM: high quality with audio",
+ mp4Note:"MP4 with AAC sound - opens on your iPhone, YouTube and TikTok",
+ noMp4Note:"This browser cannot write an MP4 whose sound plays on an iPhone. WebM opens on YouTube and not on an iPhone. If the file is for TikTok and needs MP4, try another browser.",
 
  realtimeNote:"Export records in real time — keep this page open",
  helpTitle:"Shortcuts", helpBody:"Space play/pause · Delete remove · Ctrl+Z undo · Ctrl+Shift+Z redo · Ctrl+D duplicate · Ctrl+S save · Ctrl+E export · Arrows: move the selection 1 px · Ctrl+Arrows: move it 10 px · Shift+Arrows: step one frame · + / - canvas zoom · K add keyframe · Esc deselect",
@@ -9072,6 +9076,33 @@ function mp4AudioOk(){
            MediaRecorder.isTypeSupported('audio/mp4;codecs="mp4a.40.2"');
   }catch(e){ return false; }
 }
+/* The menu has to know whether this browser can write an MP4 whose sound plays on a phone, and it
+   has to know it before it builds the list. Two engines can do it and they are not the same engine:
+   MediaRecorder records MP4/AAC on Safari, while Chrome 126+ encodes AAC through WebCodecs on
+   Windows and macOS and cannot on Linux. Asking both is the only answer that is true on every
+   machine without asking the visitor which one they are on. A "no" here is not a fault - it is the
+   menu this page has always offered - so anything unexpected resolves to no, never to a short list. */
+let __mp4Deep=null;
+async function mp4AudioOkDeep(){
+  if(__mp4Deep!==null) return __mp4Deep;
+  const probe=(async()=>{
+    try{ if(mp4Supported() && mp4AudioOk()) return true; }catch(e){}
+    try{
+      if(typeof AudioEncoder==="undefined"||!AudioEncoder.isConfigSupported) return false;
+      const a=await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:48000,numberOfChannels:2,bitrate:160000});
+      if(!a||!a.supported) return false;
+      if(typeof VideoEncoder==="undefined"||!VideoEncoder.isConfigSupported) return false;
+      const v=await VideoEncoder.isConfigSupported({codec:"avc1.42001f",width:1280,height:720,bitrate:4e6,framerate:30});
+      return !!(v&&v.supported);
+    }catch(e){ return false; }
+  })();
+  const slow=new Promise(r=>setTimeout(()=>r(null),1200));
+  let r=null;
+  try{ r=await Promise.race([probe,slow]); }catch(e){ r=false; }
+  if(r===null) return false;          /* no answer in time: not cached, and the menu stays as it is */
+  __mp4Deep=!!r;
+  return __mp4Deep;
+}
 function mp4Supported(){
   return typeof MediaRecorder!=="undefined" && (
     MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42001f") ||
@@ -9115,9 +9146,9 @@ function openExportModal(){
    '<div class="mb">'+
      '<div class="row"><span class="lbl">'+esc(t("fmt"))+'</span><select id="exFmt" style="flex:1">'+
        (mp4ok?'<option value="mp4">MP4 (H.264)</option>':'')+
-       '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
+       '<option value="webm" selected>WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
-     (mp4ok?'':'<div class="mini" style="margin-top:4px">'+esc(L2("التصدير هنا WebM. بيفتح في Chrome وينفع ترفعه على يوتيوب.","The export here is WebM. It opens in Chrome and uploads to YouTube."))+'</div>')+
+     (mp4ok?'':'<div class="mini" style="margin-top:4px" id="exNoMp4">'+esc(t("noMp4Note"))+'</div>')+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
        sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="native"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
@@ -9137,7 +9168,7 @@ function openExportModal(){
   }
   const note=()=>{
     const f=$("#exFmt").value;
-    $("#exNote").textContent = f==="gif"? t("gifNote") : t("webmNote");
+    $("#exNote").textContent = f==="gif"? t("gifNote") : (f==="mp4"? t("mp4Note") : t("webmNote"));
     const gif=f==="gif";
     $("#exResRow").style.display=gif?"none":"";
     $("#exFpsRow").style.display=gif?"":"";
@@ -10390,6 +10421,12 @@ async function exportVideoRec2(fmt,size,fps,setProg){
     if(exportError) throw exportError;
     const blob=new Blob(chunks,{type:rec.mimeType||mime});
     if(!blob.size) throw noFrames();
+    /* Refuse on the codec before the frame count: a file that is both thin and silent on a phone
+       should send him to the format he can use, not to a retry of the same trap. */
+    if(String(mime).indexOf("mp4")>=0 && /opus/i.test(String(blob.type||""))){
+      throw new Error(L2("المسجل كتب MP4 بصوت Opus، ومش هيتشغل على الآيفون. وقفت التصدير — اختار WebM لو الملف ليوتيوب.",
+                         "The recorder wrote MP4 with Opus sound, which will not play on an iPhone. The export stopped - choose WebM if the file is for YouTube."));
+    }
     /* The delivery probe watches a video element, so a busy main thread can under-count it.
        Only treat a thin frame count as a failure when the recording is almost empty too. */
     if(stats.delivered<Math.max(3,Math.floor(stats.painted*0.12))&&blob.size<20000) throw noFrames();
@@ -10449,7 +10486,7 @@ async function exportVideoRec2(fmt,size,fps,setProg){
              desktop Chrome because mp4AudioOk() is false there, this branch cannot run and the export
              stops with the step named exactly as before. */
           let canRecMp4=false;
-          try{ canRecMp4=mp4AudioOk(); }catch(_){ canRecMp4=false; }
+          try{ canRecMp4=await mp4AudioOkDeep(); }catch(_){ canRecMp4=false; }
           if(!canRecMp4){
             throw new Error(raw.indexOf("DEADLINE:")===0
               ? L2("التصدير وقف عند خطوة: "+step+".","The export stopped at this step: "+step+".")
@@ -10528,9 +10565,9 @@ async function exportFramePNG(){
   },"image/png");
 }
 
-function openExportModal(){
+async function openExportModal(){
   const sizes=exportSizes();
-  const mp4ok=mp4Supported()&&mp4AudioOk();
+  const mp4ok=await mp4AudioOkDeep();
   const m=$("#modal");
   m.classList.remove("scenewide");
   const dur=S.proj.duration;
@@ -10540,9 +10577,9 @@ function openExportModal(){
    '<div class="mb">'+
      '<div class="row"><span class="lbl">'+esc(t("fmt"))+'</span><select id="exFmt" style="flex:1">'+
        (mp4ok?'<option value="mp4">MP4 (H.264)</option>':'')+
-       '<option value="webm">WebM</option><option value="gif">GIF</option></select></div>'+
+       '<option value="webm" selected>WebM</option><option value="gif">GIF</option></select></div>'+
      '<div class="mini" id="exNote"></div>'+
-     (mp4ok?'':'<div class="mini" style="margin-top:4px">'+esc(L2("التصدير هنا WebM. بيفتح في Chrome وينفع ترفعه على يوتيوب.","The export here is WebM. It opens in Chrome and uploads to YouTube."))+'</div>')+
+     (mp4ok?'':'<div class="mini" style="margin-top:4px" id="exNoMp4">'+esc(t("noMp4Note"))+'</div>')+
      '<div class="row" id="exResRow"><span class="lbl">'+esc(t("res"))+'</span><select id="exRes" style="flex:1">'+
        sizes.map(s=>'<option value="'+s.k+'" dir="ltr"'+(s.k==="native"?" selected":"")+'>'+s.w+'×'+s.h+'</option>').join("")+'</select></div>'+
      '<div class="row" id="exFpsRow"><span class="lbl">'+esc(t("fps"))+'</span><select id="exFps" style="flex:1">'+
@@ -10573,7 +10610,7 @@ function openExportModal(){
   }
   const note=()=>{
     const f=$("#exFmt").value;
-    $("#exNote").textContent = f==="gif"? t("gifNote") : t("webmNote");
+    $("#exNote").textContent = f==="gif"? t("gifNote") : (f==="mp4"? t("mp4Note") : t("webmNote"));
     const gif=f==="gif";
     $("#exResRow").style.display=gif?"none":"";
     $("#exFpsRow").style.display=gif?"":"";
