@@ -910,7 +910,13 @@ function buildDefs(){
       var m=byId(o.clipTo);
       if(m&&m._el&&m._el.innerHTML){
         var tr=m._el.getAttribute('transform')||'';
-        out+='<clipPath id="c-'+o.id+'"><g transform="'+tr+'">'+m._el.innerHTML+'</g></clipPath>';
+        var tmp=document.createElementNS(NS,'g');
+        tmp.innerHTML=m._el.innerHTML;
+        var kid=tmp.firstElementChild;
+        if(kid){
+          if(tr) kid.setAttribute('transform',tr);
+          out+='<clipPath id="c-'+o.id+'">'+kid.outerHTML+'</clipPath>';
+        }
       }
     }
   });
