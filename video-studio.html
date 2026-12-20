@@ -3660,12 +3660,24 @@ const EXPORT={ rec:null, chunks:[], canvas:null, ctx:null, stream:null, running:
                cancel:false, opts:null, url:null, blob:null, name:'', t0:0, done:false };
 const AUDIO={ ac:null, dest:null, srcs:new Map() };
 
+function mp4RecordMime(){
+  /* Per codec, not one all-or-nothing string. Chrome can put H.264 in an MP4 but has no AAC
+     encoder, so 'avc1.42E01E,mp4a.40.2' answers false on a browser that records MP4 perfectly
+     well. Asking for the video codec alone lets the recorder pick the sound it has - Opus - and
+     say so in recorder.mimeType, which is the only thing that proves it afterwards. */
+  const mr=window.MediaRecorder;
+  if(!mr || !mr.isTypeSupported) return '';
+  const video=['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1'];
+  for(const m of video){ try{ if(mr.isTypeSupported(m)) return m; }catch(e){} }
+  return '';
+}
 function exportFormats(){
   const list=[];
   const mr=window.MediaRecorder;
   if(!mr) return list;
   const tryAdd=(id,label,mime)=>{ try{ if(mr.isTypeSupported(mime)) list.push({id:id,label:label,mime:mime}); }catch(e){} };
-  tryAdd('mp4','MP4 (H.264 + AAC)','video/mp4;codecs=avc1.42E01E,mp4a.40.2');
+  const mp4mime=mp4RecordMime();
+  if(mp4mime) list.push({id:'mp4',label:'MP4 (H.264 + Opus)',mime:mp4mime});
   tryAdd('webm','WebM (VP9 + Opus)','video/webm;codecs=vp9,opus');
   tryAdd('webm','WebM (VP8 + Opus)','video/webm;codecs=vp8,opus');
   tryAdd('webm','WebM','video/webm');
@@ -7456,8 +7468,7 @@ var AIS_ENC={ready:false,mp4rec:false,webmVP9Opus:false,h264base:null,h264main:n
              h264enc:false,h264codec:null,aacenc:null,pick:'webm'};
 (function(){
   try{
-    AIS_ENC.mp4rec = !!(window.MediaRecorder && MediaRecorder.isTypeSupported &&
-      MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E,mp4a.40.2'));
+    AIS_ENC.mp4rec = !!(typeof mp4RecordMime==='function' && mp4RecordMime());
   }catch(e){}
   try{
     AIS_ENC.webmVP9Opus = !!(window.MediaRecorder && MediaRecorder.isTypeSupported &&
@@ -7513,9 +7524,9 @@ function encLineHTML(fmtId, mode, aMime){
     return '<div style="margin-top:6px;font-weight:600">'+lead+(mp4?'MP4 (AAC)':'WebM (Opus)')+(en?' - audio only.':' — صوت فقط.')+'</div>';
   }
   const isMp4=(fmtId==='mp4'), isMp4opus=(fmtId==='mp4opus');
-  let s='<div style="margin-top:6px;font-weight:600">'+lead+((isMp4||isMp4opus)?'MP4 (H.264 + AAC)':'WebM (VP9 + Opus)')+'</div>';
+  let s='<div style="margin-top:6px;font-weight:600">'+lead+(isMp4?'MP4 (H.264 + Opus)':(isMp4opus?'MP4 (H.264 + AAC)':'WebM (VP9 + Opus)'))+'</div>';
   s+='<div style="color:var(--muted2);margin-top:2px">'+(isMp4
-      ? (en?'YouTube and WhatsApp both take it as it is.':'يوتيوب وواتساب بيقبلوه زي ما هو.')
+      ? (en?'H.264 picture with Opus sound in an MP4 file, recorded as the timeline plays: YouTube takes it as it is.':'MP4 بصورة H.264 وصوت Opus، بيتسجل والتايم لاين شغال: يوتيوب بيقبله زي ما هو.')
       : (isMp4opus
         ? (en?'A real MP4 with AAC sound, written in the page: phones and WhatsApp take it as it is. If this browser has no AAC encoder the sound comes out Opus and the file says so.':'MP4 حقيقي بصوت AAC، بيتكتب جوه الصفحة: الموبايلات وواتساب بيقبلوه زي ما هو. ولو المتصفح ما بيعملش ترميز AAC، الصوت هيطلع Opus والملف بيقول كده.')
         : (en?'YouTube takes it as it is. WhatsApp needs MP4.':'يوتيوب بيقبله زي ما هو. واتساب محتاج MP4.')))+'</div>';
