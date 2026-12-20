@@ -291,13 +291,62 @@
   function openDB(){
     return new Promise(function(res, rej){
       if (db) return res(db);
-      var rq = indexedDB.open('mgFilmFiles', 1);
-      rq.onupgradeneeded = function(){ rq.result.createObjectStore('files', {keyPath:'id'}); };
+      var rq = indexedDB.open('mgFilmFiles', 2);
+      rq.onupgradeneeded = function(){ var d2 = rq.result;
+        if (!d2.objectStoreNames.contains('files')) d2.createObjectStore('files', {keyPath:'id'});
+        if (!d2.objectStoreNames.contains('media')) d2.createObjectStore('media', {keyPath:'id'}); };
       rq.onerror = function(){ rej(rq.error); };
       rq.onsuccess = function(){ db = rq.result; res(db); };
     });
   }
   function store(mode){ return openDB().then(function(d){ return d.transaction('files', mode).objectStore('files'); }); }
+  function mstore(mode){ return openDB().then(function(d){ return d.transaction('media', mode).objectStore('media'); }); }
+  function mput(rec){ return mstore('readwrite').then(function(st){ return new Promise(function(res, rej){ var r = st.put(rec); r.onsuccess = function(){ res(rec); }; r.onerror = function(){ rej(r.error); }; }); }); }
+  function mall(){ return mstore('readonly').then(function(st){ return new Promise(function(res, rej){ var r = st.getAll(); r.onsuccess = function(){ res(r.result || []); }; r.onerror = function(){ rej(r.error); }; }); }); }
+
+  /* الوسايط: المشروع بيتحفظ، لكن الفيديوهات اللي جوّاه كانت بتضيع. بنلتقط أي ملف
+     بيدخل المحرر ونخزنه، وبنرجّعه قبل ما نفتح المشروع عشان المسارات تلاقي ملفاتها. */
+  function hookImports(){
+    var fc = frame.contentWindow && frame.contentWindow.filmcraft;
+    if (!fc || !fc.importFiles || fc.__mgHooked) { mlog('hook skipped fc=' + !!fc + ' imp=' + !!(fc && fc.importFiles) + ' hooked=' + !!(fc && fc.__mgHooked)); return; }
+    mlog('hook installed');
+    fc.__mgHooked = true;
+    var orig = fc.importFiles.bind(fc);
+    fc.__mgImport = orig;
+    fc.importFiles = function(files){
+      try {
+        Array.prototype.slice.call(files || []).forEach(function(f){
+          if (!f || !f.name || !f.size || f.size > CAP) return;
+          try { f.arrayBuffer().then(function(ab){ mput({ id: 'm:' + f.name, name: f.name, type: f.type || '', size: f.size, at: Date.now(), bytes: new Uint8Array(ab) }).catch(function(){}); }).catch(function(){}); } catch(e) {}
+        });
+      } catch(e) {}
+      return orig(files);
+    };
+  }
+  function mlog(m){ try { (window.__mgLog = window.__mgLog || []).push(String(m).slice(0, 220)); } catch(e) {} }
+  function withMedia(next){
+    mlog('withMedia start');
+    mall().then(function(rows){
+      var fc = frame.contentWindow && frame.contentWindow.filmcraft;
+      mlog('rows=' + rows.length + ' import=' + !!(fc && fc.__mgImport));
+      if (!rows.length || !fc || !fc.__mgImport) return next();
+      // the File has to be built in the editor's own realm: a File made here is a foreign
+      // object to the engine and its import resolves without ever landing in the pool
+      var W = frame.contentWindow, F = W.File, U8 = W.Uint8Array;
+      var files = rows.map(function(r){ try {
+        var src = r.bytes || new Uint8Array(0);
+        var bytes = new U8(src.length); bytes.set(src);
+        return new F([bytes], r.name, { type: r.type || '' });
+      } catch(e) { mlog('mkfile failed ' + e.message); return null; } }).filter(Boolean);
+      if (!files.length) return next();
+      // media first, then one open: the project must find its clips already in the pool
+      var p;
+      try { p = fc.__mgImport(files); mlog('import, files=' + files.length); } catch(e) { mlog('import threw ' + e.message); return next(); }
+      Promise.resolve(p).then(function(v){ mlog('import ok ' + String(v).slice(0,80)); setTimeout(next, 900); })
+        .catch(function(e){ mlog('import rejected ' + (e && e.message)); next(); });
+    }).catch(function(){ next(); });
+  }
+
   function put(rec){ return store('readwrite').then(function(s){ return new Promise(function(res, rej){ var r = s.put(rec); r.onsuccess = function(){ res(rec); }; r.onerror = function(){ rej(r.error); }; }); }); }
   function all(){ return store('readonly').then(function(s){ return new Promise(function(res, rej){ var r = s.getAll(); r.onsuccess = function(){ res(r.result || []); }; r.onerror = function(){ rej(r.error); }; }); }); }
   function get(id){ return store('readonly').then(function(s){ return new Promise(function(res, rej){ var r = s.get(id); r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; }); }); }
@@ -421,6 +470,7 @@
 
   function restore(){
     get(AUTO_ID).then(function(rec){
+      withMedia(function(){
       if (!rec || !rec.bytes || !rec.bytes.byteLength) return;
       var nm = rec.doc || rec.name || 'آخر شغل.fcproj';
       if (!/\.fcproj$/i.test(nm)) nm += '.fcproj';
@@ -454,7 +504,8 @@
         }, 3000);
       }
       attempt();
-    }).catch(function(){});
+    
+      });}).catch(function(){});
   }
 
   setInterval(tick, tickMs);
@@ -487,6 +538,7 @@
       ready = true;
       clearLoadTimer(); hideFail();
       send({type:'filmcraft:host', version:'1'});
+      hookImports();
       if (!busy) say('المحرر جاهز');
       setTimeout(restore, 800);
     } else if (d.type === 'filmcraft:save') {
