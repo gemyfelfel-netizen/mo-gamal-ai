@@ -12,7 +12,7 @@
 <meta property="og:description" content="مسارات ونصوص عربية وقص وتأثيرات وتصدير PNG وSVG، جوه المتصفح على الموبايل أو الكمبيوتر.">
 <meta property="og:url" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/vector-studio.html">
 <meta property="og:locale" content="ar_EG">
-<meta property="og:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/og-image.png">
+<meta property="og:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="استوديو الفيكتور: لوجو وبوستر بمسارات ونصوص عربية — مو جمال AI"><meta name="twitter:image" content="https://gemyfelfel-netizen.github.io/mo-gamal-ai/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="استوديو الفيكتور — مو جمال AI">
 <meta name="twitter:description" content="مسارات ونصوص عربية وقص وتأثيرات وتصدير PNG وSVG، جوه المتصفح.">
@@ -273,7 +273,7 @@ body.locked .app{filter:blur(2px);pointer-events:none;user-select:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
-</head>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://gemyfelfel-netizen.github.io/mo-gamal-ai/#org","name":"مو جمال AI","alternateName":"Mo Gamal AI","url":"https://gemyfelfel-netizen.github.io/mo-gamal-ai/","logo":"https://gemyfelfel-netizen.github.io/mo-gamal-ai/og-image.png"},{"@type":"SoftwareApplication","@id":"https://gemyfelfel-netizen.github.io/mo-gamal-ai/vector-studio.html#app","name":"استوديو الفيكتور — مو جمال AI","url":"https://gemyfelfel-netizen.github.io/mo-gamal-ai/vector-studio.html","applicationCategory":"DesignApplication","operatingSystem":"Web","inLanguage":"ar","description":"استوديو الفيكتور على مو جمال AI: ارسم شعار وبوستر بمسارات حقيقية، نص عربي بخطوط كتير، قص بالشكل، ظل وبلور وتدرّج شفاف، وتصدير PNG وSVG — جوه المتصفح على الموبايل أو الكمبيوتر.","publisher":{"@id":"https://gemyfelfel-netizen.github.io/mo-gamal-ai/#org"}}]}</script></head>
 <body class="locked">
 
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gTitle">
@@ -283,7 +283,7 @@ body.locked .app{filter:blur(2px);pointer-events:none;user-select:none}
     <p>الموقع محمي بكلمة السر. اكتبها وهتدخل على طول.</p>
     <label class="sr" for="gPass">كلمة السر</label>
     <input id="gPass" type="password" inputmode="text" autocomplete="current-password" placeholder="كلمة السر" />
-    <button class="btn primary" id="gGo" type="submit">دخول</button>
+    <button class="btn primary" id="gGo" type="submit">دخول</button><a class="btn" href="index.html" style="text-decoration:none;display:flex;align-items:center;justify-content:center;margin-top:10px">رجوع للصفحة الرئيسية</a>
     <div class="gmsg" id="gMsg" role="status" aria-live="polite"></div>
   </form>
 </div>
@@ -777,6 +777,12 @@ function $(id){ return document.getElementById(id); }
 function clamp(v,a,b){ return v<a?a:v>b?b:v; }
 function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('on'); },2200); }
 function num(v,d){ v=parseFloat(v); return isFinite(v)?v:d; }
+function relLum(hex){
+  var m=/^#([0-9a-f]{6})$/i.exec(hex||''); if(!m) return 1;
+  var n=parseInt(m[1],16), c=[(n>>16)&255,(n>>8)&255,n&255].map(function(v){ v/=255; return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4); });
+  return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+}
+function inkOn(bg){ return relLum(bg)>0.45?'#0B1220':'#F4F7FF'; }
 
 /* defaults */
 function baseObj(type){
@@ -865,11 +871,6 @@ function shapeMarkup(o){
   return '';
 }
 function effDir(o){ if(o.dir==='rtl'||o.dir==='ltr') return o.dir; return /[\u0590-\u08FF]/.test(String(o.text||''))?'rtl':'ltr'; }
-function textOffX(o,w){ var a=o.align||'start', d=effDir(o);
-  if(a==='middle') return -w/2;
-  if(a==='end') return d==='rtl'?0:-w;
-  return d==='rtl'?-w:0;
-}
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function pathD(o){
   var p=o.pts||[]; if(!p.length) return '';
@@ -942,12 +943,20 @@ function applyObj(o){
       if(bb&&bb.width>=0){
         o.w=Math.max(1,bb.width); o.h=Math.max(1,bb.height);
         if(o.ls) t.setAttribute('letter-spacing',o.ls);
-        g.setAttribute('transform',rot+'translate('+(o.x-textOffX(o,o.w)).toFixed(2)+' '+(o.y-bb.y).toFixed(2)+')');
+        var ncx=o.x+o.w/2, ncy=o.y+o.h/2;
+        var nrot=o.rot?('rotate('+o.rot+' '+ncx.toFixed(2)+' '+ncy.toFixed(2)+') '):'';
+        g.setAttribute('transform',nrot+'translate('+(o.x-bb.x).toFixed(2)+' '+(o.y-bb.y).toFixed(2)+')');
         return;
       }
     }
   }
   g.setAttribute('transform',rot);
+}
+function applyText(o){
+  applyObj(o); drawOverlay();
+  var ae=document.activeElement, id=ae&&ae.id;
+  if(id!=='pW'&&id!=='pH'){ setIn('pW',Math.round(o.w||0)); setIn('pH',Math.round(o.h||0)); }
+  saveSoon();
 }
 function syncDOM(){
   var seen={};
@@ -1349,7 +1358,8 @@ function addText(x,y){
   var o=baseObj('text');
   o.x=x; o.y=y; o.text='اكتب هنا'; o.font='Cairo'; o.weight=700; o.size=Math.max(28,Math.round(S.doc.w/14));
   o.align='start'; o.lh=1.25; o.ls=0; o.dir='auto';
-  o.fill={kind:'solid',color:'#f4f7ff',alpha:1,stops:[{c:'#f4f7ff',a:1},{c:'#00d5ff',a:1}],angle:180};
+  var ink=inkOn(S.doc.bg);
+  o.fill={kind:'solid',color:ink,alpha:1,stops:[{c:ink,a:1},{c:ink,a:1}],angle:180};
   o.stroke={color:'#000000',w:0,dash:''};
   S.objs.push(o); S.sel=[o.id]; ensureRoot(); render(); saveSoon();
   setTool('select');
@@ -1774,7 +1784,7 @@ function bindUI(){
   });
   on('pH','input',function(){
     var o=sel1(); if(!o) return; var v=Math.max(1,numv(this,o.h||1));
-    if(o.type==='text'){ o.size=Math.max(4,Math.round((o.size||48)*(v/Math.max(1,o.h||1))*10)/10); }
+    if(o.type==='text'){ o.size=Math.max(4,Math.round((o.size||48)*(v/Math.max(1,o.h||1))*10)/10); applyText(o); return; }
     else if(o.type==='path'&&o.pts){ var b=bboxOf(o); scalePath(o,1,v/Math.max(1,b.h),{x:b.x,y:b.y}); var b2=bboxOf(o); o.x=b2.x; o.y=b2.y; o.w=b2.w; o.h=b2.h; }
     else { o.h=v; }
     applyObj(o); drawOverlay(); saveSoon();
@@ -1813,14 +1823,14 @@ function bindUI(){
   on('btnClipOff','click',clipOff);
 
   /* text */
-  on('tBody','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.text=this.value; applyObj(o); drawOverlay(); saveSoon(); });
-  on('tFont','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.font=this.value; applyObj(o); drawOverlay(); saveSoon(); });
-  on('tWeight','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.weight=parseInt(this.value,10); applyObj(o); drawOverlay(); saveSoon(); });
-  on('tSize','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.size=Math.max(4,numv(this,48)); applyObj(o); drawOverlay(); saveSoon(); });
-  on('tAlign','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.align=this.value; applyObj(o); drawOverlay(); saveSoon(); });
-  on('tDir','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.dir=this.value; applyObj(o); drawOverlay(); saveSoon(); });
-  on('tLh','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.lh=numv(this,1.25); applyObj(o); drawOverlay(); saveSoon(); });
-  on('tLs','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.ls=numv(this,0); applyObj(o); drawOverlay(); saveSoon(); });
+  on('tBody','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.text=this.value; applyText(o); });
+  on('tFont','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.font=this.value; applyText(o); });
+  on('tWeight','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.weight=parseInt(this.value,10); applyText(o); });
+  on('tSize','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.size=Math.max(4,numv(this,48)); applyText(o); });
+  on('tAlign','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.align=this.value; applyText(o); });
+  on('tDir','change',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.dir=this.value; applyText(o); });
+  on('tLh','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.lh=numv(this,1.25); applyText(o); });
+  on('tLs','input',function(){ var o=sel1(); if(!o||o.type!=='text') return; o.ls=numv(this,0); applyText(o); });
 
   /* arrange */
   on('alL','click',function(){ alignSel('l'); });
