@@ -1657,12 +1657,17 @@ async function buildSVG(embed){
   for(var i=0;i<keys.length;i++){
     var p=keys[i].split('|'), fam=p[0], w=+p[1], file=faceFile(fam,w);
     if(!file) continue;
+    var base=location.origin+location.pathname.replace(/[^/]*$/,'');
+    var abs="url('"+base+FONTBASE+file+"') format('woff2')";
     if(embed){
+      /* The face goes inside the file, so a poster opened offline, or handed to a printer, keeps the
+         Arabic it was designed in instead of falling back to whatever font the other machine has.
+         The absolute URL stays behind it as a second source: if the inline copy ever fails to decode,
+         a reader that is online still gets the right face rather than a silent substitution. */
       var d=null; try{ d=await fontData(file); }catch(e){}
-      if(d) style+="@font-face{font-family:'"+fam+"';font-weight:"+w+";src:url(data:font/woff2;base64,"+d+") format('woff2')}";
+      style+="@font-face{font-family:'"+fam+"';font-weight:"+w+";src:"+(d?"url(data:font/woff2;base64,"+d+") format('woff2'),":"")+abs+"}";
     } else {
-      var base=location.origin+location.pathname.replace(/[^/]*$/,'');
-      style+="@font-face{font-family:'"+fam+"';font-weight:"+w+";src:url('"+base+FONTBASE+file+"') format('woff2')}";
+      style+="@font-face{font-family:'"+fam+"';font-weight:"+w+";src:"+abs+"}";
     }
   }
   if(style){ var st=document.createElementNS(NS,'style'); st.textContent=style; clone.insertBefore(st,clone.firstChild); }
@@ -1699,7 +1704,9 @@ async function exportRaster(scale,type){
 }
 async function exportSVG(){
   if(!S.objs.length){ toast('اللوحة فاضية'); return; }
-  var svg=await buildSVG(false);
+  /* SVG exports embed their faces too: the file is what leaves this site, and it has to stand on
+     its own wherever it lands. */
+  var svg=await buildSVG(true);
   downloadBlob(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),fileName('svg'));
   toast('نزل ملف الفيكتور');
 }
