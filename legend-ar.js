@@ -231,14 +231,14 @@
   }
 
   var CSS = [
-    '.mg-lg-btn{position:fixed;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;',
+    '.mg-lg-btn{position:fixed;left:12px;bottom:12px;z-index:2147483000;display:inline-flex;align-items:center;gap:8px;',
     'height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(0,213,255,.45);',
     'background:linear-gradient(135deg,rgba(14,165,233,.92),rgba(124,58,237,.92));color:#fff;',
     'font:700 13.5px/1 CairoLocal,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;',
     'cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);white-space:nowrap}',
     '.mg-lg-btn:hover{filter:brightness(1.08)}',
     '.mg-lg-btn svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:#fff;stroke-width:1.8}',
-    '.mg-lg-btn.mg-lg-fs{display:none;left:12px;top:12px}',
+    '.mg-lg-btn.mg-lg-fs{display:none;left:12px;top:12px;bottom:auto}',
     'body.is-fs .mg-lg-btn.mg-lg-fs{display:inline-flex}',
     '.mg-lg-wrap{position:fixed;z-index:2147483001;top:70px;right:12px;width:min(360px,calc(100vw - 24px));',
     'max-height:calc(100vh - 96px);display:none;flex-direction:column;overflow:hidden;',
