@@ -241,7 +241,7 @@
     '.mg-lg-btn.mg-lg-fs{display:none;left:12px;top:12px;bottom:auto}',
     'body.is-fs .mg-lg-btn.mg-lg-fs{display:inline-flex}',
     'body.is-fs .mg-lg-btn:not(.mg-lg-fs){display:none}',
-    '.mg-lg-wrap{position:fixed;z-index:2147483001;top:70px;right:12px;width:min(360px,calc(100vw - 24px));',
+    '.mg-lg-wrap{position:fixed;z-index:2147483001;top:70px;right:64px;width:min(348px,calc(100vw - 24px));',
     'max-height:calc(100vh - 96px);display:none;flex-direction:column;overflow:hidden;',
     'direction:rtl;text-align:right;color:#EEF2FA;',
     'font-family:CairoLocal,"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;',
