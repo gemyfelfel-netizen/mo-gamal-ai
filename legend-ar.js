@@ -240,6 +240,7 @@
     '.mg-lg-btn svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:#fff;stroke-width:1.8}',
     '.mg-lg-btn.mg-lg-fs{display:none;left:12px;top:12px;bottom:auto}',
     'body.is-fs .mg-lg-btn.mg-lg-fs{display:inline-flex}',
+    'body.is-fs .mg-lg-btn:not(.mg-lg-fs){display:none}',
     '.mg-lg-wrap{position:fixed;z-index:2147483001;top:70px;right:12px;width:min(360px,calc(100vw - 24px));',
     'max-height:calc(100vh - 96px);display:none;flex-direction:column;overflow:hidden;',
     'direction:rtl;text-align:right;color:#EEF2FA;',
