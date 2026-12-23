@@ -115,6 +115,37 @@
           ['Preferences', 'الإعدادات', 'ظبط البرنامج.'],
           ['Keyboard Shortcuts...', 'اختصارات الكيبورد', 'تشوف وتغيّر الاختصارات.']
         ]],
+        ['المقطع', [
+          ['Clip', 'المقطع', 'قطعة الفيديو أو الصوت اللي على التايم لاين.'],
+          ['Rename...', 'غيّر الاسم', 'يغيّر اسم المقطع.'],
+          ['Make Subclip...', 'اعمل مقطع جواه', 'تاخد جزء من المقطع يبقى مقطع لوحده.'],
+          ['Edit Subclip...', 'عدّل المقطع الجواه', 'تظبط بداية ونهاية المقطع الصغير.'],
+          ['Edit Offline...', 'الملف مش موجود', 'تدوّر على الملف الأصلي اللي المقطع محتاجه.'],
+          ['Source Settings...', 'إعدادات المصدر', 'بيانات الملف الأصلي زي المقاس والفريم ريت.'],
+          ['Modify', 'تعديل', 'قايمة تعديلات على المقطع.'],
+          ['Video Options', 'خيارات الصورة', 'ظبط الصورة واللون.'],
+          ['Audio Options', 'خيارات الصوت', 'ظبط الصوت والمستويات.'],
+          ['Speed/Duration...', 'السرعة والمدة', 'تسرّع أو تبطّئ المقطع أو تغيّر طوله.'],
+          ['Scene Edit Detection...', 'تقسيم المشاهد', 'يقطّع المقطع لوحده عند كل تغيير مشهد.'],
+          ['Enable', 'شغّله', 'يشغّل المقطع أو يوقفه.'],
+          ['Link', 'اربط', 'يربط الصوت بالصورة يتحركوا مع بعض.'],
+          ['Group', 'اجمعهم', 'يجمع كذا مقطع يتحركوا كواحد.'],
+          ['Ungroup', 'فكّهم', 'يفصل المقاطع اللي متجمعة.'],
+          ['Nest...', 'اضمّهم في مقطع', 'يحوّل مجموعة مقاطع لمقطع واحد.'],
+          ['Insert', 'إدخال', 'يحط المقطع ويزحزح اللي بعده.'],
+          ['Overwrite', 'كتابة فوق', 'يحط المقطع مكان اللي تحته.'],
+          ['Replace With Clip', 'استبدل بمقطع', 'يستبدل المقطع بغيره.'],
+          ['Restore Captions from Source Clip', 'رجّع الترجمة', 'يرجّع الترجمة من الملف الأصلي.'],
+          ['Update Metadata...', 'حدّث البيانات', 'يحدّث بيانات المقطع الوصفية.'],
+          ['Generate Audio Waveform', 'ارسم شكل الصوت', 'يرسم موجة الصوت على المقطع.'],
+          ['Automate to Sequence...', 'رتّب على التايم لاين', 'يرتّب المقاطع المختارة على التايم لاين لوحده.'],
+          ['Synchronize...', 'زامن', 'يزامن الصوت مع الصورة.'],
+          ['Merge Clips...', 'ادمج المقاطع', 'يدمج المقاطع المختارة في مقطع واحد.'],
+          ['Create Multi-Camera Source Sequence...', 'اعمل تسلسل كاميرات', 'يجمع كذا كاميرا في تسلسل واحد.'],
+          ['Multi-Camera', 'الكاميرات المتعددة', 'قايمة التحكم في الكاميرات المتعددة.'],
+          ['Proxy', 'نسخة خفيفة', 'نسخة أصغر من الملف تخلّي الشغل أسرع.'],
+          ['Remix', 'ريمكس للموسيقى', 'يقصّر أو يطوّل الموسيقى على طول المقطع.']
+        ]],
         ['المونتاج', [
           ['Sequence', 'التسلسل', 'التايم لاين نفسه اللي بتحط عليه المقاطع.'],
           ['Sequence Settings...', 'إعدادات التسلسل', 'المقاس والفريم ريت.'],
@@ -129,6 +160,23 @@
           ['Linked Selection', 'تحديد مرتبط', 'الصوت والصورة بيتحركوا مع بعض.'],
           ['Add Tracks...', 'زوّد مسار', 'مسار صوت أو صورة جديد.'],
           ['Delete Tracks...', 'امسح مسار', 'يشيل مسار.']
+        ]],
+        ['الجرافيك', [
+          ['Graphics', 'الجرافيك', 'قايمة النصوص والأشكال والرسم.'],
+          ['New Layer', 'طبقة جديدة', 'يضيف طبقة جرافيك جديدة.'],
+          ['Align to Video Frame', 'حاذي على الفيديو', 'يحاذي الشكل على حدود الصورة.'],
+          ['Align to Video Frame as Group', 'حاذي المجموعة', 'يحاذي مجموعة أشكال مع بعض.'],
+          ['Align to Selection', 'حاذي على المحدد', 'يحاذي على الشكل اللي مختاره.'],
+          ['Distribute', 'وزّع', 'يوزّع الأشكال بالتساوي.'],
+          ['Arrange', 'رتّب', 'يجيب الشكل قدام أو يبعته ورا.'],
+          ['Select', 'حدّد', 'تختار كل الأشكال أو جزء منها.'],
+          ['Reset All Parameters', 'رجّع كل الإعدادات', 'يرجّع الشكل زي ما كان.'],
+          ['Reset Duration', 'رجّع المدة', 'يرجّع مدة الشكل الأصلية.'],
+          ['Export As Motion Graphics Template...', 'صدّر كقالب', 'يحفظ الشكل كقالب تستخدمه تاني.'],
+          ['Install Motion Graphics Template...', 'ثبّت قالب', 'يضيف قالب جرافيك جاهز.'],
+          ['Upgrade Caption to Graphic', 'حوّل الترجمة لجرافيك', 'يحوّل الترجمة لشكل تقدر تعدّله.'],
+          ['Upgrade to Source Graphic', 'حوّله لجرافيك أصلي', 'يحوّل الشكل لجرافيك كامل التعديل.'],
+          ['Replace Fonts in Projects...', 'بدّل الخطوط', 'يغيّر خطوط الجرافيك في المشروع.']
         ]],
         ['العرض', [
           ['View', 'عرض', 'قايمة العرض.'],
@@ -151,6 +199,19 @@
           ['Audio Meters', 'مقياس الصوت', 'الصوت واصل لكام فين.'],
           ['History', 'السجل', 'كل خطوة عملتها.'],
           ['Markers', 'علامات', 'تحط علامة عند لحظة معينة.']
+        ]],
+        ['المساعدة', [
+          ['Help', 'المساعدة', 'قايمة المساعدة والروابط.'],
+          ['Join the ArtCraft Discord...', 'جروب ديسكورد', 'تدخل جروب الفريق على ديسكورد.'],
+          ['ArtCraft Website', 'موقع ArtCraft', 'موقع الفريق اللي عمل البرنامج.'],
+          ['FilmCraft on getartcraft.com', 'FilmCraft على موقعهم', 'صفحة البرنامج على موقع ArtCraft.'],
+          ['FilmCraft on GitHub', 'FilmCraft على GitHub', 'الكود المفتوح للبرنامج.'],
+          ['Report an Issue...', 'بلّغ عن مشكلة', 'تبلّغ الفريق لو فيه عطل.'],
+          ['Reveal Log Files...', 'ملفات السجل', 'تفتح ملفات السجل بتاعة البرنامج.'],
+          ['System Compatibility Report...', 'تقرير التوافق', 'يقول جهازك ينفع يشغّل البرنامج ولا لأ.'],
+          ['Check for Updates...', 'شوف تحديث', 'يدوّر على نسخة جديدة.'],
+          ['About FilmCraft', 'عن البرنامج', 'بيانات النسخة والفريق.'],
+          ['FilmCraft Help...', 'مساعدة FilmCraft', 'يفتح دليل الاستخدام (F1).']
         ]]
       ]
     },
@@ -224,10 +285,19 @@
 
   var data = LISTS[KEY] || LISTS.photo;
 
-  var STORE_OFF = 'mg.legend.off.' + KEY;
+  /* Permanent dismissal is gone on purpose: this panel is the only bridge into
+     an English editor, so it must always be recoverable. The old flag is wiped
+     on boot so anyone who pressed the old button gets the legend back, and the
+     new hide lasts for the browser session only. */
+  var STORE_OLD = 'mg.legend.off.' + KEY;
+  var STORE_HIDE = 'mg.legend.hide.v2.' + KEY;
 
-  function dismissed() {
-    try { return localStorage.getItem(STORE_OFF) === '1'; } catch (e) { return false; }
+  function forgetOld() {
+    try { localStorage.removeItem(STORE_OLD); } catch (e) {}
+  }
+
+  function hiddenForNow() {
+    try { return sessionStorage.getItem(STORE_HIDE) === '1'; } catch (e) { return false; }
   }
 
   var CSS = [
@@ -284,7 +354,8 @@
   ].join('');
 
   function boot() {
-    if (dismissed()) return;
+    forgetOld();
+    if (hiddenForNow()) return;
     if (document.getElementById('mg-lg-wrap')) return;
 
     var style = document.createElement('style');
@@ -357,7 +428,7 @@
     var off = document.createElement('button');
     off.type = 'button';
     off.className = 'mg-lg-off';
-    off.textContent = 'مش محتاجه — شيله';
+    off.textContent = 'إخفا مؤقت';
     foot.appendChild(note);
     foot.appendChild(off);
 
@@ -373,6 +444,94 @@
     document.body.appendChild(btn);
     document.body.appendChild(btnFs);
     document.body.appendChild(wrap);
+
+    /* The pill must never sit on something clickable. The editor next door has
+       its own buttons in the same corners (its tools and help buttons sit
+       bottom-left), so the pill tries a few spots and takes the first clear one. */
+    function legendOwned(el) {
+      return !!(el && el.closest && el.closest('#mg-lg-wrap,#mg-lg-btn,#mg-lg-btn-fs'));
+    }
+    function collectObstacles() {
+      var out = [];
+      function scan(doc, ox, oy) {
+        var els = doc.querySelectorAll('a,button,[role="button"],input,select,textarea,summary');
+        for (var i = 0; i < els.length; i++) {
+          var e = els[i];
+          if (legendOwned(e)) continue;
+          var r = e.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) continue;
+          var cs = doc.defaultView && doc.defaultView.getComputedStyle(e);
+          if (cs && (cs.visibility === 'hidden' || cs.display === 'none' || cs.opacity === '0')) continue;
+          out.push({ l: ox + r.left, t: oy + r.top, r: ox + r.right, b: oy + r.bottom });
+        }
+      }
+      scan(document, 0, 0);
+      var frames = document.querySelectorAll('iframe');
+      for (var j = 0; j < frames.length; j++) {
+        var d = null;
+        try { d = frames[j].contentDocument; } catch (e) {}
+        if (!d) continue;
+        var fr = frames[j].getBoundingClientRect();
+        if (fr.width < 1) continue;
+        scan(d, fr.left, fr.top);
+      }
+      return out;
+    }
+    function overlaps(rect, list, pad) {
+      for (var i = 0; i < list.length; i++) {
+        var o = list[i];
+        if (rect.l < o.r + pad && rect.r > o.l - pad && rect.t < o.b + pad && rect.b > o.t - pad) return true;
+      }
+      return false;
+    }
+    function place() {
+      var W = innerWidth, H = innerHeight;
+      var br = btn.getBoundingClientRect().width ? btn.getBoundingClientRect() : btnFs.getBoundingClientRect();
+      var w = Math.round(br.width) || 141;
+      var h = Math.round(br.height) || 38;
+      /* On a phone the footer stacks into three rows, so the pill starts well
+         above it instead of sitting on the licence lines. */
+      var base = W <= 560 ? 168 : 12;
+      var cands = [
+        { left: 12, bottom: base },
+        { right: 12, bottom: base },
+        { left: 12, bottom: base + 52 },
+        { right: 12, bottom: base + 52 },
+        { left: 12, top: 12 },
+        { right: 12, top: 12 }
+      ];
+      var obs = collectObstacles(), pick = null, i, c, l, t, rect;
+      for (i = 0; i < cands.length; i++) {
+        c = cands[i];
+        l = (c.left != null) ? c.left : W - c.right - w;
+        t = (c.top != null) ? c.top : H - c.bottom - h;
+        rect = { l: l, t: t, r: l + w, b: t + h };
+        if (rect.l < 0 || rect.t < 0 || rect.r > W || rect.b > H) continue;
+        if (overlaps(rect, obs, 6)) continue;
+        pick = c; break;
+      }
+      if (!pick) return;
+      l = (pick.left != null) ? pick.left : W - pick.right - w;
+      t = (pick.top != null) ? pick.top : H - pick.bottom - h;
+      [btn, btnFs].forEach(function (b) {
+        b.style.left = l + 'px';
+        b.style.top = t + 'px';
+        b.style.right = 'auto';
+        b.style.bottom = 'auto';
+      });
+    }
+    function replace() {
+      place();
+      setTimeout(place, 400);
+      setTimeout(place, 1200);
+      setTimeout(place, 2600);
+      setTimeout(place, 5000);
+    }
+    replace();
+    addEventListener('resize', place);
+    if (window.MutationObserver) {
+      new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
 
     function setOpen(on) {
       wrap.classList.toggle('mg-lg-open', !!on);
@@ -390,8 +549,24 @@
     btn.addEventListener('click', toggle);
     btnFs.addEventListener('click', toggle);
     x.addEventListener('click', function () { setOpen(false); });
+    /* Two steps, and the hide lasts only until the tab is closed. */
+    var armed = false, armTimer = null;
+    function disarm() {
+      armed = false;
+      off.textContent = 'إخفا مؤقت';
+      if (armTimer) { clearTimeout(armTimer); armTimer = null; }
+    }
     off.addEventListener('click', function () {
-      try { localStorage.setItem(STORE_OFF, '1'); } catch (e) {}
+      if (!armed) {
+        armed = true;
+        off.textContent = 'متأكد؟ اضغط تاني';
+        if (armTimer) clearTimeout(armTimer);
+        armTimer = setTimeout(disarm, 6000);
+        return;
+      }
+      disarm();
+      try { sessionStorage.setItem(STORE_HIDE, '1'); } catch (e) {}
+      setOpen(false);
       wrap.parentNode && wrap.parentNode.removeChild(wrap);
       btn.parentNode && btn.parentNode.removeChild(btn);
       btnFs.parentNode && btnFs.parentNode.removeChild(btnFs);
