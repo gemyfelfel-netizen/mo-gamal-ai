@@ -1,0 +1,33 @@
+{
+  "name": "مو جمال AI — استوديوهات الفيديو والصور",
+  "short_name": "مو جمال",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080B14",
+  "theme_color": "#080B14",
+  "description": "من الفكرة للفيديو: سيناريو وصورة لكل مشهد وتعليق صوتي ومونتاج وكابشن، كله جوه المتصفح.",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
